@@ -472,7 +472,10 @@ describe('AutomationFacadeService', () => {
     TestBed.inject(LocalModePreferenceService).enabled.set(false);
     facade.health();
     policy.enable();
-    error(await call('session_get'), 'NOT_READY');
+    const refused = await call('session_get');
+    error(refused, 'NOT_READY');
+    // Said so the AI can tell the person what to do, which a stale session's refusal does not.
+    expect(refused).toMatchObject({ error: { message: expect.stringContaining('not in a room') } });
   });
   it('walks around walls under strict rules and never teleports through an unreachable wall', async () => {
     Config.instance.moveStrict = true;

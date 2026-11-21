@@ -514,8 +514,14 @@ export class AutomationFacadeService {
   }
 
   private authorize(request: AutomationRequest): void {
-    if (!this.session.ready || request.sessionId !== this.policy.sessionId())
-      fail('NOT_READY', 'Start a new automation session.');
+    // A tab outside any room still reads what it holds through the AI link's own tools, so the AI is
+    // told plainly that this one wants a room, which only the person at the tab can make or join.
+    if (!this.session.ready)
+      fail(
+        'NOT_READY',
+        'This tab is not in a room. Ask the person at it to create or join a room from the lobby, then call again.'
+      );
+    if (request.sessionId !== this.policy.sessionId()) fail('NOT_READY', 'Start a new automation session.');
     this.policy.require('read_visible');
     const args = request.arguments;
     if (request.command === 'switch_press' || request.command === 'door_press') {
