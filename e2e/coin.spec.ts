@@ -16,6 +16,7 @@ test.describe('coins (with motion turned off)', () => {
       localStorage.setItem('ui-motion', 'off');
     });
     await waitAppReady(page);
+    await page.getByTestId('panel-undock').click();
     await createCoin(page);
   });
 

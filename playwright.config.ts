@@ -33,6 +33,9 @@ const playsAlone = { name: 'ui-local-mode', value: '1' };
  */
 const hidesGameClock = { name: 'ui-widgets', value: '{"gameClock":false,"review":1}' };
 
+// The dock brings the roster onto the narrower table, over pieces the interaction tests act on.
+const clearTableWidgets = { name: 'ui-widgets', value: '{"gameClock":false,"roster":false,"review":1}' };
+
 /** A browser set to play alone and nothing else. */
 const alone = {
   cookies: [],
@@ -42,7 +45,7 @@ const alone = {
 /** A browser that draws the table on a canvas as a seat does by default, with the sample room's pieces drawn as their pictures. */
 const drawsOnCanvasPictures = {
   cookies: [withoutSampleModels],
-  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, hidesGameClock] }],
+  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, clearTableWidgets] }],
 };
 
 /**
@@ -54,7 +57,7 @@ const drawsNothing = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, { name: 'axe.table.renderer', value: 'none' }],
+      localStorage: [playsAlone, clearTableWidgets, { name: 'axe.table.renderer', value: 'none' }],
     },
   ],
 };

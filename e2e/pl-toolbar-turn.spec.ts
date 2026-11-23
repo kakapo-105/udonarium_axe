@@ -34,13 +34,16 @@ test.describe('the turn on the player tools', () => {
 
     const focus = bar.getByTestId('pl-turn-focus');
     await expect(focus).toHaveText(name);
-    const viewport = page.viewportSize()!;
-    /** How far the middle of a piece, the one whose turn it is unless another is named, lies from the middle of the screen. */
+    const table = (await page.locator('#app-table-layer').boundingBox())!;
+    /** How far the middle of a piece, the one whose turn it is unless another is named, lies from the middle of the table. */
     const offCentre = async (of = identifier) => {
       const boxes = await page.evaluate((id) => window.__axeTable.pieceBoxesOnPage(id), of);
       const box = boxes[0];
       if (!box) return Number.POSITIVE_INFINITY;
-      return Math.hypot(box.x + box.width / 2 - viewport.width / 2, box.y + box.height / 2 - viewport.height / 2);
+      return Math.hypot(
+        box.x + box.width / 2 - (table.x + table.width / 2),
+        box.y + box.height / 2 - (table.y + table.height / 2)
+      );
     };
     // The view is moved off the piece first, by the keys that move it.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

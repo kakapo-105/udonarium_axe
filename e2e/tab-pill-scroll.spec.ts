@@ -7,6 +7,7 @@ test.describe('scroll arrows on the chat tab pills', () => {
     page,
   }) => {
     await waitAppReady(page);
+    await page.getByTestId('panel-undock').click();
     // By default there are two tabs, main and sub, and canScrollLeft/Right are false.
     await expect(page.locator('chat-window button[title="左にスクロール"]')).toHaveCount(0);
     await expect(page.locator('chat-window button[title="右にスクロール"]')).toHaveCount(0);

@@ -26,6 +26,7 @@ async function raise(page: Page, name: string, cells: number) {
 test.describe('a range standing up off the table', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
+    await page.getByTestId('panel-undock').click();
     await putAwayTutorial(page);
   });
 
