@@ -27,6 +27,7 @@ import {
 } from '@axe/domain/tabletop/pick/pick-geometry';
 import { pickAll, pickFirst, PickHit, PickTarget } from '@axe/domain/tabletop/pick/pick-index';
 import { beamPickTarget, TERRAIN_PICK_LAYER, terrainPickTarget } from '@axe/domain/tabletop/pick/terrain-pick';
+import { TABLE_IMAGE_ALIAS } from '@axe/domain/tabletop/table-image';
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
 import { boardSurfaceOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
@@ -142,7 +143,7 @@ export class TablePickService {
     const first = hits[0];
     if (!first || !this.lockedBlock(first.target)) return first ?? null;
     for (const hit of hits) {
-      if (this.lockedBlock(hit.target)) continue;
+      if (this.lockedBlock(hit.target) || hit.target.layer === TABLE_IMAGE_ALIAS) continue;
       return hit.target.layer === TERRAIN_PICK_LAYER || hit.target.layer === AMBIENCE_PICK_LAYER ? first : hit;
     }
     return first;
@@ -423,6 +424,17 @@ export class TablePickService {
    * it is see-through; null where every part of it is solid.
    */
   private spriteSolidAt(sprite: TableWorldSprite): SolidAt | null {
+    if (sprite.kind === TABLE_IMAGE_ALIAS && sprite.facing !== 'eye') {
+      const { across, down } = sprite.facing;
+      return (u, v) => {
+        const x = (u - 0.5) * sprite.widthPx;
+        const y = (v - 0.5) * sprite.heightPx;
+        return !this.vision.isHiddenByFog(
+          sprite.centre.x + x * across.x + y * down.x,
+          sprite.centre.y + x * across.y + y * down.y
+        );
+      };
+    }
     const areas = sprite.pickAreas;
     if (areas) {
       return (u, v) => {

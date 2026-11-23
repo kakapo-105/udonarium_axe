@@ -178,6 +178,27 @@
     }
   },
   "feature": {
+    "tableImage": {
+      "title": "이미지",
+      "place": "이미지 놓기",
+      "edit": "이미지 편집",
+      "change": "이미지 변경",
+      "lock": "고정",
+      "unlock": "고정 해제",
+      "allowPlayers": "플레이어도 이동 가능",
+      "disallowPlayers": "GM만 이동 가능",
+      "front": "맨 앞으로",
+      "back": "맨 뒤로",
+      "copy": "복사",
+      "remove": "삭제",
+      "name": "이름",
+      "width": "너비 (칸)",
+      "height": "높이 (칸)",
+      "rotate": "회전 (°)",
+      "opacityPercent": "불투명도 (%)",
+      "zIndex": "겹침 순서",
+      "locked": "고정됨"
+    },
     "roster": {
       "title": "캐릭터 목록",
       "expand": "목록 펼치기",

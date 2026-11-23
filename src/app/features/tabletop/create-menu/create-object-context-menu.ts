@@ -24,6 +24,7 @@ export interface CreateMenuHands {
   /** Picks out what was just made, so it can be worked on at once. */
   readonly select: (made: { identifier: string; aliasName: string }) => void;
   /** Asks which die and how many, then makes them. */
+  readonly placeImage?: (position: PointerCoordinate) => void;
   readonly makeManyDice: (position: PointerCoordinate) => void;
 }
 
@@ -52,6 +53,9 @@ export function buildCreateObjectMenuGroups(
       madeAndPicked('feature.tabletop.action.createCharacter', PresetSound.piecePut, () =>
         actions.createGameCharacter(position)
       ),
+      ...(hands.placeImage
+        ? [{ name: t('feature.tableImage.place'), action: () => hands.placeImage?.(position) }]
+        : []),
       made('feature.tabletop.action.createMask', PresetSound.cardPut, () => actions.createGameTableMask(position)),
       made('feature.tabletop.action.createTerrain', PresetSound.blockPut, () => actions.createTerrain(position)),
       made('feature.tabletop.action.createNote', PresetSound.cardPut, () => actions.createTextNote(position)),

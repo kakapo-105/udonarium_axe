@@ -22,6 +22,7 @@ import {
   type PieceDrawing,
   type PiecePictures,
 } from '@axe/application/tabletop/piece-drawings/piece-drawing';
+import { drawTableImage } from '@axe/application/tabletop/piece-drawings/table-image-drawing';
 import { drawTextNote } from '@axe/application/tabletop/piece-drawings/text-note-drawing';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceMotionsService, type PlayingPose } from '@axe/application/tabletop/piece-motions.service';
@@ -59,6 +60,7 @@ import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { asTableFacingMark } from '@axe/domain/tabletop/table-facing-mark';
+import { TABLE_IMAGE_LIFT_PX, TableImage } from '@axe/domain/tabletop/table-image';
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
 import { boardSurfaceOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -350,6 +352,7 @@ export class TablePiecesService {
 
   /** Every sprite of every piece drawn on the table in view, where it stands. */
   private readonly standing = computed<readonly TableWorldSprite[]>(() => [
+    ...this.tableImageSprites(),
     ...this.boardSprites(),
     ...this.lightSprites(),
     ...this.maskSprites(),
@@ -548,6 +551,26 @@ export class TablePiecesService {
     },
     shown: (light) => !this.vision.isPieceHiddenByFog(light, 1),
     draw: (light, place, _moving, { gridSize }) => drawLight(light, place, gridSize, this.pictures),
+  });
+
+  private readonly tableImageSprites = computed(() => {
+    this.tabletop.currentTableVersion();
+    this.objectChange.collectionOf(TableImage.aliasName)();
+    this.objectChange.fileVersion();
+    const frame = this.surfaces.frameOf('floor');
+    if (!frame) return [];
+    const { gridSize } = this.gridLook();
+    this.transient.version();
+    const images = this.tabletop.tableImages.filter((image) => {
+      this.objectChange.versionOf(image.identifier)();
+      return image.isVisibleOnTable;
+    });
+    return images
+      .sort((a, b) => a.zIndex - b.zIndex)
+      .flatMap((image) => {
+        const moving = this.transient.placementOf(image.identifier);
+        return drawTableImage(image, frame, gridSize, moving ?? image.location, TABLE_IMAGE_LIFT_PX);
+      });
   });
 
   /** The map masks, drawn from the pictures the page takes of them cut to their open cells. */

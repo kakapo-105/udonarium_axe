@@ -7,6 +7,7 @@ import { moveToBottommost, moveToTopmost, Stackable } from '@axe/domain/tabletop
 const ALIAS_LABEL_KEY: Record<string, string> = {
   terrain: 'feature.tabletop.contextMenu.aliasTerrain',
   character: 'feature.tabletop.contextMenu.aliasCharacter',
+  'table-image': 'feature.tableImage.title',
   'table-mask': 'feature.tabletop.contextMenu.aliasMask',
   'text-note': 'feature.tabletop.contextMenu.aliasTextNote',
   range: 'feature.tabletop.contextMenu.aliasRange',

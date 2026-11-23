@@ -178,6 +178,27 @@
     }
   },
   "feature": {
+    "tableImage": {
+      "title": "Image",
+      "place": "Place image",
+      "edit": "Edit image",
+      "change": "Change image",
+      "lock": "Lock",
+      "unlock": "Unlock",
+      "allowPlayers": "Let players move it",
+      "disallowPlayers": "Only the GM can move it",
+      "front": "Bring to front",
+      "back": "Send to back",
+      "copy": "Copy",
+      "remove": "Delete",
+      "name": "Name",
+      "width": "Width (cells)",
+      "height": "Height (cells)",
+      "rotate": "Rotation (°)",
+      "opacityPercent": "Opacity (%)",
+      "zIndex": "Stack order",
+      "locked": "Locked"
+    },
     "roster": {
       "title": "Characters",
       "expand": "Expand the list",

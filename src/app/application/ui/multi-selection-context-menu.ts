@@ -6,6 +6,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { isLockedInPlace } from '@axe/domain/tabletop/lockable';
+import { TableImage } from '@axe/domain/tabletop/table-image';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { isWithheldHere } from '@axe/domain/tabletop/withheld';
 
@@ -121,7 +122,7 @@ export function tryBuildMultiSelectionContextMenu(
   const objects: TabletopObject[] = [];
   for (const id of selected) {
     const obj = objectStore.get<TabletopObject>(id);
-    if (obj) objects.push(obj);
+    if (obj && !(obj instanceof TableImage)) objects.push(obj);
   }
   if (objects.length <= 1) return null;
   return buildMultiSelectionContextMenu(objects, {

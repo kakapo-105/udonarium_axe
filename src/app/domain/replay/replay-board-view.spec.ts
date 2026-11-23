@@ -11,6 +11,7 @@ import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
+import { TableImage } from '@axe/domain/tabletop/table-image';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 
@@ -310,6 +311,26 @@ describe('built from real pieces', () => {
       const terrain = onTable(Terrain.create('wall', 3, 2, 1, 'wall-img', 'floor-img'));
 
       expect(pieceOf(terrain)).toMatchObject({ shape: 'terrain', width: 3, height: 2, imageIdentifier: 'floor-img' });
+    });
+
+    it('keeps a floor image’s picture, footprint and stacking order in the replay', () => {
+      const image = onTable(TableImage.create('Banner', 'banner-img', 2.5, 0.5));
+      const board = ObjectStore.instance.get<GameTable>('board-view-shapes')!;
+      board.appendChild(image);
+      image.rotate = 90;
+      image.zIndex = -3;
+      image.opacityPercent = 30;
+
+      expect(pieceOf(image)).toMatchObject({
+        shape: 'image',
+        imageIdentifier: 'banner-img',
+        width: 2.5,
+        height: 0.5,
+        z: 0,
+        imageOrder: { zIndex: -3, index: image.index },
+        rotate: 90,
+        opacity: 0.3,
+      });
     });
 
     it('fills a mask with its colour and leaves its scratched cells open', () => {

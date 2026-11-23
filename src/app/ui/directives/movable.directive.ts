@@ -79,6 +79,8 @@ export interface MovableOption {
   readonly tabletopObject?: TabletopObject;
   readonly layerName?: string;
   readonly collideLayers?: string[];
+  /** Remains on the floor at zero height, without following other pieces. */
+  readonly floorOnly?: boolean;
   readonly snapOrigin?: { x: number; y: number };
   readonly snapStyle?: GridSnapStyle;
   /**
@@ -288,7 +290,7 @@ export class MovableDirective implements MovableInteractionContext {
   private _multiAdapterId: string | null = null;
 
   private refreshMultiMovableRegistration(): void {
-    const id = this.tabletopObject?.identifier ?? null;
+    const id = this.option().floorOnly ? null : (this.tabletopObject?.identifier ?? null);
     if (id === this._multiAdapterId) return;
     if (this._multiAdapter) this.multiMovableService.unregister(this._multiAdapter);
     this._multiAdapter = null;
@@ -369,6 +371,7 @@ export class MovableDirective implements MovableInteractionContext {
    * level found is remembered, so turning the wheel steps up or down from there.
    */
   contactSupportZ(centerX: number, centerY: number): number {
+    if (this.option().floorOnly) return 0;
     if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
     const self = this.tabletopObject;
     if (!self) return findContactSupportZ(this.contactProbe, centerX, centerY);
@@ -397,7 +400,7 @@ export class MovableDirective implements MovableInteractionContext {
 
     const self = this.tabletopObject;
     const spin = wheelSpin(e);
-    if (!self || spin === 0) return;
+    if (!self || spin === 0 || this.option().floorOnly) return;
     if (e.shiftKey && this.sendAloft(self, spin < 0)) return;
     if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
     const rider = this.contactRider(self);
@@ -462,6 +465,7 @@ export class MovableDirective implements MovableInteractionContext {
    * who does not know the wheel does anything never turns it.
    */
   private takeUpPiece(): void {
+    if (this.option().floorOnly) return;
     const self = this.tabletopObject;
     if (!self) return;
     this.showHeldPiece(self.altitude);
@@ -659,6 +663,7 @@ export class MovableDirective implements MovableInteractionContext {
   private surfaceUnderPointer(): string | null {
     const pointer = this.input?.pointer;
     if (!pointer) return null;
+    if (this.option().floorOnly) return 'floor';
     const self = this.tabletopObject?.identifier;
     return perfTimed('hitTest', () =>
       this.tablePick.faceAt(pointer.x, pointer.y, {
@@ -729,7 +734,7 @@ export class MovableDirective implements MovableInteractionContext {
 
   private maybeSwitchSurfaceOnDrop() {
     const self = this.tabletopObject;
-    if (!self) return;
+    if (!self || this.option().floorOnly) return;
     const pointer = this.input?.pointer;
     if (!pointer) return;
     if (this.restOnBeamUnderPointer(self, pointer)) return;

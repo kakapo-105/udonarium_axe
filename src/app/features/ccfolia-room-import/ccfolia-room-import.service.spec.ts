@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ArchiveEntries } from '@axe/core/storage/room-archive';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -7,7 +8,7 @@ import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { GameTable } from '@axe/domain/tabletop/game-table';
-import { Terrain } from '@axe/domain/tabletop/terrain';
+import { TableImage } from '@axe/domain/tabletop/table-image';
 import { CcfoliaRoomImportService } from '@axe/features/ccfolia-room-import/ccfolia-room-import.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -43,8 +44,10 @@ describe('CcfoliaRoomImportService', () => {
   let service: CcfoliaRoomImportService;
   let addAsync: ReturnType<typeof vi.fn>;
   let removed: Set<string>;
+  const isGameMaster = vi.fn();
 
   beforeEach(() => {
+    isGameMaster.mockReturnValue(true);
     let counter = 0;
     removed = new Set();
     addAsync = vi.fn().mockImplementation(() => {
@@ -53,7 +56,11 @@ describe('CcfoliaRoomImportService', () => {
     });
 
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, { provide: ImageStorage, useValue: { addAsync } }],
+      providers: [
+        ...TEST_PROVIDERS,
+        { provide: ImageStorage, useValue: { addAsync } },
+        { provide: RolePermissionService, useValue: { isGameMaster } },
+      ],
     });
     service = TestBed.inject(CcfoliaRoomImportService);
   });
@@ -138,7 +145,7 @@ describe('CcfoliaRoomImportService', () => {
     expect(table.height).toBe(20);
   });
 
-  it('puts the items on the table as terrain panels', async () => {
+  it('puts the items on the table as floor images', async () => {
     const result = await service.importAsync(
       entriesOf(
         roomData({
@@ -149,6 +156,7 @@ describe('CcfoliaRoomImportService', () => {
               width: 4,
               height: 2,
               angle: 45,
+              z: 2,
               locked: true,
               visible: true,
               type: 'plane',
@@ -163,17 +171,30 @@ describe('CcfoliaRoomImportService', () => {
     );
 
     const table = tables()[tables().length - 1];
-    const terrains = table.children.filter((child): child is Terrain => child instanceof Terrain);
-    expect(terrains).toHaveLength(1);
-    expect(terrains[0].name).toBe('床');
-    expect(terrains[0].width).toBe(4);
-    expect(terrains[0].depth).toBe(2);
-    expect(terrains[0].isLocked).toBe(true);
-    expect(terrains[0].rotate).toBe(45);
-    expect(terrains[0].blocksSight).toBe(false);
-    expect(terrains[0].location.x).toBe(500);
-    expect(terrains[0].location.y).toBe(250);
+    const images = table.children.filter((child): child is TableImage => child instanceof TableImage);
+    expect(images).toHaveLength(1);
+    expect(images[0].name).toBe('床');
+    expect(images[0].width).toBe(4);
+    expect(images[0].height).toBe(2);
+    expect(images[0].isLock).toBe(true);
+    expect(images[0].rotate).toBe(45);
+    expect(images[0].posZ).toBe(0);
+    expect(images[0].zIndex).toBe(2);
+    expect(images[0].location.x).toBe(500);
+    expect(images[0].location.y).toBe(250);
     expect(result.summary!.panelCount).toBe(1);
+  });
+
+  it('requires a game master only when the archive would place images', async () => {
+    isGameMaster.mockReturnValue(false);
+    const withPanel = roomData({
+      items: {
+        aaaaaaaaaaaaaaaaaaaa: { x: 0, y: 0, width: 1, height: 1, visible: true, imageUrl: 'icon.png' },
+      },
+    });
+    expect(await service.importAsync(entriesOf(withPanel, ['icon.png']))).toEqual({ summary: null, error: 'denied' });
+    expect(addAsync).not.toHaveBeenCalled();
+    expect((await service.importAsync(entriesOf(roomData(), ['bg.jpeg']))).error).toBeNull();
   });
 
   it('counts a hidden panel without importing it', async () => {
@@ -189,7 +210,7 @@ describe('CcfoliaRoomImportService', () => {
     );
 
     const table = tables()[tables().length - 1];
-    expect(table.children.filter((child) => child instanceof Terrain)).toHaveLength(0);
+    expect(table.children.filter((child) => child instanceof TableImage)).toHaveLength(0);
     expect(result.summary!.panelCount).toBe(0);
     expect(result.summary!.hiddenPanelCount).toBe(1);
   });
@@ -256,7 +277,7 @@ describe('CcfoliaRoomImportService', () => {
     expect(created[0].imageIdentifier).toBe('');
     expect(created[1].imageIdentifier).toBe('image-3');
     for (const table of created) {
-      expect(table.children.filter((child) => child instanceof Terrain)).toHaveLength(1);
+      expect(table.children.filter((child) => child instanceof TableImage)).toHaveLength(1);
     }
     expect(result.summary!.tableCount).toBe(2);
     expect(result.summary!.panelCount).toBe(1);
@@ -294,7 +315,7 @@ describe('CcfoliaRoomImportService', () => {
       const [table] = tables().slice(before);
       expect(tables().slice(before)).toHaveLength(1);
       expect(table.name).toBe('戦闘シート');
-      expect(table.children.filter((child) => child instanceof Terrain)).toHaveLength(1);
+      expect(table.children.filter((child) => child instanceof TableImage)).toHaveLength(1);
       const scenes = BoardScene.all();
       expect(scenes.map((scene) => [scene.name, scene.tableIdentifier, scene.floorImageIdentifier])).toEqual([
         ['前景なし', table.identifier, 'none'],
@@ -361,7 +382,7 @@ describe('CcfoliaRoomImportService', () => {
     );
 
     const table = tables()[tables().length - 1];
-    const terrain = table.children.find((child): child is Terrain => child instanceof Terrain)!;
+    const terrain = table.children.find((child): child is TableImage => child instanceof TableImage)!;
     expect(terrain.location.x).toBe(-200);
     expect(terrain.location.y).toBe(-200);
 

@@ -124,6 +124,7 @@ import { TableAmbienceComponent } from '@axe/features/tabletop/table-ambience/ta
 import { TableBeamOverlayComponent } from '@axe/features/tabletop/table-beam-overlay/table-beam-overlay.component';
 import { TableForegroundOverlayComponent } from '@axe/features/tabletop/table-foreground-overlay/table-foreground-overlay.component';
 import { TableFreePathOverlayComponent } from '@axe/features/tabletop/table-free-path-overlay/table-free-path-overlay.component';
+import { TableImageComponent } from '@axe/features/tabletop/table-image/table-image.component';
 import { TableMoveBlockOverlayComponent } from '@axe/features/tabletop/table-move-block-overlay/table-move-block-overlay.component';
 import { TableMoveCostOverlayComponent } from '@axe/features/tabletop/table-move-cost-overlay/table-move-cost-overlay.component';
 import { TableMoveRangeOverlayComponent } from '@axe/features/tabletop/table-move-range-overlay/table-move-range-overlay.component';
@@ -166,6 +167,7 @@ const CHARACTER_GENERATOR_PANEL = { width: 460, height: 420 };
     TerrainComponent,
     WhiteBoardComponent,
     GameTableMaskComponent,
+    TableImageComponent,
     TextNoteComponent,
     TooltipDirective,
     NgStyle,
@@ -722,6 +724,12 @@ export class GameTableComponent {
     // Siblings that sit on the same spot are painted in the order they are laid out.
     return [...this.tabletopService.characters].sort((a, b) => a.zindex - b.zindex);
   });
+  readonly tableImagesOverCanvas = computed(() => {
+    this.tabletopService.currentTableVersion();
+    this.objectChangeService.collectionOf('table-image')();
+    return this.tabletopService.tableImages;
+  });
+
   readonly tableMasksOverCanvas = computed(() => {
     this.objectChangeService.collectionOf('table-mask')();
     return this.tabletopService.tableMasks;

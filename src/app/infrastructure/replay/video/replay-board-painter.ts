@@ -59,6 +59,7 @@ const BEAM_MS = 1_000;
 
 /** Which kinds lie under which, whatever their height: the ground first, standing figures last. */
 const LAYER_OF_SHAPE: Readonly<Record<string, number>> = {
+  [ReplayPieceShape.Image]: -1,
   [ReplayPieceShape.Terrain]: 0,
   [ReplayPieceShape.Mask]: 1,
   [ReplayPieceShape.Note]: 2,
@@ -74,6 +75,7 @@ const LAYER_OF_SHAPE: Readonly<Record<string, number>> = {
  * dice, coins and lights stand above the dark, as the table shows them.
  */
 const GROUND_SHAPES: ReadonlySet<string> = new Set([
+  ReplayPieceShape.Image,
   ReplayPieceShape.Terrain,
   ReplayPieceShape.Mask,
   ReplayPieceShape.Note,
@@ -311,6 +313,8 @@ function placePieces(paint: ReplayBoardPaint): PlacedPiece[] {
   return placed.sort(
     (a, b) =>
       (LAYER_OF_SHAPE[a.piece.shape] ?? 5) - (LAYER_OF_SHAPE[b.piece.shape] ?? 5) ||
+      (a.piece.imageOrder?.zIndex ?? 0) - (b.piece.imageOrder?.zIndex ?? 0) ||
+      (a.piece.imageOrder?.index ?? 0) - (b.piece.imageOrder?.index ?? 0) ||
       a.piece.z - b.piece.z ||
       a.piece.y - b.piece.y
   );
@@ -338,7 +342,7 @@ function paintPiece(
     piece.shape === ReplayPieceShape.Card && picture ? (size.width * picture.height) / picture.width : size.height;
 
   ctx.save();
-  ctx.globalAlpha *= state.alpha;
+  ctx.globalAlpha *= state.alpha * (piece.opacity ?? 1);
   ctx.translate(at.x + size.width / 2 + state.shakeX * grid, at.y + size.height / 2 - state.lift * grid);
   ctx.rotate((((state.rotate ?? piece.rotate) + state.shakeAngle) * Math.PI) / 180);
   ctx.scale(state.scale * state.scaleX, state.scale);
@@ -375,6 +379,9 @@ function paintPiece(
       break;
     case ReplayPieceShape.Light:
       paintLight(ctx, piece, picture, grid);
+      break;
+    case ReplayPieceShape.Image:
+      if (picture) ctx.drawImage(picture, left, top, size.width, size.height);
       break;
     case ReplayPieceShape.Mask:
       paintMask(ctx, piece, picture, left, top, size.width, size.height, grid, gridType);

@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ArchiveEntries, CCFOLIA_ROOM_DATA_ENTRY } from '@axe/core/storage/room-archive';
@@ -25,15 +26,12 @@ import {
   RoomGridGeometry,
 } from '@axe/domain/tabletop/import/ccfolia-room-layout';
 import { parseCcfoliaRoom } from '@axe/domain/tabletop/import/ccfolia-room-parser';
-import { Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { TableImage } from '@axe/domain/tabletop/table-image';
 
 const IMAGE_TAG = 'ココフォリア';
 const DEFAULT_GRID_SIZE = 50;
 
-/** Thickness in cells given to one step of the source's z, so stacked panels do not fight for the same depth. */
-const PANEL_THICKNESS = 0.02;
-
-export type CcfoliaRoomImportError = 'unrecognized' | 'failed';
+export type CcfoliaRoomImportError = 'unrecognized' | 'failed' | 'denied';
 
 /**
  * How the scenes of the other tool come across: each as a table of its own, or all on one table
@@ -61,12 +59,13 @@ export interface CcfoliaRoomImportResult {
 /**
  * Takes a room archive from another tool and builds tables from it.
  * Each scene becomes one table, and the panels are copied onto every one: there, panels and
- * pieces survive a scene change, whereas terrain here belongs to its table. Asked to, it builds one
+ * pieces survive a scene change, whereas an image here belongs to its table. Asked to, it builds one
  * table and makes each scene a scene of it instead, putting the scene's pictures on that table.
  * Parsing belongs to the domain; this service registers images, builds objects and switches tables.
  */
 @Injectable({ providedIn: 'root' })
 export class CcfoliaRoomImportService {
+  private readonly permission = inject(RolePermissionService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -87,7 +86,10 @@ export class CcfoliaRoomImportService {
 
     try {
       const shape = room.scenes.length >= 2 ? await chooseShape(room.scenes.length) : 'tables';
+      const needsGameMaster = room.panels.some((panel) => panel.visible && entries[panel.imageFileName]);
+      if (needsGameMaster && !this.permission.isGameMaster()) return { summary: null, error: 'denied' };
       const images = await this.registerImages(room, entries);
+      if (needsGameMaster && !this.permission.isGameMaster()) return { summary: null, error: 'denied' };
       return { summary: this.build(room, images, shape), error: null };
     } catch {
       return { summary: null, error: 'failed' };
@@ -205,7 +207,7 @@ export class CcfoliaRoomImportService {
     table.initialize();
 
     for (const panel of panels) {
-      table.appendChild(createPanelTerrain(panel, images.get(panel.imageFileName)!, geometry));
+      table.appendChild(createPanelImage(panel, images.get(panel.imageFileName)!, geometry));
     }
     return table;
   }
@@ -232,27 +234,17 @@ function sceneOfRoom(room: ImportedRoom): ImportedRoomScene {
   };
 }
 
-function createPanelTerrain(panel: ImportedRoomPanel, imageIdentifier: string, geometry: RoomGridGeometry): Terrain {
-  const terrain = Terrain.create(
-    panel.memo.trim(),
-    panel.width,
-    panel.height,
-    PANEL_THICKNESS,
-    imageIdentifier,
-    imageIdentifier
-  );
-  terrain.mode = TerrainViewState.FLOOR;
-  terrain.isLocked = panel.locked;
-  terrain.isDropShadow = false;
-  terrain.blocksSight = false;
-  terrain.blocksLight = false;
-  terrain.rotate = panel.angle;
+function createPanelImage(panel: ImportedRoomPanel, imageIdentifier: string, geometry: RoomGridGeometry): TableImage {
+  const image = TableImage.create(panel.memo.trim(), imageIdentifier, panel.width, panel.height);
+  image.isLock = panel.locked;
+  image.rotate = panel.angle;
+  image.zIndex = panel.z;
 
   const position = roomCellToTablePosition(panel.x, panel.y, geometry);
-  terrain.location.x = position.x;
-  terrain.location.y = position.y;
-  terrain.posZ = panel.z * PANEL_THICKNESS * geometry.gridSize;
-  return terrain;
+  image.location.x = position.x;
+  image.location.y = position.y;
+  image.update();
+  return image;
 }
 
 function createPieceCharacter(

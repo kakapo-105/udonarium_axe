@@ -17,6 +17,7 @@ import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
+import { TableImage } from '@axe/domain/tabletop/table-image';
 import { TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { bulkVisionTarget, disagreeingVisionFields } from '@axe/domain/tabletop/vision-bulk';
 import { buildDisclosureContextMenu } from '@axe/features/disclosure/disclosure-context-menu';
@@ -28,6 +29,7 @@ import {
   ObjectRow,
 } from '@axe/features/gm-object-list/game-object-list-row';
 import { LightSettingsComponent } from '@axe/features/light-settings/light-settings.component';
+import { TableImageEditorService } from '@axe/features/tabletop/table-image/table-image-editor.service';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -44,6 +46,7 @@ export class GameObjectListPanelComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly imageEditor = inject(TableImageEditorService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly tabletopService = inject(TabletopService);
@@ -289,6 +292,10 @@ export class GameObjectListPanelComponent {
   }
 
   private openDetail(object: TabletopObject): void {
+    if (object instanceof TableImage) {
+      this.imageEditor.edit(object);
+      return;
+    }
     const option: PanelOption = { width: 700, height: 600, left: 100, stillWanted: () => isInStore(object) };
     this.panelService.openLazy(
       () =>
@@ -323,12 +330,16 @@ export class GameObjectListPanelComponent {
         { name: this.t('feature.gmObjectList.menu.moveGraveyard'), action: () => this.moveTo(object, 'graveyard') },
       ],
     });
-    actions.push(...buildSurfaceSwitchContextMenu(object, this.tabletopService.currentTable, this.t));
+    if (!(object instanceof TableImage)) {
+      actions.push(...buildSurfaceSwitchContextMenu(object, this.tabletopService.currentTable, this.t));
+    }
 
     actions.push(
       ContextMenuSeparator,
       buildLockToggleAction(this.isLocked(object), (next) => this.setLocked(object, next), this.t),
-      buildCopyAction(object, gridSize, this.t)
+      object instanceof TableImage
+        ? { name: this.t('feature.tableImage.copy'), action: () => this.imageEditor.copy(object) }
+        : buildCopyAction(object, gridSize, this.t)
     );
 
     if (isDisclosable(object)) actions.push(...buildDisclosureContextMenu(object, this.t));

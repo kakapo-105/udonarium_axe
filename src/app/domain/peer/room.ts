@@ -32,6 +32,7 @@ import { LightSource } from '@axe/domain/tabletop/light-source';
 import { clearOwnership, forgetChosenViewers } from '@axe/domain/tabletop/ownership';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { TableImage } from '@axe/domain/tabletop/table-image';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
@@ -130,6 +131,7 @@ export class Room extends GameObject implements InnerXml {
     const objects: GameObject[] = [
       ...ObjectStore.instance.getObjects(GameTable),
       ...ObjectStore.instance.getObjects(GameTableMask),
+      ...ObjectStore.instance.getObjects(TableImage),
       ...ObjectStore.instance.getObjects(GameTableScratchMask),
       ...ObjectStore.instance.getObjects(Terrain),
       ...ObjectStore.instance.getObjects(TableAmbience),

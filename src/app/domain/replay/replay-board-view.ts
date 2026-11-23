@@ -15,6 +15,7 @@ export const ReplayPieceShape = {
   Coin: 'coin',
   Terrain: 'terrain',
   Mask: 'mask',
+  Image: 'image',
   Note: 'note',
   Light: 'light',
 } as const;
@@ -29,6 +30,9 @@ export interface ReplayBoardPiece {
   z: number;
   size: number;
   rotate: number;
+  /** Floor images are stacked by number, then by their order in the table. */
+  imageOrder?: { zIndex: number; index: number };
+  opacity?: number;
   name: string;
   /** The picture it shows now: the face up of a card or a coin, the face rolled of a die, the top card of a pile. */
   imageIdentifier: string;
@@ -88,6 +92,7 @@ const SHAPE_OF_ALIAS: ReadonlyMap<string, ReplayPieceShape> = new Map([
   ['card', ReplayPieceShape.Card],
   ['card-stack', ReplayPieceShape.Card],
   ['terrain', ReplayPieceShape.Terrain],
+  ['table-image', ReplayPieceShape.Image],
   ['table-mask', ReplayPieceShape.Mask],
   ['text-note', ReplayPieceShape.Note],
   ['dice-symbol', ReplayPieceShape.Die],
@@ -268,6 +273,15 @@ function readPiece(
         showsName: false,
         color: String(attribute('lightColor') ?? ''),
         isConcealed: !booleanOf(attribute('lightEnabled') ?? true),
+      };
+    case ReplayPieceShape.Image:
+      return {
+        ...piece,
+        z: 0,
+        imageOrder: { zIndex: numberOf(attribute('zIndex')), index: indexOf(snapshot) },
+        opacity: Math.max(0, Math.min(1, numberOf(common('opacityPercent'), 100) / 100)),
+        width: Math.max(0.1, numberOf(common('width'), 1)),
+        height: Math.max(0.1, numberOf(common('height'), 1)),
       };
     case ReplayPieceShape.Mask:
       return {

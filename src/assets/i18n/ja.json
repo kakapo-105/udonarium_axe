@@ -178,6 +178,27 @@
     }
   },
   "feature": {
+    "tableImage": {
+      "title": "画像",
+      "place": "画像を置く",
+      "edit": "画像を編集",
+      "change": "画像を変える",
+      "lock": "固定する",
+      "unlock": "固定を解除する",
+      "allowPlayers": "PL も動かせる",
+      "disallowPlayers": "GM だけが動かせる",
+      "front": "最前面へ",
+      "back": "最背面へ",
+      "copy": "コピー",
+      "remove": "削除",
+      "name": "名前",
+      "width": "幅（マス）",
+      "height": "高さ（マス）",
+      "rotate": "回転（°）",
+      "opacityPercent": "不透明度（%）",
+      "zIndex": "重なり順",
+      "locked": "固定"
+    },
     "roster": {
       "title": "キャラクター一覧",
       "expand": "一覧を開く",

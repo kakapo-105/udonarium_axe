@@ -23,6 +23,7 @@ import {
   CreateMenuHands,
   CreateObjectMenu,
 } from '@axe/features/tabletop/create-menu/create-object-context-menu';
+import { TableImageEditorService } from '@axe/features/tabletop/table-image/table-image-editor.service';
 
 /**
  * Fetches the dialogue for making several dice at once, the first time it is asked for, being
@@ -39,6 +40,7 @@ export const DICE_CREATE_DIALOG_LOADER = new InjectionToken<() => Promise<Type<u
 /** The table's create menu and its gather-a-party menu, with what they need from the room. */
 @Injectable({ providedIn: 'root' })
 export class CreateObjectMenuService implements CreateObjectMenu {
+  private readonly imageEditor = inject(TableImageEditorService);
   private readonly actions = inject(TabletopActionService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly selection = inject(SelectionSignalService);
@@ -50,12 +52,15 @@ export class CreateObjectMenuService implements CreateObjectMenu {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly loadDiceCreateDialog = inject(DICE_CREATE_DIALOG_LOADER);
 
-  private readonly hands: CreateMenuHands = {
-    actions: this.actions,
-    t: this.t,
-    select: (made) => this.selection.selectObject(made.identifier, made.aliasName),
-    makeManyDice: (position) => void this.openDiceCreateDialog(position),
-  };
+  private get hands(): CreateMenuHands {
+    return {
+      actions: this.actions,
+      t: this.t,
+      select: (made) => this.selection.selectObject(made.identifier, made.aliasName),
+      makeManyDice: (position) => void this.openDiceCreateDialog(position),
+      placeImage: this.rolePermission.isGameMaster() ? (position) => void this.imageEditor.place(position) : undefined,
+    };
+  }
 
   /** Everything the create menu offers at a point, as one list. */
   menuAt(position: PointerCoordinate): ContextMenuAction[] {

@@ -29,6 +29,7 @@ import { ROOM_RULE_DEFAULTS } from '@axe/domain/tabletop/room-rules';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { DEFAULT_TABLE_FACING_MARK, TableFacingMark } from '@axe/domain/tabletop/table-facing-mark';
+import { TableImage } from '@axe/domain/tabletop/table-image';
 import {
   DEFAULT_TABLETOP_DISPLAY_SETTINGS as DISPLAY_DEFAULTS,
   TabletopDisplaySettings,
@@ -232,6 +233,11 @@ export class GameTable extends ObjectNode {
     return this.children
       .filter((o): o is TableBackgroundLayer => o instanceof TableBackgroundLayer)
       .sort((a, b) => a.order - b.order);
+  }
+
+  /** The pictures laid on the floor of this table. */
+  get images(): TableImage[] {
+    return this.children.filter((object): object is TableImage => object instanceof TableImage);
   }
 
   /** The masks covering parts of this table. */

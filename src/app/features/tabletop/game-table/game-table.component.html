@@ -116,6 +116,9 @@
     @for (light of lightSources(); track light.identifier) {
       <light-source class="block" [lightSource]="light" [appHudPlace]="{ owner: light.identifier }"></light-source>
     }
+    @for (image of tableImagesOverCanvas(); track image.identifier) {
+      <table-image [image]="image" [appHudPlace]="{ owner: image.identifier }"></table-image>
+    }
     @for (mask of tableMasksOverCanvas(); track mask.identifier) {
       <game-table-mask
         class="block"

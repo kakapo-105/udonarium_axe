@@ -66,7 +66,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   file: ['moderation'],
   'first-person': ['effect', 'tabletop'],
   'gpu-notice': [],
-  'gm-object-list': ['character', 'disclosure', 'light-settings'],
+  'gm-object-list': ['character', 'disclosure', 'light-settings', 'tabletop'],
   'gm-tools': ['chat', 'menu'],
   hotbar: ['effect', 'menu'],
   inventory: ['tabletop'],

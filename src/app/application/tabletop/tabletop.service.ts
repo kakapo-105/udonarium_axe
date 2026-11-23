@@ -23,6 +23,7 @@ import { claimBroughtInPiece } from '@axe/domain/tabletop/ownership';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { clampCellPx, rescaleTableContents } from '@axe/domain/tabletop/rescale-table-contents';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { TableImage } from '@axe/domain/tabletop/table-image';
 import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { resolveTabletopDisplay, TabletopDisplaySettings } from '@axe/domain/tabletop/tabletop-display';
@@ -168,6 +169,10 @@ export class TabletopService {
   get cardStacks(): CardStack[] {
     return this.cardStackCache.objects;
   }
+  get tableImages(): TableImage[] {
+    return this.tableSelecter.viewTable?.images ?? [];
+  }
+
   /** The masks on the table in view. */
   get tableMasks(): GameTableMask[] {
     return this.tableMaskCache.objects;
