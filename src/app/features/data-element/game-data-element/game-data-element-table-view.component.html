@@ -138,7 +138,7 @@
                     <label
                       class="text-ui-text inline-flex max-w-full min-w-0 items-center gap-1"
                       [class.cursor-pointer]="isJudgeMode()"
-                      [class.hover:bg-[var(--ui-accent-mute,rgba(100,160,255,0.15))]]="isJudgeMode()"
+                      [class.hover:bg-(--ui-accent-mute,rgba(100,160,255,0.15))]="isJudgeMode()"
                       [class.hover:rounded-[3px]]="isJudgeMode()"
                       [class.[&_input]:pointer-events-none]="isJudgeMode()"
                       (click)="isJudgeMode() ? onJudgeCheckCellClick(rowElement, column.name, $event) : null"
