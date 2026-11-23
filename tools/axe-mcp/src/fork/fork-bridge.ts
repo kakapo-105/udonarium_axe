@@ -75,7 +75,7 @@ export function lineGapMs(text: string, style?: string): number {
 
 function timeoutFor(command: string, args: Readonly<Record<string, unknown>>): number {
   if (command === 'table_create') return TABLE_CREATE_TIMEOUT_MS;
-  if (command === 'room_template_load') return ROOM_TEMPLATE_TIMEOUT_MS;
+  if (command === 'room_template_load' || command === 'image_place') return ROOM_TEMPLATE_TIMEOUT_MS;
   if (command === 'bgm_play' || command === 'audio_restore' || command === 'table_set') return AUDIO_TIMEOUT_MS;
   if (command === 'vn_stage' && args['audios'] !== undefined) return AUDIO_TIMEOUT_MS;
   return DEFAULT_TIMEOUT_MS;
@@ -222,7 +222,7 @@ export class ForkBridge {
 
     if (name === 'chat_send') return this.say(given, tab);
 
-    if (name === 'self_set') {
+    if (name === 'self_set' || name === 'image_place') {
       const { imageFile, ...rest } = given;
       if (imageFile !== undefined) {
         if (rest['image'] !== undefined)
@@ -230,10 +230,14 @@ export class ForkBridge {
         const picture = await images.read(String(imageFile));
         if (!('identifier' in picture)) return reply(picture);
         rest['image'] = picture.identifier;
+        if (name === 'image_place') rest['name'] ??= imageFile;
         rest['images'] = [picture];
       }
       args = rest;
     }
+
+    if (name === 'image_place' && args['image'] === undefined)
+      return reply(failure('INVALID_ARGUMENT', 'Give image or imageFile.'));
 
     if (name === 'table_set') {
       const { surfaceFile, backgroundFile, bgmFile, ...rest } = given;

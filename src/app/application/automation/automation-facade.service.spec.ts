@@ -1917,6 +1917,49 @@ describe('AutomationFacadeService', () => {
       error(await call('range_set', { identifier: piece.identifier, place: 'table' }), 'NOT_FOUND');
     });
 
+    it('places, lists, changes and removes a floor image on the active table', async () => {
+      beGameMaster();
+      const file = ImageStorage.instance.add('https://example.invalid/panel.png');
+      const placed = await call('image_place', {
+        image: file!.identifier,
+        x: -1.5,
+        y: 2,
+        width: 4,
+        height: 2,
+        isLock: true,
+      });
+      expect(placed).toMatchObject({ ok: true, data: { x: -1.5, y: 2, width: 4, height: 2, isLock: true } });
+      const identifier = table.images[0].identifier;
+      error(await call('image_set', { identifier, x: 0, y: 0 }), 'LOCKED');
+      error(await call('image_set', { identifier, x: 0 }), 'INVALID_ARGUMENT');
+      expect(
+        await call('image_set', {
+          identifier,
+          isLock: false,
+          x: 1,
+          y: 0.5,
+          rotate: 90,
+          opacityPercent: 25,
+          zIndex: -3,
+          playersCanMove: true,
+        })
+      ).toMatchObject({
+        ok: true,
+        data: { x: 1, y: 0.5, rotate: 90, opacityPercent: 25, zIndex: -3, playersCanMove: true, isLock: false },
+      });
+      expect(await call('image_list')).toMatchObject({ ok: true, data: { items: [{ identifier }] } });
+      expect(await call('scene_list')).toMatchObject({ ok: true, data: { images: [{ identifier }] } });
+      expect(await call('image_remove', { identifier })).toMatchObject({ ok: true, data: { identifier } });
+      expect(table.images).toHaveLength(0);
+    });
+
+    it('leaves floor image tools to the master', async () => {
+      policy.setScope('prepare_room', true);
+      for (const command of ['image_list', 'image_place', 'image_set', 'image_remove'] as const) {
+        error(await call(command), 'FORBIDDEN');
+      }
+    });
+
     it('leaves the ranges to the game master', async () => {
       policy.setScope('prepare_room', true);
       error(await call('range_list'), 'FORBIDDEN');

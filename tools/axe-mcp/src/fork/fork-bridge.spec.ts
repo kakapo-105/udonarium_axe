@@ -73,6 +73,27 @@ describe('ForkBridge', () => {
     }
   });
 
+  it('lists the four image tools once and prepares a local picture for placement', async () => {
+    const names = withForkBridgeTools(AGENT_TOOLS).map((tool) => tool.name);
+    expect(names.filter((name) => name.startsWith('image_')).sort()).toEqual([
+      'image_list',
+      'image_place',
+      'image_remove',
+      'image_set',
+    ]);
+    const result = await bridge.call('image_place', { imageFile: 'tavern.png', x: -1, y: 2 }, tab);
+    expect(answerOf(result)).toEqual({ done: 'image_place' });
+    const identifier = createHash('sha256').update('not really a picture').digest('hex');
+    expect(calls[0]).toMatchObject({
+      command: 'image_place',
+      args: { image: identifier, name: 'tavern.png', images: [{ identifier, type: 'image/png' }], x: -1, y: 2 },
+    });
+    expect(calls[0].args).not.toHaveProperty('imageFile');
+    expect(
+      (await bridge.call('image_place', { imageFile: 'tavern.png', image: identifier, x: 0, y: 0 }, tab)).isError
+    ).toBe(true);
+  });
+
   it('reads the music and the picture a novel scene names, and hands the tab them by their hashes', async () => {
     const result = await bridge.call(
       'vn_stage',

@@ -39,6 +39,7 @@ import { RoomPrepCommandService } from '@axe/application/automation/room-prep-co
 import { RoomTemplateCommandService } from '@axe/application/automation/room-template-command.service';
 import { SessionCommandService } from '@axe/application/automation/session-command.service';
 import { SwitchCommandService, SwitchRequest } from '@axe/application/automation/switch-command.service';
+import { TableImageCommandService } from '@axe/application/automation/table-image-command.service';
 import { VnStageCommandService } from '@axe/application/automation/vn-stage-command.service';
 import { StealthService } from '@axe/application/character/stealth.service';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
@@ -123,6 +124,9 @@ const ROOM_PREP_WRITES: readonly AutomationCommand[] = [
   'ambience_set',
   'vn_stage',
   'range_set',
+  'image_place',
+  'image_set',
+  'image_remove',
   'table_set',
 ];
 const REPLAY_WINDOW_MS = 5 * 60 * 1000;
@@ -249,7 +253,11 @@ function waitSecondsOf(value: unknown): number {
 /** How long a request may run before it is given up: a wait for chat gets its own wait and a margin. */
 function timeoutFor(request: AutomationRequest): number {
   if (request.command === 'table_create') return TABLE_CREATE_TIMEOUT_MS;
-  if (['room_template_load', 'bgm_play', 'audio_restore', 'table_set', 'vn_stage'].includes(request.command))
+  if (
+    ['room_template_load', 'bgm_play', 'audio_restore', 'table_set', 'vn_stage', 'image_place'].includes(
+      request.command
+    )
+  )
     return ROOM_TEMPLATE_TIMEOUT_MS;
   if (request.command !== 'chat_wait') return REQUEST_TIMEOUT_MS;
   return waitSecondsOf(request.arguments['waitSeconds']) * 1000 + WAIT_MARGIN_MS;
@@ -381,6 +389,7 @@ export class AutomationFacadeService {
   private readonly sharedFocus = inject(SharedFocusService);
   private readonly exploration = inject(ExplorationCommandService);
   private readonly vnStage = inject(VnStageCommandService);
+  private readonly tableImages = inject(TableImageCommandService);
   private readonly ranges = inject(RangeCommandService);
   private readonly switches = inject(SwitchCommandService);
   private readonly ambience = inject(AmbienceCommandService);
@@ -573,6 +582,7 @@ export class AutomationFacadeService {
     if (
       request.command === 'terrain_list' ||
       request.command === 'range_list' ||
+      request.command === 'image_list' ||
       request.command === 'switch_list' ||
       request.command === 'ambience_list'
     )
@@ -712,6 +722,9 @@ export class AutomationFacadeService {
           objects: pieces.slice(0, limit),
           next: pieces.length > limit ? pieces[limit - 1].identifier : null,
           ...(notes ? { notes } : {}),
+          ...(place === 'table' && !after && this.rolePermission.isGameMaster()
+            ? { images: this.tableImages.list(name) }
+            : {}),
         };
       }
       case 'view_get': {
@@ -1344,6 +1357,15 @@ export class AutomationFacadeService {
         if (booleanOf(a['remove'], 'remove')) return this.ambience.remove(area);
         return this.ambience.change(area, request);
       }
+      case 'image_list':
+        onlyKeys(a, []);
+        return { items: this.tableImages.list() };
+      case 'image_place':
+        return this.tableImages.place(a, guard);
+      case 'image_set':
+        return this.tableImages.set(a);
+      case 'image_remove':
+        return this.tableImages.remove(a);
       case 'range_list':
         onlyKeys(a, []);
         return this.ranges.list();

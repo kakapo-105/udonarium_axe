@@ -209,6 +209,32 @@ export const FORK_BRIDGE_TOOLS: readonly ForkBridgeToolDefinition[] = [
     },
   },
   {
+    name: 'image_place',
+    title: 'Place a table image',
+    description:
+      'Put a flat image on the floor of the table in view. Give image (an identifier or file name already in the room) or imageFile (a file in UDONARIUM_IMAGE_DIR). x and y mark the top-left in cells, width and height are in cells, and rotate is in degrees. The default long side is 4 cells, higher zIndex draws in front of other images, and playersCanMove is off by default. Game master only.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        image: { type: 'string', minLength: 1, maxLength: 256 },
+        imageFile: { type: 'string', minLength: 1, maxLength: 256 },
+        name: { type: 'string', minLength: 1, maxLength: 256 },
+        x: { type: 'number' },
+        y: { type: 'number' },
+        width: { type: 'number', minimum: 0.1 },
+        height: { type: 'number', minimum: 0.1 },
+        rotate: { type: 'number' },
+        opacityPercent: { type: 'number', minimum: 0, maximum: 100 },
+        zIndex: { type: 'number' },
+        isLock: { type: 'boolean' },
+        playersCanMove: { type: 'boolean' },
+      },
+      required: ['x', 'y'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'table_set',
     title: 'Change a table',
     description:

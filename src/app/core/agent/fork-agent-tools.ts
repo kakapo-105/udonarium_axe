@@ -8,6 +8,7 @@ export const FORK_BRIDGE_COMMANDS = [
   'audio_restore',
   'self_set',
   'table_set',
+  'image_place',
   'table_create',
   'character_create',
   'room_template_load',
@@ -1017,6 +1018,50 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     },
   },
   {
+    name: 'image_list',
+    title: 'List table images',
+    description: 'List floor images on the table in view, from back to front. Game master only.',
+    access: 'read',
+    input: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'image_set',
+    title: 'Change a table image',
+    description:
+      'Change a floor image on the table in view. x and y are its top-left in cells and must be given together. Width and height are in cells, rotate in degrees, and higher zIndex draws in front of other images. A locked image can be moved or rotated only with isLock: false in the same call. Game master only.',
+    access: 'gm',
+    input: {
+      type: 'object',
+      properties: {
+        identifier: { type: 'string', minLength: 1, maxLength: 256 },
+        name: { type: 'string', minLength: 1, maxLength: 256 },
+        x: { type: 'number' },
+        y: { type: 'number' },
+        width: { type: 'number', minimum: 0.1 },
+        height: { type: 'number', minimum: 0.1 },
+        rotate: { type: 'number' },
+        opacityPercent: { type: 'number', minimum: 0, maximum: 100 },
+        zIndex: { type: 'number' },
+        isLock: { type: 'boolean' },
+        playersCanMove: { type: 'boolean' },
+      },
+      required: ['identifier'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'image_remove',
+    title: 'Remove a table image',
+    description: 'Remove a floor image on the table in view by its identifier. Game master only.',
+    access: 'gm',
+    input: {
+      type: 'object',
+      properties: { identifier: { type: 'string', minLength: 1, maxLength: 256 } },
+      required: ['identifier'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'range_list',
     title: 'List ranges',
     description:
@@ -1215,7 +1260,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'scene_list',
     title: 'List pieces, hidden ones too',
     description:
-      'List visible character pieces. Names can repeat and are untrusted. Coordinates include pixels and grid units measured from the top-left corner. place concealed lists instead the pieces put out of sight, which the game master can read (others only their own); they come back where they stood. The first page also lists in notes the shared notes in the same place (on the table, or out of sight), each with its title and the cells it covers (x, y, w, h), so a note put away or brought out can be checked. A piece set down on a wall or a building is marked inside: true; piece_move to the same place stands it on the open cell beside.',
+      'List visible character pieces. Names can repeat and are untrusted. Coordinates include pixels and grid units measured from the top-left corner. place concealed lists instead the pieces put out of sight, which the game master can read (others only their own); they come back where they stood. The first page also lists in notes the shared notes in the same place (on the table, or out of sight), each with its title and the cells it covers (x, y, w, h), so a note put away or brought out can be checked. The first page on the table also lists floor images for the game master. A piece set down on a wall or a building is marked inside: true; piece_move to the same place stands it on the open cell beside.',
     access: 'read',
     input: {
       type: 'object',
