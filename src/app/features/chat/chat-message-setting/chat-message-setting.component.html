@@ -344,6 +344,21 @@
     </label>
     <label
       class="flex cursor-pointer items-center justify-between gap-2 py-1"
+      [title]="'feature.chat.messageSetting.compactDisplayTooltip' | transloco"
+    >
+      <span class="text-ui-muted flex-1 text-[12px]">{{
+        'feature.chat.messageSetting.compactDisplay' | transloco
+      }}</span>
+      <input
+        type="checkbox"
+        name="chat-compact-display"
+        data-testid="chat-compact-display"
+        [ngModel]="compactDisplay()"
+        (ngModelChange)="setCompactDisplay($event)"
+      />
+    </label>
+    <label
+      class="flex cursor-pointer items-center justify-between gap-2 py-1"
       [title]="'feature.chat.messageSetting.richInputTooltip' | transloco"
     >
       <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.chat.messageSetting.richInput' | transloco }}</span>

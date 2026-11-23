@@ -50,6 +50,7 @@ test.describe('the stream chat widget', () => {
 
 test.describe('the character a chat line is sent as', () => {
   test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('chat-preferences', '{"compactDisplay":false}'));
     await waitAppReady(page);
   });
 

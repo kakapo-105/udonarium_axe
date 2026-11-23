@@ -17,8 +17,10 @@ import {
   viewChildren,
 } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { Network } from '@axe/core/network/network';
@@ -71,6 +73,12 @@ interface WritingSpeaker {
 })
 export class ChatTabComponent {
   private renderVersion = signal(0);
+  private readonly chatPreferences = inject(ChatPreferencesService);
+  private readonly mobileLayout = inject(MobileLayoutService);
+  protected readonly compactDisplay = computed(
+    () => !this.mobileLayout.isActive() && this.chatPreferences.compactDisplay()
+  );
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly names = inject(PieceNameService);

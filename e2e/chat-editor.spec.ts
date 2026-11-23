@@ -15,7 +15,7 @@ import {
 async function withEditor(page: Page): Promise<void> {
   await page.addInitScript(() => {
     if (!localStorage.getItem('chat-preferences')) {
-      localStorage.setItem('chat-preferences', JSON.stringify({ richInput: true }));
+      localStorage.setItem('chat-preferences', JSON.stringify({ richInput: true, compactDisplay: false }));
     }
   });
   await waitAppReady(page);
@@ -527,7 +527,9 @@ test.describe('the plain box', () => {
   test('stands in for the editor for a reader who switched it off, sending a ruby put in from the toolbar and a stamp written in at the caret', async ({
     page,
   }) => {
-    await page.addInitScript(() => localStorage.setItem('chat-preferences', JSON.stringify({ richInput: false })));
+    await page.addInitScript(() =>
+      localStorage.setItem('chat-preferences', JSON.stringify({ richInput: false, compactDisplay: false }))
+    );
     await waitAppReady(page);
     await expect(page.locator('chat-window [data-chat-input-mode="plain"]')).toBeVisible();
     const input = chatInput(page);

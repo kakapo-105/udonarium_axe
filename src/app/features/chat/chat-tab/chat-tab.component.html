@@ -9,6 +9,7 @@
         @if (chatMessage.isShownInChat) {
           <chat-message
             [chatMessage]="chatMessage"
+            [compactDisplay]="compactDisplay()"
             [simpleDispFlagTime]="!!chatTabList?.simpleDispFlagTime"
             [simpleDispFlagUserId]="!!chatTabList?.simpleDispFlagUserId"
             [chatSimpleDispFlag]="!!chatTab?.chatSimpleDispFlag"
@@ -22,6 +23,7 @@
       @for (chatMessage of sampleMessages; track chatMessage) {
         <chat-message
           [chatMessage]="chatMessage"
+          [compactDisplay]="compactDisplay()"
           [simpleDispFlagTime]="false"
           [simpleDispFlagUserId]="false"
           [chatSimpleDispFlag]="false"

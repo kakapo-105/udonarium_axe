@@ -4571,6 +4571,8 @@
         "ruby_size_normal": "Standard",
         "ruby_size_large": "Large",
         "rubyHint": "Applies to ruby in the chat, novel mode, shared notes and saved logs. This setting is for this device only",
+        "compactDisplay": "Compact display",
+        "compactDisplayTooltip": "Use smaller portraits and controls to give messages and the input more room. This setting applies to this browser only",
         "richInput": "Use the formatted chat input",
         "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only"
       },

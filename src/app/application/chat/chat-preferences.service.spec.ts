@@ -80,6 +80,22 @@ describe('ChatPreferencesService', () => {
     expect(make().showMessageCount()).toBe(true);
   });
 
+  it('defaults to compact display and restores the saved choice for the next visit', () => {
+    localStorage.setItem(STORAGE_KEYS.chatPreferences, '{"richInput":false}');
+    const service = make();
+    expect(service.compactDisplay()).toBe(true);
+
+    service.setCompactDisplay(false);
+    TestBed.tick();
+    const nextVisit = make();
+    expect(nextVisit.compactDisplay()).toBe(false);
+    expect(nextVisit.richInput()).toBe(false);
+
+    nextVisit.setCompactDisplay(true);
+    TestBed.tick();
+    expect(make().compactDisplay()).toBe(true);
+  });
+
   describe('whether lines are typed into the editor', () => {
     it('starts with the editor for a reader who has not chosen', () => {
       expect(make().richInput()).toBe(true);

@@ -22,6 +22,7 @@
   </div>
   @if (chatTab(); as tab) {
     <chat-input
+      [usesCompactDisplay]="true"
       class="shrink-0"
       data-testid="chat-stream-input"
       [ngClass]="{ 'rounded-ui shadow-ui-md overflow-hidden': isGhost() }"

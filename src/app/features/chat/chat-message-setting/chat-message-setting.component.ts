@@ -97,6 +97,7 @@ export class ChatMessageSettingComponent {
   readonly autoFollowScroll = this.chatPrefs.autoFollowScroll;
   readonly showVnEmoteBadge = this.chatPrefs.showVnEmoteBadge;
   readonly showMessageCount = this.chatPrefs.showMessageCount;
+  readonly compactDisplay = this.chatPrefs.compactDisplay;
   readonly richInput = this.chatPrefs.richInput;
   readonly fontSize = this.chatPrefs.fontSize;
 
@@ -137,6 +138,10 @@ export class ChatMessageSettingComponent {
   }
 
   /** Has lines typed into the editor that draws them as they will look, or into a plain box. */
+  setCompactDisplay(v: boolean): void {
+    this.chatPrefs.setCompactDisplay(v);
+  }
+
   setRichInput(v: boolean): void {
     this.chatPrefs.setRichInput(v);
   }

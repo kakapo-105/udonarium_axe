@@ -16,6 +16,7 @@
       >
         <div
           class="rounded-ui-sm [&_img]:rounded-ui-sm size-16 shrink-0 overflow-hidden p-0 align-top [&_img]:size-full [&_img]:object-cover [&_img]:object-[50%_0%] [&_img]:align-bottom"
+          [class.size-11!]="compactDisplay()"
         >
           @if (systemAvatarImage(); as avatar) {
             <img

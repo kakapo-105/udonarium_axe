@@ -79,6 +79,7 @@ export class ChatToolbarComponent {
    * as editing it carries out no command.
    */
   readonly syntax = input(true);
+  readonly formatting = input(true);
   /**
    * Tells that the buttons have written into the box, for what holds it to take the box's text as
    * the line being written, as it does what is typed.

@@ -483,7 +483,7 @@ export class ChatInputComponent {
     const own = this.placeholder();
     if (own) return own;
     return this.t(
-      this.isCompact() || this.narrow()
+      this.compactDisplay() || this.isCompact() || this.narrow()
         ? 'feature.chat.input.textareaPlaceholderShort'
         : 'feature.chat.input.textareaPlaceholder'
     );
@@ -501,6 +501,10 @@ export class ChatInputComponent {
    * that starts a line high.
    */
   readonly dense = input(false);
+  readonly usesCompactDisplay = input(false);
+  protected readonly compactDisplay = computed(
+    () => this.usesCompactDisplay() && !this.mobileLayout.isActive() && this.chatPreferences.compactDisplay()
+  );
   /**
    * Lays the input out for a window too narrow for the portrait beside the box: a small picture of
    * the speaker before the speaker's name instead, which takes the room of whom it is said to twice
@@ -521,7 +525,7 @@ export class ChatInputComponent {
    * place of the portrait's column beside it and the send button inside it: where the input is
    * narrow, and on a phone.
    */
-  protected readonly boxFullWidth = computed(() => this.narrow() || this.onPhone());
+  protected readonly boxFullWidth = computed(() => !this.compactDisplay() && (this.narrow() || this.onPhone()));
   /**
    * Keeps the room of the bar over the box telling what `{目標値}` comes to while the line holds
    * none, the bar standing faded in it, for a palette some of whose lines hold one: a line clicked
@@ -532,7 +536,7 @@ export class ChatInputComponent {
    * Whether the bar of tools over the box keeps to one row, scrolling sideways where its tools run past
    * the box's width, as on a small screen, where rows of tools would leave little of the box to write in.
    */
-  protected readonly oneRowBar = computed(() => this.isCompact() || this.narrow());
+  protected readonly oneRowBar = computed(() => this.compactDisplay() || this.isCompact() || this.narrow());
   /** What the empty box says in place of its keys, for a panel that fills the box its own way. */
   readonly placeholder = input('');
   readonly canSpeak = input(true);

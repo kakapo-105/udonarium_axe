@@ -1,6 +1,15 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { chatInput, closeFabMenu, expectChatText, openPanel, spotOnPiece, waitAppReady, whenAppReady } from './helpers';
+import {
+  chatInput,
+  closeFabMenu,
+  expectChatText,
+  openChatSettingsMenuItem,
+  openPanel,
+  spotOnPiece,
+  waitAppReady,
+  whenAppReady,
+} from './helpers';
 
 const board = (page: Page) => page.locator('#app-table-layer');
 const chat = (page: Page) => page.getByTestId('ui-panel').filter({ has: page.locator('chat-window') });
@@ -47,6 +56,72 @@ test.describe('panel docks', () => {
     await page.reload();
     await whenAppReady(page);
     await expect(chat(page)).not.toHaveAttribute('data-panel-dock');
+  });
+
+  test('fits compact controls in the right dock and restores the full toolbar when switched off', async ({ page }) => {
+    const panel = chat(page);
+    const column = page.getByTestId('panel-dock-right');
+    await expect(column).toHaveCSS('width', '420px');
+    const selects = panel.getByTestId('chat-input-selects');
+    const controls = selects.locator('ng-select, button');
+    await expect(controls).toHaveCount(4);
+    const expectOneRow = async () => {
+      const centers = await controls.evaluateAll((elements) =>
+        elements.map((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.top + rect.height / 2;
+        })
+      );
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
+    };
+    await expectOneRow();
+    await expect(selects.getByText('▶', { exact: true })).toBeVisible();
+
+    const edits = panel.getByTestId('chat-input-edits');
+    const syntax = edits.getByTestId('chat-toolbar-group-dice');
+    const color = edits.getByTestId('chat-input-color');
+    const stamp = edits.getByTestId('chat-input-stamp');
+    await expect(syntax).toBeVisible();
+    const syntaxBox = (await syntax.boundingBox())!;
+    for (const button of [color, stamp]) {
+      await expect(button).toBeVisible();
+      expect((await button.boundingBox())!.y).toBeCloseTo(syntaxBox.y, 0);
+    }
+    for (const key of ['bold', 'italic', 'style', 'ruby']) {
+      await expect(edits.getByTestId('chat-toolbar-' + key)).toHaveCount(0);
+    }
+
+    const grip = page.getByTestId('dock-width-right');
+    const resize = async (delta: number, width: string) => {
+      const box = (await grip.boundingBox())!;
+      const x = box.x + box.width / 2;
+      await drag(page, x, 100, x - delta, 100);
+      await expect(column).toHaveCSS('width', width);
+      await expectOneRow();
+    };
+    await resize(-120, '300px');
+    await resize(380, '680px');
+    await resize(-260, '420px');
+
+    const input = chatInput(panel);
+    await input.click();
+    await input.press('ControlOrMeta+b');
+    await page.keyboard.type('コンパクト表示から送信');
+    const send = panel.getByTestId('chat-input-avatar-column').getByTestId('chat-input-send');
+    await send.click();
+    await expect(panel.locator('chat-message .chat-deco-bold').last()).toHaveText('コンパクト表示から送信');
+
+    await openChatSettingsMenuItem(page, 'チャット設定');
+    const preference = page.getByTestId('chat-compact-display');
+    await expect(preference).toBeChecked();
+    await preference.uncheck();
+    await expect(panel.locator('[data-testid="chat-input-frame"] + [data-testid="chat-input-send"]')).toBeVisible();
+    for (const key of ['bold', 'italic', 'style', 'ruby']) {
+      await expect(edits.getByTestId('chat-toolbar-' + key)).toBeVisible();
+    }
+    await page.reload();
+    await whenAppReady(page);
+    await expect(edits.getByTestId('chat-toolbar-bold')).toBeVisible();
   });
 
   test('restores a resized dock and its collapsed state', async ({ page }) => {

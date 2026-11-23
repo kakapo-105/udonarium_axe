@@ -69,6 +69,7 @@ interface StoredChatPreferences {
   showMessageCount?: boolean;
   /** Whether lines are typed into the editor that draws them as they will look, or into a plain box. */
   richInput?: boolean;
+  compactDisplay?: boolean;
   colors?: string[];
   display?: ChatDisplayPreferences;
   portrait?: ChatScopedSetting;
@@ -128,6 +129,8 @@ export class ChatPreferencesService {
    * against another - can ask for it, and it stays on this browser.
    */
   readonly showMessageCount = computed(() => this.stored().showMessageCount === true);
+  readonly compactDisplay = computed(() => this.stored().compactDisplay ?? true);
+
   /**
    * Whether lines are typed into the editor that draws them as they will look, colours each syntax
    * and marks what will not work, rather than into a plain box. Kept in this browser only.
@@ -184,6 +187,10 @@ export class ChatPreferencesService {
   }
 
   /** Has lines typed into the editor that draws them as they will look, or into a plain box. */
+  setCompactDisplay(v: boolean): void {
+    this.patch({ compactDisplay: v });
+  }
+
   setRichInput(v: boolean): void {
     this.patch({ richInput: v });
   }
@@ -302,6 +309,7 @@ function readStored(): StoredChatPreferences {
     if (typeof source['fontSize'] === 'number') stored.fontSize = clampFontSize(source['fontSize']);
     if (source['showVnEmoteBadge'] === true) stored.showVnEmoteBadge = true;
     if (source['showMessageCount'] === true) stored.showMessageCount = true;
+    if (typeof source['compactDisplay'] === 'boolean') stored.compactDisplay = source['compactDisplay'];
     if (typeof source['richInput'] === 'boolean') stored.richInput = source['richInput'];
     const colors = readColors(source['colors']);
     if (colors) stored.colors = colors;

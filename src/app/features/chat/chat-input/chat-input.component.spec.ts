@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
@@ -139,6 +140,35 @@ describe('ChatInputComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('keeps the syntax and send controls while toggling the compact layout', async () => {
+    fixture.componentRef.setInput('usesCompactDisplay', true);
+    const root = fixture.nativeElement as HTMLElement;
+    const byId = (id: string) => root.querySelector('[data-testid="' + id + '"]');
+    const preferences = TestBed.inject(ChatPreferencesService);
+
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      for (const key of ['bold', 'italic', 'style', 'ruby']) {
+        expect(byId('chat-toolbar-' + key)).toBeNull();
+      }
+      expect(byId('chat-toolbar-group-dice')).not.toBeNull();
+      expect(byId('chat-input-edits')?.contains(byId('chat-input-color'))).toBe(true);
+      expect(byId('chat-input-avatar-column')?.contains(byId('chat-input-send'))).toBe(true);
+
+      preferences.setCompactDisplay(false);
+      fixture.detectChanges();
+      for (const key of ['bold', 'italic', 'style', 'ruby']) {
+        expect(byId('chat-toolbar-' + key)).not.toBeNull();
+      }
+      expect(byId('chat-input-avatar-column')?.contains(byId('chat-input-send'))).toBe(false);
+    } finally {
+      preferences.setCompactDisplay(true);
+      TestBed.tick();
+      localStorage.removeItem('chat-preferences');
+    }
   });
 
   describe('the portrait slider', () => {

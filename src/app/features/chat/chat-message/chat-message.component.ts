@@ -279,6 +279,7 @@ export class ChatMessageComponent {
   readonly simpleDispFlagTime = input(false);
   readonly simpleDispFlagUserId = input(false);
   readonly chatSimpleDispFlag = input(false);
+  readonly compactDisplay = input(false);
 
   /** The bubble the sender asked for on the theme being looked at, if they asked for one. */
   protected bubbleFor(message: ChatMessage): string {

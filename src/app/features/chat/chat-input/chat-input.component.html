@@ -2,18 +2,22 @@
   class="bg-ui-elevated border-ui-border-panel rounded-b-ui @container box-border grid w-full min-w-0 grid-cols-[80px_minmax(0,1fr)] items-stretch gap-x-2 gap-y-1.5 border-t border-solid p-2 @max-[420px]:grid-cols-[64px_minmax(0,1fr)] @max-[420px]:gap-x-1.5 @max-[420px]:p-1.5 @max-xs:grid-cols-[56px_minmax(0,1fr)]"
   [ngClass]="{ 'border-ui-accent bg-ui-accent-bg text-ui-text border-t border-solid': isDirect }"
   [class.grid-cols-[80px_minmax(0,1fr)]!]="dense() && !boxFullWidth()"
+  [class.grid-cols-[44px_minmax(0,1fr)]!]="compactDisplay()"
   [class.grid-cols-1!]="boxFullWidth()"
   [class.gap-x-1.5!]="dense() || boxFullWidth()"
   [class.p-1.5!]="dense() || boxFullWidth()"
 >
   <div
     class="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
-    [class.flex-nowrap!]="onPhone()"
-    [class.gap-x-1!]="onPhone()"
+    [class.flex-nowrap!]="onPhone() || compactDisplay()"
+    [class.chat-selects--compact]="compactDisplay()"
+    [class.gap-x-1!]="onPhone() || compactDisplay()"
     data-testid="chat-input-selects"
   >
     <div
       class="flex min-w-0 grow basis-60 items-center gap-1"
+      [class.basis-0!]="compactDisplay()"
+      [class.grow-2!]="compactDisplay()"
       [class.chat-selects--narrow]="boxFullWidth()"
       [class.chat-selects--phone]="onPhone()"
     >
@@ -40,6 +44,7 @@
         (focusin)="aimList(fromList, $event)"
         name="send-from"
         class="ud-select chat-select chat-select--from"
+        [class.chat-select--compact]="compactDisplay()"
         [(ngModel)]="sendFrom"
         [clearable]="false"
       >
@@ -50,13 +55,19 @@
           <ng-option [value]="gameCharacter.identifier">{{ names.shown(gameCharacter) }}</ng-option>
         }
       </ng-select>
-      <span class="text-ui-muted flex-none text-[11px] leading-none @max-xs:hidden" [class.hidden]="onPhone()">▶</span>
+      <span
+        class="text-ui-muted flex-none text-[11px] leading-none"
+        [class.@max-xs:hidden]="!compactDisplay()"
+        [class.hidden]="onPhone()"
+        >▶</span
+      >
       <ng-select
         #toList
         (pointerdown)="aimList(toList, $event)"
         (focusin)="aimList(toList, $event)"
         name="send-to"
         class="ud-select chat-select chat-select--to"
+        [class.chat-select--compact]="compactDisplay()"
         [(ngModel)]="sendTo"
         [clearable]="false"
       >
@@ -73,9 +84,10 @@
     </div>
     <div
       class="flex shrink-0 items-center gap-0.5"
-      [class.grow]="narrow()"
-      [class.basis-full]="narrow()"
-      [class.min-w-0]="narrow()"
+      [class.flex-1!]="compactDisplay()"
+      [class.min-w-0]="narrow() || compactDisplay()"
+      [class.grow]="narrow() && !compactDisplay()"
+      [class.basis-full]="narrow() && !compactDisplay()"
       [class.shrink!]="narrow()"
       [class.chat-line-row--narrow]="narrow()"
       [class.chat-line-row--phone]="onPhone()"
@@ -86,6 +98,7 @@
         (focusin)="aimList(gameTypeList, $event)"
         name="game-type"
         class="ud-select chat-select chat-select--game-type"
+        [class.chat-select--compact]="compactDisplay()"
         (change)="loadDiceBot($event)"
         [(ngModel)]="gameType"
         [clearable]="false"
@@ -96,7 +109,7 @@
       </ng-select>
       <button type="button" [class]="barWordButtonClass" (click)="showDicebotHelp()">?</button>
       @if (!isGameTypeInList()) {
-        @if (onPhone()) {
+        @if (onPhone() || compactDisplay()) {
           <i
             class="material-icons text-ui-danger shrink-0 text-[18px]!"
             role="img"
@@ -111,7 +124,7 @@
           }}</span>
         }
       }
-      @if (narrow() && hasPortraitSlider()) {
+      @if (narrow() && !compactDisplay() && hasPortraitSlider()) {
         <portrait-slider
           class="min-w-20 grow basis-0"
           data-testid="chat-input-portraits"
@@ -120,7 +133,7 @@
           (picked)="portraitIndex = $event"
         />
       }
-      @if (narrow()) {
+      @if (narrow() && !compactDisplay()) {
         <div class="ml-auto flex items-center gap-x-2" data-testid="chat-input-line-tools">
           <ng-container [ngTemplateOutlet]="lineTools" />
         </div>
@@ -131,21 +144,29 @@
   <chat-input-colors [colors]="colors" [open]="openPanel() === 'colors'" (closed)="closePanel()" />
 
   @if (!boxFullWidth()) {
-    <div
-      class="rounded-ui-sm border-ui-border-panel bg-ui-input relative flex aspect-square min-h-0 w-full min-w-0 items-center justify-center self-start overflow-hidden border border-solid"
-    >
-      @if (0 < imageFile.url.length) {
-        <img class="block size-full min-h-0 object-cover object-[50%_0%]" [src]="imageFile.url | safe: 'resourceUrl'" />
-      } @else {
-        <i class="material-icons text-ui-dim text-[42px]! @max-xs:text-[28px]!">person</i>
-      }
-      @if (1 <= portraitChoices().length) {
-        <portrait-picker
-          class="absolute inset-x-0 bottom-0"
-          [choices]="portraitChoices()"
-          [selectedIndex]="portraitIndex"
-          (picked)="portraitIndex = $event"
-        ></portrait-picker>
+    <div class="flex min-w-0 flex-col items-center gap-1 self-start" data-testid="chat-input-avatar-column">
+      <div
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input relative flex aspect-square min-h-0 w-full min-w-0 items-center justify-center self-start overflow-hidden border border-solid"
+      >
+        @if (0 < imageFile.url.length) {
+          <img
+            class="block size-full min-h-0 object-cover object-[50%_0%]"
+            [src]="imageFile.url | safe: 'resourceUrl'"
+          />
+        } @else {
+          <i class="material-icons text-ui-dim text-[42px]! @max-xs:text-[28px]!">person</i>
+        }
+        @if (1 <= portraitChoices().length) {
+          <portrait-picker
+            class="absolute inset-x-0 bottom-0"
+            [choices]="portraitChoices()"
+            [selectedIndex]="portraitIndex"
+            (picked)="portraitIndex = $event"
+          ></portrait-picker>
+        }
+      </div>
+      @if (canSpeak() && compactDisplay()) {
+        <ng-container [ngTemplateOutlet]="sendButton" />
       }
     </div>
   }
@@ -271,12 +292,15 @@
           [class.flex-wrap]="!oneRowBar()"
           [class.overflow-x-auto]="oneRowBar()"
           [class.scrollbar-none]="oneRowBar()"
-          [ngClass]="{ 'mask-[linear-gradient(to_right,#000_calc(100%-28px),transparent)]': oneRowBar() }"
+          [class.gap-x-1!]="compactDisplay()"
+          [ngClass]="{
+            'mask-[linear-gradient(to_right,#000_calc(100%-28px),transparent)]': oneRowBar() && !compactDisplay(),
+          }"
           data-testid="chat-input-edits"
           #editsBar
           [attr.aria-label]="'feature.chat.input.bar' | transloco"
         >
-          @if (hasPortraitSlider() && !narrow()) {
+          @if (hasPortraitSlider() && !narrow() && !compactDisplay()) {
             <portrait-slider
               class="min-w-28 grow basis-0"
               [class.min-w-44!]="onPhone()"
@@ -291,10 +315,13 @@
             [class.min-w-0]="!oneRowBar()"
             [class.flex-wrap]="!oneRowBar()"
             [class.shrink-0]="oneRowBar()"
-            [class.ml-auto]="!narrow()"
+            [class.ml-auto]="!narrow() && !compactDisplay()"
+            [class.gap-x-1!]="compactDisplay()"
             [class.justify-end]="!narrow()"
             [ngClass]="{
-              '[&>chat-toolbar]:contents [&>chat-toolbar>[data-testid=chat-toolbar]]:contents': narrow(),
+              '[&>chat-toolbar]:contents [&>chat-toolbar>[data-testid=chat-toolbar]]:contents':
+                narrow() && !compactDisplay(),
+              '[&_button]:min-w-5! [&_button]:px-0!': compactDisplay(),
               '**:data-[testid=chat-toolbar]:flex-nowrap': oneRowBar(),
             }"
           >
@@ -304,16 +331,17 @@
                   class="min-w-0"
                   [field]="textField()"
                   [groups]="syntaxGroups"
+                  [formatting]="!compactDisplay()"
                   (edited)="takeFieldText()"
                 />
               } @placeholder {
-                <div class="h-7 w-66" aria-hidden="true"></div>
+                <div class="h-7 w-66" [class.w-35!]="compactDisplay()" aria-hidden="true"></div>
               }
-              @if (!narrow()) {
+              @if (!narrow() || compactDisplay()) {
                 <span [class]="ruleClass" aria-hidden="true"></span>
               }
             }
-            @if (!narrow()) {
+            @if (!narrow() || compactDisplay()) {
               <ng-container [ngTemplateOutlet]="lineTools" />
             }
           </div>
@@ -333,6 +361,7 @@
                 [class.pb-5]="findings().length > 0 && !dense()"
                 [class.pr-16]="dense() && hasText()"
                 [class.min-h-15!]="onPhone() && !dense()"
+                [class.min-h-16!]="compactDisplay()"
                 class="panel-no-drag bg-ui-input text-ui-text box-border flex max-h-60 min-h-10 w-full min-w-0 grow resize-y flex-col overflow-y-auto"
                 (pointerdown)="onRichBoxPointerDown($event)"
                 #richBox
@@ -347,7 +376,8 @@
                 data-chat-input-box
                 [attr.data-chat-input-mode]="inputMode()"
                 [ngStyle]="lineLook()"
-                [attr.rows]="dense() || narrow() ? 1 : onPhone() ? 2 : null"
+                [attr.rows]="compactDisplay() ? 3 : dense() || narrow() ? 1 : onPhone() ? 2 : null"
+                [class.min-h-16!]="compactDisplay()"
                 [class.pr-16]="dense() && hasText()"
                 class="chat-input bg-ui-input text-ui-text m-0 box-border block max-h-60 min-h-10 w-full min-w-0 grow resize-y border-none px-2 py-1.5 font-[inherit] text-[13px] leading-[1.4] placeholder:text-current/65 focus:outline-none"
                 [placeholder]="placeholderText()"
@@ -394,7 +424,7 @@
           }
         </div>
       </div>
-      @if (canSpeak() && !boxFullWidth()) {
+      @if (canSpeak() && !boxFullWidth() && !compactDisplay()) {
         <ng-container [ngTemplateOutlet]="sendButton" />
       }
     </form>
@@ -491,10 +521,9 @@
   }
 </ng-template>
 
-<!-- Beside the frame, or inside it by what is written where the input is narrow, so the frame has the full width. -->
 <ng-template #sendButton>
   <button
-    type="submit"
+    [type]="compactDisplay() ? 'button' : 'submit'"
     data-testid="chat-input-send"
     class="border-ui-accent bg-ui-accent-solid hover:border-ui-accent hover:bg-ui-accent-solid m-0 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid p-0 text-[12px] font-semibold text-white transition-[background,border-color,filter] hover:text-white hover:shadow-none hover:brightness-110 [&_i]:text-[18px] [&_i]:leading-none"
     [class.size-8!]="oneRowBar()"
