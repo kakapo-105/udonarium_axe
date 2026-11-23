@@ -22,11 +22,14 @@ import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-displ
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_COMPONENT } from '@axe/application/ui/overlay-components';
 import { PanelFrame, PanelHandoff, PanelRotationDegrees, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { DOCK_GRIP, DockSide } from '@axe/application/ui/panel-dock-helpers';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
 import { PanelDropZone, pointerOf, tearOffBox } from '@axe/application/ui/panel-drag-helpers';
 import { PanelTransparencyService } from '@axe/application/ui/panel-transparency.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { clamp } from '@axe/core/util/clamp';
 import { observeSize } from '@axe/core/util/observe-size';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
 import { PanelBarButtonComponent } from '@axe/ui/components/ui-panel/panel-bar-button.component';
@@ -81,7 +84,20 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly tabletopDisplay = inject(TabletopDisplayService);
   private readonly panelTransparency = inject(PanelTransparencyService);
   private readonly panelDrag = inject(PanelDragService);
-  private readonly t = inject(TRANSLATE_FN);
+  protected readonly t = inject(TRANSLATE_FN);
+  private readonly dock = inject(PanelDockService);
+  protected readonly dockLocation = computed(() => this.dock.location(this.frameKey));
+  protected readonly dockGrip = DOCK_GRIP;
+  protected readonly dockMenuOpen = signal(false);
+  protected readonly canDock = computed(
+    () =>
+      this.dock.enabled() &&
+      !this.isCompact() &&
+      this.isDockable() &&
+      !this.isMinimized() &&
+      !this.isShrunk() &&
+      !this.isFullScreen()
+  );
 
   readonly isCompact = this.viewport.isCompact;
   readonly keyboardInset = inject(KeyboardInsetService).inset;
@@ -135,6 +151,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     const next = event.relatedTarget;
     if (next instanceof Node && this.draggablePanel().nativeElement.contains(next)) return;
     this.hasFocus.set(false);
+    this.dockMenuOpen.set(false);
   }
 
   protected onBarFocus(focused: boolean): void {
@@ -160,6 +177,33 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   readonly activePanel = this.held.activePanel;
 
   readonly frameKey = `panel-${(framesOpened += 1)}`;
+  restoreDock(): void {
+    if (!this.isDockable()) return;
+    const panel = this.activePanel();
+    this.setDockSide(this.dock.preferredSide(panel.dockPreferenceKey, panel.defaultDockSide));
+  }
+
+  dockSide(): DockSide | null {
+    return this.dock.sideOf(this.frameKey);
+  }
+
+  setDockSide(side: DockSide | null): void {
+    this.dock.place(this.frameKey, side);
+  }
+
+  protected chooseDock(side: DockSide | null): void {
+    this.dockMenuOpen.set(false);
+    this.setDockSide(side);
+    this.dock.remember(
+      this.tabs().flatMap(({ panel }) => (panel.dockPreferenceKey ? [panel.dockPreferenceKey] : [])),
+      side
+    );
+  }
+
+  private isDockable(): boolean {
+    return this.activePanel().isTabbable && this.showsTitleBar && this.title !== this.menuTitle;
+  }
+
   /** Whether a panel let go of now would join this frame. */
   protected readonly isDropTarget = computed(() => this.panelDrag.target()?.frameKey === this.frameKey);
 
@@ -171,12 +215,13 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * refuse drops.
    */
   measureDropZone(): PanelDropZone | null {
-    if (this.isCompact() || !this.activePanel().isTabbable || !this.showsTitleBar) return null;
+    if (this.isCompact() || this.dockLocation()?.collapsed || !this.activePanel().isTabbable || !this.showsTitleBar)
+      return null;
     const strip = this.draggablePanel().nativeElement.querySelector('[role="tablist"]');
     return {
       bar: this.titleBar().nativeElement.getBoundingClientRect(),
       strip: strip ? strip.getBoundingClientRect() : null,
-      z: Number(this.draggablePanel().nativeElement.style.zIndex) || 0,
+      z: this.dockLocation() ? 1 : Number(this.draggablePanel().nativeElement.style.zIndex) || 0,
     };
   }
 
@@ -197,11 +242,15 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     return { width: this.width, height: this.height };
   }
 
-  /** Where the frame's top-left corner stands on screen right now, rounded to whole pixels. */
+  /** The floating corner to use when the frame comes back from a separate window. */
   framePlace(): { left: number; top: number } {
     // Dragging writes the corner straight onto the element, so the panel's own numbers are
     // wherever it was first put up rather than where the reader left it.
-    const box = this.draggablePanel().nativeElement.getBoundingClientRect();
+    const element = this.draggablePanel().nativeElement;
+    if (this.dockLocation()) {
+      return { left: parseFloat(element.style.left) || 0, top: parseFloat(element.style.top) || 0 };
+    }
+    const box = element.getBoundingClientRect();
     return { left: Math.round(box.left), top: Math.round(box.top) };
   }
 
@@ -224,7 +273,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   protected onFrameDragStart(event: MouseEvent | TouchEvent): void {
     const from = event.target;
     if (!(from instanceof Node) || !this.titleBar().nativeElement.contains(from)) return;
-    if (this.isCompact() || !this.activePanel().isTabbable) return;
+    if (this.isCompact() || this.dockLocation() || !this.activePanel().isTabbable) return;
     this.panelDrag.begin(this);
   }
 
@@ -286,6 +335,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     if (!tab) return;
     const handle = this.releaseTab(tab.panel);
     if (!handle) return;
+    if (this.dockSide() && tab.panel.dockPreferenceKey) this.dock.remember([tab.panel.dockPreferenceKey], null);
 
     if (target && target !== (this as PanelDropFrame)) {
       target.takeIn(handle);
@@ -321,6 +371,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.slots().insert(handle.slot.hostView);
     handle.panel.attachTo(this);
     this.holdTab(handle);
+    if (this.dockSide() && handle.panel.dockPreferenceKey) {
+      this.dock.remember([handle.panel.dockPreferenceKey], this.dockSide());
+    }
     restore();
     afterNextRender({ read: restore }, { injector: this.injector });
   }
@@ -390,6 +443,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   readonly overflowVisible = input(false);
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.dock.place(this.frameKey, null));
     effect(() => {
       this.panelService.title = this.titleInput();
       this.panelService.left = this.leftInput();
@@ -420,7 +474,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       write: () => {
         const ground = this.scrollablePanel();
         if (ground) this.panelService.setDefaultScrollablePanel(ground.nativeElement);
-        this.clampPanelToViewport(this.draggablePanel().nativeElement);
+        this.clampPanelToViewport(this.draggablePanel().nativeElement, true);
         if (this.panelService.leastSize) this.watchLeastSize();
       },
     });
@@ -612,6 +666,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * does nothing while it needs none.
    */
   private keepLeastSize() {
+    if (this.dockLocation()) return;
     const least = this.panelService.leastSize?.();
     if (!least) return;
 
@@ -636,7 +691,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * grew to show everything returns to whatever the reader had set it to.
    */
   resizeTo(size: { width: number; height: number } | null): void {
-    if (this.isFullScreen() || this.isCompact()) return;
+    if (this.isFullScreen() || this.isCompact() || this.dockLocation()) return;
 
     if (size) {
       if (!this.sizeBeforeFit) this.sizeBeforeFit = { width: this.width, height: this.height };
@@ -692,7 +747,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * minimising. A folded panel is unfolded first. Does nothing in full screen.
    */
   setShrunk(shrunk: boolean): void {
-    if (shrunk === this.isShrunk() || this.isFullScreen()) return;
+    if (shrunk === this.isShrunk() || this.isFullScreen() || this.dockLocation()) return;
     const unfolded = shrunk && this.isMinimized();
     if (unfolded) this.toggleMinimize();
 
@@ -803,9 +858,17 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * That window is not always the main one: a panel opened from a panel in a window of its own
    * is put up there, at a place worked out from the pointer in the main window.
    */
-  private clampPanelToViewport(panel: HTMLElement): void {
+  private clampPanelToViewport(panel: HTMLElement, avoidDock = false): void {
     const view = panel.ownerDocument.defaultView ?? window;
+    if (this.dockLocation()) return;
     const shift = viewportShift(panel.getBoundingClientRect(), { width: view.innerWidth, height: view.innerHeight });
+    if (avoidDock && view === window && this.rotationDegrees() === 0) {
+      const insets = this.dock.insets();
+      const rightmost = view.innerWidth - insets.right - panel.offsetWidth;
+      if ((insets.left > 0 || insets.right > 0) && rightmost >= insets.left) {
+        shift.x = clamp(panel.offsetLeft + shift.x, insets.left, rightmost) - panel.offsetLeft;
+      }
+    }
     if (shift.x === 0 && shift.y === 0) return;
     this.left = panel.offsetLeft + shift.x;
     this.top = panel.offsetTop + shift.y;

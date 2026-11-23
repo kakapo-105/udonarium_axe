@@ -206,6 +206,7 @@ export class PanelWindowService {
     let abroad: PanelFrame | null = null;
     const box = frame.frameSize();
     const home = { ...frame.framePlace(), ...box };
+    const dockSide = frame.dockSide?.() ?? null;
     return this.popOut({
       key: `group:${frame.frameKey}`,
       width: box.width,
@@ -226,6 +227,7 @@ export class PanelWindowService {
           handoff.panel.windowed.set(false);
           back.takeIn(handoff);
         }
+        if (dockSide) back.setDockSide?.(dockSide);
         gone.dismissFrame();
       },
       restore: () => undefined,

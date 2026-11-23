@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { LOAD_FAILURE_NOTICE, PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
+import type { DockSide } from '@axe/application/ui/panel-dock-helpers';
 import { isTabbablePanel } from '@axe/application/ui/panel-drag-helpers';
 import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger } from '@axe/core/logging/logger';
@@ -111,6 +112,10 @@ export interface PanelOption {
    */
   single?: string;
 
+  /** Stable preference name for a panel that does not stand for a particular table object. */
+  dockPreferenceKey?: string;
+  defaultDockSide?: DockSide;
+
   /**
    * Asked when a panel fetched with `openLazy` arrives: it opens only while this says so, as for
    * the thing it is about, deleted while the panel was on its way.
@@ -136,6 +141,9 @@ export interface PanelFrame {
   /** Builds a panel into a place of its own in this frame, and answers with what it built. */
   openTab: <T>(childComponent: Type<T>, panel: PanelService) => ComponentRef<T>;
   setInitialRotation: (degrees: PanelRotationDegrees) => void;
+  restoreDock?: () => void;
+  dockSide?: () => DockSide | null;
+  setDockSide?: (side: DockSide | null) => void;
   /** A component cannot take itself away, so it is handed the means to. */
   claimSelf: (self: { destroy: () => void }) => void;
   /** Puts one panel away. The frame goes with the last of them. */
@@ -220,6 +228,8 @@ export class PanelService {
   layer: number = 0;
   /** The single name this panel is found by, as it was opened or as it has taken since; none without one. */
   private heldSingle: string | null = null;
+  dockPreferenceKey: string | undefined;
+  defaultDockSide: DockSide | undefined;
   invisible: boolean = false;
   /**
    * Whether the title bar's minimise button shrinks this panel to its content rather than folding
@@ -438,6 +448,8 @@ export class PanelService {
     if (inheritedOption) this.applyPanelOption(panelComponentRef, childPanelService, inheritedOption);
     if (option?.windowed) childPanelService.windowed.set(true);
     if (option?.controls) childPanelService.panelControls.set(option.controls);
+    childPanelService.dockPreferenceKey = option?.dockPreferenceKey;
+    childPanelService.defaultDockSide = option?.defaultDockSide;
     const single = option?.single;
     if (single) {
       PanelService.singles.set(single, childPanelService);
@@ -455,6 +467,7 @@ export class PanelService {
       }
     });
 
+    if (parentViewContainerRef === this.overlays.main) panelComponentRef.instance.restoreDock?.();
     return bodyComponentRef.instance as T;
   }
 

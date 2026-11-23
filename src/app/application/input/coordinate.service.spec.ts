@@ -47,6 +47,14 @@ describe('CoordinateService', () => {
       expect(back.y).toBeCloseTo(120, 6);
     });
 
+    it('projects the floor point at the center of the visible table back to that center', () => {
+      tableDrawn();
+      const point = service.floorAtViewCenter();
+      const page = service.pageOfFloorPoint(point.x, point.y);
+      expect(page.x).toBeCloseTo(layout.left + layout.width / 2);
+      expect(page.y).toBeCloseTo(layout.top + layout.height / 2);
+    });
+
     it('are the points of the page themselves before the table has a camera', () => {
       expect(service.floorPointOf(30, 40)).toEqual({ x: 30, y: 40, z: 0 });
       expect(service.pageOfFloorPoint(30, 40, 5)).toEqual({ x: 30, y: 40, z: 5 });

@@ -13,9 +13,12 @@
     <streaming-overlay />
   }
 } @else {
+  <panel-dock-layer />
   <div
     id="app-table-layer"
-    class="absolute isolate w-full overflow-hidden"
+    class="absolute isolate overflow-hidden"
+    [style.left.px]="dockInsets().left"
+    [style.right.px]="dockInsets().right"
     [class.h-full]="!isTableSplit()"
     [class.hidden]="firstPerson.showing()"
     [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
@@ -34,7 +37,9 @@
   @if (firstPerson.showing()) {
     <div
       id="app-first-person-layer"
-      class="absolute isolate w-full overflow-hidden"
+      class="absolute isolate overflow-hidden"
+      [style.left.px]="dockInsets().left"
+      [style.right.px]="dockInsets().right"
       [class.h-full]="!isTableSplit()"
       [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
     >

@@ -65,6 +65,7 @@ describe('DiceTrayPlacementService', () => {
           provide: CoordinateService,
           useValue: {
             pageOfFloorPoint: (x: number, y: number) => view.toPage({ x, y, z: 0 }),
+            floorAtViewCenter: () => view.toTable({ x: window.innerWidth / 2, y: window.innerHeight / 2, z: 0 }),
             floorPointOf: (x: number, y: number) => view.toTable({ x, y, z: 0 }),
           },
         },

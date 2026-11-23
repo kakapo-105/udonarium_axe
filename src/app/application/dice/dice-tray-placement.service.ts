@@ -130,7 +130,7 @@ export class DiceTrayPlacementService {
 
   /** The point of the table under the middle of the screen. */
   private middleOfScreen(): [number, number, number] {
-    const local = this.coordinates.floorPointOf(window.innerWidth / 2, window.innerHeight / 2);
+    const local = this.coordinates.floorAtViewCenter();
     return [local.x, local.y, 0];
   }
 

@@ -1,7 +1,21 @@
-import { afterNextRender, DestroyRef, Directive, ElementRef, inject, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  DestroyRef,
+  Directive,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { CSSNumber } from '@axe/core/transform/css-number';
+import { clamp } from '@axe/core/util/clamp';
 import { debounce } from '@axe/core/util/debounce';
+import { observeSize } from '@axe/core/util/observe-size';
 import { InputHandler } from '@axe/ui/directives/input-handler';
 
 const ORIENTATION_SETTLE_MS = 250;
@@ -17,6 +31,11 @@ export class DraggableDirective {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly isDisable = input(false, { alias: 'draggable.disable' });
+  private readonly injector = inject(Injector);
+  private readonly isWidget = signal(false);
+  private dockShift: { preferred: number; placed: number } | null = null;
+  readonly keepInWorkspace = input(false, { alias: 'draggable.keepInWorkspace' });
+  readonly holdPosition = input(false, { alias: 'draggable.holdPosition' });
   readonly boundsSelector = input('body', { alias: 'draggable.bounds' });
   readonly handleSelector = input('', { alias: 'draggable.handle' });
   /**
@@ -64,6 +83,17 @@ export class DraggableDirective {
   private prevTrans: PointerCoordinate = { x: 0, y: 0, z: 0 };
 
   constructor() {
+    effect((onCleanup) => {
+      if (!this.workspaceBound()) return;
+      const { left, right } = this.injector.get(PanelDockService).insets();
+      if (left === 0 && right === 0 && !this.dockShift) return;
+      const pending = afterNextRender(() => this.adjustPosition(), { injector: this.injector });
+      const stop = observeSize(this.elementRef.nativeElement, () => this.adjustPosition());
+      onCleanup(() => {
+        pending.destroy();
+        stop();
+      });
+    });
     afterNextRender(() => {
       this.initialize();
       this.adjustPosition();
@@ -73,6 +103,21 @@ export class DraggableDirective {
       this.cancel();
       this.destroy();
     });
+  }
+
+  /** Remembered widgets use the same horizontal bounds as the board. */
+  bindToWorkspace(): void {
+    this.isWidget.set(true);
+  }
+
+  private workspaceBound(): boolean {
+    return this.isWidget() || this.keepInWorkspace();
+  }
+
+  private dockInsets() {
+    if (!this.workspaceBound()) return null;
+    const insets = this.injector.get(PanelDockService).insets();
+    return insets.left > 0 || insets.right > 0 ? insets : null;
   }
 
   private initialize() {
@@ -135,6 +180,7 @@ export class DraggableDirective {
       z: input.pointer.z - this.startPointer.z,
     };
 
+    if (trans.x !== 0 || trans.y !== 0) this.dockShift = null;
     const diff = {
       x: trans.x - this.prevTrans.x,
       y: trans.y - this.prevTrans.y,
@@ -201,9 +247,16 @@ export class DraggableDirective {
   }
 
   private adjustPosition() {
-    const current = this.calcElementPosition(this.elementRef.nativeElement);
-    const correction = this.calcCorrectionPosition();
-    this.elementRef.nativeElement.style.left = correction.x + current.x + 'px';
+    if (this.holdPosition() || this.input?.isDragging) return;
+    const element = this.elementRef.nativeElement;
+    const current = this.calcElementPosition(element);
+    const insets = this.dockInsets();
+    const preferred =
+      this.dockShift && Math.abs(current.x - this.dockShift.placed) < 0.01 ? this.dockShift.preferred : current.x;
+    const correction = this.calcCorrectionPosition({ x: preferred - current.x, y: 0, z: 0 });
+    const left = preferred + correction.x;
+    this.dockShift = insets && left !== preferred ? { preferred, placed: left } : null;
+    element.style.left = left + 'px';
     this.elementRef.nativeElement.style.top = correction.y + current.y + 'px';
   }
 
@@ -273,6 +326,13 @@ export class DraggableDirective {
       if (box.top + diff.y < bounds.top) {
         correction.y += bounds.top - (box.top + diff.y);
       }
+    }
+    const insets = this.dockInsets();
+    if (insets) {
+      const left = Math.max(bounds.left, insets.left);
+      const right = Math.min(bounds.right, window.innerWidth - insets.right);
+      const proposed = box.left + diff.x;
+      correction.x = clamp(proposed, left, Math.max(left, right - box.width)) - proposed;
     }
     return correction;
   }

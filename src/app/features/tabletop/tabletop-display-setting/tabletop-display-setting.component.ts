@@ -40,8 +40,8 @@ import {
   asMultiAngleMotionMode,
   TABLETOP_MODE_KEYS,
   TABLETOP_MODE_SETTINGS,
-  TabletopDisplayKey,
   TabletopDisplaySettings,
+  usesTabletopModeSettings,
 } from '@axe/domain/tabletop/tabletop-display';
 import { TABLETOP_MENU_STYLES, TabletopMenuStyle } from '@axe/domain/tabletop/tabletop-menu-style';
 import { VIEW_MODES, ViewMode } from '@axe/domain/ui/view-mode';
@@ -129,10 +129,7 @@ export class TabletopDisplaySettingComponent {
    * of them away afterwards leaves this unticked until the lot is asked for again.
    */
   get tabletopRecommended(): boolean {
-    const now = this.settings;
-    return (Object.keys(TABLETOP_MODE_SETTINGS) as TabletopDisplayKey[]).every(
-      (key) => now[key] === TABLETOP_MODE_SETTINGS[key]
-    );
+    return usesTabletopModeSettings(this.settings);
   }
   set tabletopRecommended(wanted: boolean) {
     if (wanted) this.set(TABLETOP_MODE_SETTINGS);

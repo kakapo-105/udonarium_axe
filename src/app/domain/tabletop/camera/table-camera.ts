@@ -95,6 +95,12 @@ export function boardOffset(layout: TableLayout): { x: number; y: number } {
   };
 }
 
+/** Pan by this amount to keep the same board point at the center when the visible width changes. */
+export function panForTableWidth(view: TableCameraView, previous: TableLayout, next: TableLayout): number {
+  const anchor = (layout: TableLayout) => layout.boardWidth / 2 + boardOffset(layout).x - layout.width / 2;
+  return (anchor(previous) - anchor(next)) / (view.orthographic ? orthographicScale(view.positionZ) : 1);
+}
+
 const scratch = new Matrix3D();
 
 function appendRows(out: Matrix3D, rows: readonly number[]): void {

@@ -40,6 +40,14 @@ export class CoordinateService {
     return this.tableSurfaces.drawnScaleOn(surface, pointer.x, pointer.y, pointer.z ?? 0);
   }
 
+  /** The point of the floor in the middle of the visible table. */
+  floorAtViewCenter(): PointerCoordinate {
+    const layout = this.tableCamera.layout;
+    return layout
+      ? this.floorPointOf(layout.left + layout.width / 2, layout.top + layout.height / 2)
+      : this.floorPointOf(window.innerWidth / 2, window.innerHeight / 2);
+  }
+
   /** The point of the board's floor a point of the page lies over. */
   floorPointOf(pageX: number, pageY: number): PointerCoordinate {
     const inverse = this.tableCamera.inverseSceneMatrix();

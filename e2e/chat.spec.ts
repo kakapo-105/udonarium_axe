@@ -57,6 +57,7 @@ test.describe('the character a chat line is sent as', () => {
     page,
   }) => {
     const input = page.locator('chat-window chat-input');
+    await page.getByTestId('panel-undock').click();
     const selects = input.getByTestId('chat-input-selects');
     const frame = input.getByTestId('chat-input-frame');
     const edits = frame.getByTestId('chat-input-edits');
@@ -95,7 +96,8 @@ test.describe('the character a chat line is sent as', () => {
   test('keeps the slider of a speaker with several portraits on the line of the buttons where there is room', async ({
     page,
   }) => {
-    // The piece stands under the chat window the room opens with, where no click reaches it.
+    await page.getByTestId('panel-undock').click();
+    // The floating chat window covers the piece.
     await sendMenuEvent(page.locator('game-character').first());
     await page.locator('context-menu').getByText('詳細を表示').click();
     const sheet = page.locator('game-character-sheet');

@@ -122,6 +122,7 @@ export class RoomPanelService {
       windowed: host !== undefined,
       controls: host ? [] : this.popOutControl(name, extra, setup),
       ...panel.option,
+      ...(panel.option.single ? { dockPreferenceKey: name } : {}),
       top: FIRST_PANEL_TOP + (this.opened % 10) * 20,
       left: 100 + ((this.opened % 20) + 1) * 5,
       ...extra,
@@ -178,7 +179,14 @@ export class RoomPanelService {
       case 'chatWindow':
         return {
           load: () => import('@axe/features/chat/chat-window/chat-window.component').then((m) => m.ChatWindowComponent),
-          option: { width: 700, height: 500, minWidth: 300, minHeight: 460 },
+          option: {
+            width: 700,
+            height: 500,
+            minWidth: 300,
+            minHeight: 460,
+            single: 'chat-window',
+            defaultDockSide: 'right',
+          },
         };
       case 'peerMenu':
         return {

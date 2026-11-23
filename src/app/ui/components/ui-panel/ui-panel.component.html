@@ -1,3 +1,4 @@
+@let docked = dockLocation();
 <div
   data-testid="ui-panel"
   class="draggable-panel animate-fly-in rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text absolute top-50 isolate box-border h-50 max-h-full w-75 max-w-full overflow-visible border border-solid p-0 shadow-[var(--ui-shadow-md),inset_0_1px_0_rgba(255,255,255,0.06)] [backdrop-filter:blur(24px)_saturate(1.5)] transition-opacity duration-200 outline-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
@@ -5,11 +6,14 @@
     'pointer-events-none': isPointerDragging,
     'inset-0!': isCompact(),
     'w-screen!': isCompact(),
-    'rounded-none!': isCompact(),
+    'rounded-none!': isCompact() || docked,
+    'fixed! top-(--dock-top)! left-(--dock-left)! z-1! h-(--dock-height)! w-(--dock-width)! rotate-none! animate-none!':
+      docked,
+    'hidden!': docked?.collapsed,
   }"
   [class.bg-transparent!]="unboxed"
   [class.border-transparent!]="unboxed"
-  [class.shadow-none!]="unboxed"
+  [class.shadow-none!]="unboxed || !!docked"
   [style.backdrop-filter]="unboxed ? 'none' : null"
   [style.-webkit-backdrop-filter]="unboxed ? 'none' : null"
   [style.left.px]="left"
@@ -21,17 +25,24 @@
   [style.max-width]="isFullScreen() && isSideways ? 'none' : null"
   [style.max-height]="isFullScreen() && isSideways ? 'none' : null"
   [style.zIndex]="isFullScreen() || isCompact() ? '201' : layer() > 0 ? layer() : null"
-  [attr.data-panel-rotation]="rotationDegrees()"
-  [attr.data-z-layer]="layer() > 0 ? layer() : null"
+  [attr.data-panel-dock]="docked?.side"
+  [style.--dock-left.px]="docked?.left"
+  [style.--dock-top.px]="docked?.top"
+  [style.--dock-width.px]="docked ? docked.width - dockGrip : null"
+  [style.--dock-height.px]="docked?.height"
+  [attr.data-panel-rotation]="docked ? 0 : rotationDegrees()"
+  [attr.data-z-layer]="docked ? 1 : layer() > 0 ? layer() : null"
   [style.opacity]="panelOpacity() < 1 ? panelOpacity() : null"
   tabindex="-1"
   (focusin)="onFocusIn()"
   (focusout)="onFocusOut($event)"
+  (keydown.escape)="dockMenuOpen.set(false)"
   [style.visibility]="activePanel().invisible ? 'hidden' : ''"
   [style.pointer-events]="activePanel().invisible || frameless ? 'none' : ''"
-  [resizable.disable]="isMinimized() || isShrunk() || isFullScreen() || isCompact() || frameless"
+  [resizable.disable]="!!docked || isMinimized() || isShrunk() || isFullScreen() || isCompact() || frameless"
   [resizable.rotation]="rotationDegrees()"
-  [draggable.disable]="isCompact()"
+  [draggable.disable]="!!docked || isCompact()"
+  [draggable.holdPosition]="!!docked"
   [resizable.minWidth]="minWidth"
   [resizable.minHeight]="minHeight"
   [draggable.stack]="'.draggable-panel'"
@@ -117,7 +128,45 @@
             the buttons and nothing else: the bar for fading it and the one for filling the
             screen would both spill out of it.
           -->
-          @if (!isCompact() && !contentMinimized) {
+          @if (docked) {
+            <panel-bar-button
+              icon="vertical_split"
+              testId="panel-undock"
+              [label]="t('ui.panel.undock')"
+              (press)="chooseDock(null)"
+            />
+          } @else if (canDock()) {
+            <panel-bar-button
+              icon="vertical_split"
+              testId="panel-dock"
+              [label]="t('ui.panel.dock')"
+              [active]="dockMenuOpen()"
+              (press)="dockMenuOpen.set(!dockMenuOpen())"
+            />
+            @if (dockMenuOpen()) {
+              <div
+                class="panel-no-drag rounded-ui border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg absolute top-full right-1 z-50 flex flex-col border p-1"
+              >
+                <button
+                  type="button"
+                  class="hover:bg-ui-accent-bg cursor-pointer rounded-sm px-2 text-left whitespace-nowrap"
+                  data-testid="panel-dock-to-left"
+                  (click)="chooseDock('left')"
+                >
+                  {{ t('ui.panel.dockLeft') }}
+                </button>
+                <button
+                  type="button"
+                  class="hover:bg-ui-accent-bg cursor-pointer rounded-sm px-2 text-left whitespace-nowrap"
+                  data-testid="panel-dock-to-right"
+                  (click)="chooseDock('right')"
+                >
+                  {{ t('ui.panel.dockRight') }}
+                </button>
+              </div>
+            }
+          }
+          @if (!docked && !isCompact() && !contentMinimized) {
             <input
               type="range"
               data-testid="panel-transparency"
@@ -154,7 +203,7 @@
               [disabled]="isMinimized()"
               (press)="toggleFullScreen()"
             />
-          } @else if (!isCompact()) {
+          } @else if (!docked && !isCompact()) {
             <panel-bar-button icon="open_in_full" [label]="restoreTitle" (press)="toggleMinimize()" />
           }
           <panel-bar-button
@@ -169,7 +218,7 @@
     }
     <div
       class="block truncate"
-      [ngClass]="isCompact() ? 'min-w-0 flex-1 pr-11' : 'pr-38'"
+      [ngClass]="isCompact() ? 'min-w-0 flex-1 pr-11' : docked ? 'pr-32' : 'pr-44'"
       [class.invisible]="contentMinimized || isGhost || showsTabs()"
       [appTextTooltip]="activePanel().titleTooltip"
     >

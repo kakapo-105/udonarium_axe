@@ -35,6 +35,7 @@ import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PAGE_ADDRESS } from '@axe/application/ui/page-address.token';
 import type { PanelOption } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
@@ -133,15 +134,18 @@ import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
 import { SnackbarComponent } from '@axe/ui/components/snackbar/snackbar.component';
+import { PanelDockLayerComponent } from '@axe/ui/components/ui-panel/panel-dock-layer.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { version as APP_VERSION } from '@pkg';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'root',
+  host: { '[style.--workspace-right.px]': 'dockInsets().right' },
   templateUrl: './app.component.html',
   imports: [
     BeatLightComponent,
     GameTableComponent,
+    PanelDockLayerComponent,
     FirstPersonViewComponent,
     ThirdPersonHudComponent,
     NetworkIndicatorComponent,
@@ -234,6 +238,7 @@ export class AppComponent {
   private readonly voicePreference = inject(VoicePreferenceService);
   readonly voiceAvailable = computed(() => this.voiceAsked || this.voicePreference.enabled());
 
+  protected readonly dockInsets = inject(PanelDockService).insets;
   protected readonly isTableSplit = computed(() => this.mobile.isActive() && !this.visualNovel.active());
   private readonly roomPanels = inject(RoomPanelService);
   private readonly fileArchiver = inject(FileArchiver);
@@ -326,7 +331,7 @@ export class AppComponent {
         const top = Math.max(START_PANEL_TOP, window.innerHeight - height - START_CHAT_BOTTOM_GAP);
         startPanels.push(['chatWindow', { width, height, left: START_PANEL_LEFT, top }]);
       }
-      // The chat window overlaps the connection panel, and stands over it.
+      // A floating chat window stands over the connection panel.
       this.roomPanels.openInTurn(startPanels);
     });
   }

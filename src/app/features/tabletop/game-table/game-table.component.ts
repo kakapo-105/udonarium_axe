@@ -53,6 +53,7 @@ import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
@@ -72,6 +73,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { glideToCentre } from '@axe/domain/tabletop/camera/camera-glide';
+import { panForTableWidth } from '@axe/domain/tabletop/camera/table-camera';
 import { FilterType, GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
 import { squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
@@ -224,6 +226,8 @@ export class GameTableComponent {
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly tableCamera = inject(TableCameraService);
+  private readonly dockInsets = inject(PanelDockService).insets;
+  private measuredDockInsets = this.dockInsets();
   private readonly tablePick = inject(TablePickService);
   private readonly tableSurfaces = inject(TableSurfaceService);
   protected readonly table3d = inject(Table3dService);
@@ -1097,14 +1101,25 @@ export class GameTableComponent {
   private updateCameraLayout(): void {
     if (!this._initialized) return;
     const rect = this.rootElementRef().nativeElement.getBoundingClientRect();
-    this.tableCamera.setLayout({
+    const layout = {
       left: rect.left,
       top: rect.top,
       width: rect.width,
       height: rect.height,
       boardWidth: this.boardPx.width,
       boardHeight: this.boardPx.height,
-    });
+    };
+    const previous = this.tableCamera.layout;
+    this.tableCamera.setLayout(layout);
+
+    const insets = this.dockInsets();
+    if (this.measuredDockInsets === insets) return;
+    this.measuredDockInsets = insets;
+    if (!previous?.width || !layout.width || previous.boardWidth !== layout.boardWidth) return;
+
+    const view = this.gestureService.tableView();
+    const shift = panForTableWidth(view, previous, layout);
+    if (shift !== 0) this.gestureService.setTransform(shift, 0, 0, 0, 0, 0);
   }
 
   /** Draws the grid from the table as it stands now. */

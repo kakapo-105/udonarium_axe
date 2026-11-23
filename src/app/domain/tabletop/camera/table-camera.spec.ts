@@ -5,6 +5,7 @@ import {
   drawnScaleAt,
   matrixColumns,
   pageOfTablePoint,
+  panForTableWidth,
   tableCameraAttribute,
   tableEyeMatrix,
   TableLayout,
@@ -43,6 +44,20 @@ describe('table camera', () => {
     expect(boardOffset(screen)).toEqual({ x: 140, y: 25 });
     expect(boardOffset({ ...screen, boardWidth: 3000 })).toEqual({ x: 0, y: 25 });
     expect(boardOffset({ ...screen, boardHeight: 2400 })).toEqual({ x: 140, y: -800 });
+  });
+
+  it('keeps the same view center when a left dock reduces the available width', () => {
+    const next = { ...screen, left: 420, width: 860 };
+    for (const orthographic of [false, true]) {
+      const view = { ...DEFAULT_TABLE_CAMERA_VIEW, positionX: 32, positionZ: -200, orthographic };
+      const inverse = tableSceneMatrix(view, screen).invert();
+      const center = tablePointOfPage(inverse, screen.width / 2, screen.height / 2);
+      const positionX = view.positionX + panForTableWidth(view, screen, next);
+      const scene = tableSceneMatrix({ ...view, positionX }, next);
+      const at = pageOfTablePoint(scene, center.x, center.y, 0);
+      expect(at.x).toBeCloseTo(next.left + next.width / 2, 3);
+      expect(at.y).toBeCloseTo(next.height / 2, 3);
+    }
   });
 
   it('draws a square at the zoom the real size is worked out from, looking straight down', () => {

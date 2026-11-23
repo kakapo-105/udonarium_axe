@@ -120,6 +120,10 @@ export const TABLETOP_MODE_SETTINGS: Readonly<Partial<TabletopDisplaySettings>> 
  */
 export const TABLETOP_MODE_KEYS = Object.keys(TABLETOP_MODE_SETTINGS) as readonly TabletopDisplayKey[];
 
+export function usesTabletopModeSettings(settings: TabletopDisplaySettings): boolean {
+  return TABLETOP_MODE_KEYS.every((key) => settings[key] === TABLETOP_MODE_SETTINGS[key]);
+}
+
 export const MIN_MULTI_ANGLE_REVOLUTION_SECONDS = 1;
 export const MAX_MULTI_ANGLE_REVOLUTION_SECONDS = 120;
 export const MIN_MULTI_ANGLE_PAUSE_SECONDS = 0;

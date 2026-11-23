@@ -15,6 +15,7 @@ import {
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { observeSize } from '@axe/core/util/observe-size';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { buildChatTabContextMenu } from '@axe/features/chat/chat-window/chat-tab-context-menu';
@@ -91,6 +92,10 @@ export class ChatTabStripComponent {
   private wheelTravel = 0;
 
   constructor() {
+    effect((onCleanup) => {
+      const strip = this.container()?.nativeElement;
+      if (strip) onCleanup(observeSize(strip, () => this.updateTabScrollState()));
+    });
     effect(() => {
       this.tabs();
       afterNextRender(() => this.updateTabScrollState(), { injector: this.injector });

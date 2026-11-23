@@ -33,6 +33,7 @@ export class WidgetPlaceDirective {
   private placed = false;
 
   constructor() {
+    this.draggable?.bindToWorkspace();
     effect((onCleanup) => {
       if (!this.enabled()) return;
       const name = this.name();

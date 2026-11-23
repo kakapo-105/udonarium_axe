@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
@@ -32,7 +33,10 @@ describe('WidgetPlaceDirective', () => {
 
   beforeEach(() => {
     localStorage.removeItem('ui-widget-layout');
-    TestBed.configureTestingModule({ imports: [HostComponent] });
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [{ provide: PanelDockService, useValue: { insets: signal({ left: 0, right: 0 }) } }],
+    });
     layout = TestBed.inject(WidgetLayoutService);
   });
 

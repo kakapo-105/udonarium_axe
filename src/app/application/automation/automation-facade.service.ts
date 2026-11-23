@@ -1574,7 +1574,7 @@ export class AutomationFacadeService {
   /** The cell this seat's screen looks at the middle of, or null before a table is drawn. */
   private cameraCentre(gridSize: number) {
     if (gridSize <= 0 || typeof window === 'undefined') return null;
-    const point = this.coordinates.floorPointOf(window.innerWidth / 2, window.innerHeight / 2);
+    const point = this.coordinates.floorAtViewCenter();
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
     return { x: Math.round((point.x / gridSize) * 10) / 10, y: Math.round((point.y / gridSize) * 10) / 10 };
   }
