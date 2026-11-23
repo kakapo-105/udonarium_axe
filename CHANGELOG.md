@@ -1,3 +1,10 @@
+## Unreleased
+
+### ✨ Features
+
+* **tabletop:** add floor images and import CCFOLIA panels as images
+* **ai-link:** list, place, change and remove floor images over MCP
+
 ## [1.81.0](https://github.com/Xelltis/udonarium_axe/compare/v1.80.0...v1.81.0) (2026-11-19)
 
 ### ✨ Features

@@ -257,6 +257,7 @@ export default defineConfig({
             { text: '共有メモ', link: '/manual/notes' },
             { text: '射程範囲', link: '/manual/range' },
             { text: '物差し', link: '/manual/ruler' },
+            { text: '画像', link: '/manual/table-image' },
             { text: '地形', link: '/manual/terrain' },
             { text: 'マップマスク', link: '/manual/map-mask' },
             { text: 'ホワイトボード', link: '/manual/white-board' },

@@ -98,6 +98,7 @@ GMとPLが使えます。見学は見るだけで、動かせません。
 | ダイス・コイン | [ダイス](/manual/dice)                |
 | 共有メモ       | [共有メモ](/manual/notes)             |
 | 射程範囲       | [射程範囲](/manual/range)             |
+| 画像           | [画像](/manual/table-image)         |
 | 地形           | [地形](/manual/terrain)               |
 | マップマスク   | [マップマスク](/manual/map-mask)      |
 | ホワイトボード | [ホワイトボード](/manual/white-board) |

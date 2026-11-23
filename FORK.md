@@ -38,6 +38,7 @@ GitHub は、リポジトリに 60 日間動きがないと定期実行を止め
 
 現在の独自機能:
 
+- テーブルの画像 — 床に絵を置き、位置や重なりを編集する。ココフォリアの画像パネルを同じ形式で取り込める（[画像](website/manual/table-image.md)）
 - `{tcount}` — ターゲットを取る行でターゲットの数に置き換わる参照（[website/manual/chat-syntax.md](website/manual/chat-syntax.md#ターゲットの数を読む)）
 - チャットパレットの 2 段見出し — `◆` の下に `■` の見出しを置き、見出しメニューでサブメニューとして開く（[website/manual/chat-palette.md](website/manual/chat-palette.md#見出しを-2-段にする)）
 - `if(条件,真,偽)` — チャットの行・リソース操作・計算項目の式で数値を条件分岐する。リソース操作では `[2d6]` の出目と `$1` での再利用も使える（[website/manual/chat-syntax.md](website/manual/chat-syntax.md#条件で値を切り替える)）
