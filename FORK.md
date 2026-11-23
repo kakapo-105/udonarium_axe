@@ -38,6 +38,7 @@ GitHub は、リポジトリに 60 日間動きがないと定期実行を止め
 
 現在の独自機能:
 
+- パネルのドック — パネルを画面の左右に固定する。チャットは既定で右端に開く（[パネルを端に固定する](website/manual/tabletop.md#panel-dock)）
 - テーブルの画像 — 床に絵を置き、位置や重なりを編集する。ココフォリアの画像パネルを同じ形式で取り込める（[画像](website/manual/table-image.md)）
 - `{tcount}` — ターゲットを取る行でターゲットの数に置き換わる参照（[website/manual/chat-syntax.md](website/manual/chat-syntax.md#ターゲットの数を読む)）
 - チャットパレットの 2 段見出し — `◆` の下に `■` の見出しを置き、見出しメニューでサブメニューとして開く（[website/manual/chat-palette.md](website/manual/chat-palette.md#見出しを-2-段にする)）

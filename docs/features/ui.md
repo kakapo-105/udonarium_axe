@@ -5,6 +5,8 @@
 - **パネルをタブにまとめる** — タイトルバーを別のパネルへ重ねて落とすと1枚の枠にまとまり、名前の列で切り替える。名前をつまんで外へ引けば枠から出る。枠は名前・ボタン・透明度・縮み方を**いま見せているタブ**のものにする。畳むと中身も名前の列も引っ込む。狭い画面でも名前の列は出す（列しか裏のパネルへの道がないため）。まるごと別ウィンドウへ出すこともでき、枠のいまの大きさと位置で開いて、閉じると元の場所へ戻る（`ui/components/ui-panel/`、`application/ui/panel-drag.service`、`features/panels/panel-window.service`）
 - **90°回転** — キャラクター詳細、チャット、チャットパレット、インベントリなどの共通ウィンドウを、右上のボタンで時計回りに90°ずつ回転。ボタンはFABの「テーブル関連」の「卓上ディスプレイ」か、部屋設定の「UI」タブの「卓上」で「ウィンドウを90°回転できるようにする」を入れたときだけ出る（卓を囲む画面のための機能なので既定は非表示）。移動、リサイズ、縮小、全画面表示、閉じる操作と併用できる（[利用方法](multi-angle.md#ウィンドウを90回転する)）
 
+- **パネルのドック** — 左右のドックは枠ごとに管理し、タブを作り直さずに固定前の位置と大きさへ戻せる。ドックの幅・開閉状態・対象を持たない一意のパネルの固定先は、このブラウザのlocalStorage（`ui-panel-dock`）に保存する。上下の仕切りの位置は開いている枠に対して保持する（`application/ui/panel-dock.service`）
+
 ## モバイル（狭い画面）
 
 - **モバイルレイアウト** — 幅768px未満の画面と、高さ500px以下で指で操作する画面（横に持った電話）では、上下分割のシェルに切り替え（上=テーブル / 下=チャット常時表示）。判定は`COMPACT_VIEWPORT_QUERY`で、`ViewportService.isCompact`が持つ。境目のドラッグでテーブルの比率を20〜85%（既定45%）の間で変えられ、localStorage（`ui-mobile-layout`）に永続化。デスクトップのFAB・GM/PLツールバー・時計・ゲーム内時間・方位磁石・通信品質・ミニプレイヤーは出さない。手札レールはメニューの「手札を開閉」で開く（`application/ui/viewport.service`、`application/ui/mobile-layout.service`、`features/mobile`）
@@ -26,7 +28,7 @@
 - 演出のauto / on / offトグル（`MotionService`）— OSのreduced motionを既定値として読み、FABの「表示」の「アニメーション」で上書きできる。止めている間は`<html>`に`motion-reduced`クラスが付く
 - `--ui-*`デザイントークンをTailwind themeにブリッジ
 - **色の選び方** — 発言の色は、16色のプリセット（`CHAT_PRESET_COLORS`、8列×2段）とブラウザの`<input type="color">`から選ぶ（`features/chat/chat-color-setting`）。色の入力欄はどのパネルでも`<input type="color">`を使う。色選びのライブラリ（`@acrodata/color-picker`）はChromeのスポイトで不具合が出たため採らなかった
-- **FABメニュー** — 機能は画面隅のFAB（`features/menu/fab-drawer`）から開く。並べ方は[ロビー / 部屋 / ネットワーク](lobby-network.md#ロビー--部屋--ネットワーク)。起動時は接続情報パネルを左上に開き、狭い画面（`isCompact`）でなければ、チャットウィンドウ（660×460）を左下に開いて接続情報パネルの上に重ねる（`app.component`の`startPanels`）
+- **FABメニュー** — 機能は画面隅のFAB（`features/menu/fab-drawer`）から開く。並べ方は[ロビー / 部屋 / ネットワーク](lobby-network.md#ロビー--部屋--ネットワーク)。起動時は接続情報パネルを左上に開き、狭い画面（`isCompact`）でなければ、既定でチャットウィンドウを右端に固定する。ドックを外すと、左下に660×460で開く（`app.component`の`startPanels`）
 - ピアカーソルのpingアニメーションとアクセント表示
 - `TextTooltipDirective`とパネル / モーダルタイトルの省略表示
 - ウィンドウタイトルを`package.json`のversionから生成

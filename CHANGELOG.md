@@ -2,6 +2,7 @@
 
 ### ✨ Features
 
+* **panels:** dock panels at the screen edges and open chat in the right dock by default
 * **tabletop:** add floor images and import CCFOLIA panels as images
 * **ai-link:** list, place, change and remove floor images over MCP
 
