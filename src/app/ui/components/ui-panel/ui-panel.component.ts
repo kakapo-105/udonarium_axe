@@ -1,6 +1,7 @@
 import { NgClass, NgComponentOutlet } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   ComponentRef,
@@ -88,6 +89,12 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly dock = inject(PanelDockService);
   protected readonly dockLocation = computed(() => this.dock.location(this.frameKey));
   protected readonly dockGrip = DOCK_GRIP;
+  protected readonly dockWorkspace = computed(() => {
+    const panel = this.activePanel();
+    if (!panel.stayOutsideDock || panel.windowed() || this.dockLocation()) return null;
+    const insets = this.dock.insets();
+    return insets.left || insets.right ? insets : null;
+  });
   protected readonly dockMenuOpen = signal(false);
   protected readonly canDock = computed(
     () =>
@@ -284,7 +291,10 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   protected onFrameDragEnd(): void {
     const target = this.panelDrag.end();
-    if (!target || target === (this as PanelDropFrame)) return;
+    if (!target || target === (this as PanelDropFrame)) {
+      if (this.dockWorkspace()) this.clampPanelToViewport(this.draggablePanel().nativeElement);
+      return;
+    }
     for (const handoff of this.handOverAll()) target.takeIn(handoff);
     this.dismissFrame();
   }
@@ -477,6 +487,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
         this.clampPanelToViewport(this.draggablePanel().nativeElement, true);
         if (this.panelService.leastSize) this.watchLeastSize();
       },
+    });
+    afterRenderEffect(() => {
+      if (this.dockWorkspace()) this.clampPanelToViewport(this.draggablePanel().nativeElement);
     });
     afterNextRender({ read: () => this.destroyRef.onDestroy(this.panelDrag.register(this)) });
   }
@@ -862,7 +875,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     const view = panel.ownerDocument.defaultView ?? window;
     if (this.dockLocation()) return;
     const shift = viewportShift(panel.getBoundingClientRect(), { width: view.innerWidth, height: view.innerHeight });
-    if (avoidDock && view === window && this.rotationDegrees() === 0) {
+    if ((avoidDock || this.dockWorkspace()) && view === window && this.rotationDegrees() === 0) {
       const insets = this.dock.insets();
       const rightmost = view.innerWidth - insets.right - panel.offsetWidth;
       if ((insets.left > 0 || insets.right > 0) && rightmost >= insets.left) {

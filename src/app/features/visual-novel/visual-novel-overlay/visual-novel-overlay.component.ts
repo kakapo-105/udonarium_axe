@@ -23,6 +23,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
@@ -111,7 +112,10 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
   selector: 'visual-novel-overlay',
   templateUrl: './visual-novel-overlay.component.html',
   host: {
-    class: 'pointer-events-none fixed inset-0 z-160 block',
+    class: 'pointer-events-none fixed inset-y-0 z-160 block @container',
+    '[style.left.px]': 'dockInsets().left',
+    '[style.right.px]': 'dockInsets().right',
+    '[class.overflow-clip]': 'hasDock()',
     '(window:keydown)': 'onKeydown($event)',
     '(window:keyup)': 'onKeyup($event)',
     '(window:blur)': 'stopSkip()',
@@ -131,6 +135,9 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
   ],
 })
 export class VisualNovelOverlayComponent {
+  protected readonly min = Math.min;
+  protected readonly dockInsets = inject(PanelDockService).insets;
+  protected readonly hasDock = computed(() => this.dockInsets().left > 0 || this.dockInsets().right > 0);
   protected readonly isCompact = inject(ViewportService).isCompact;
   private readonly rolePermission = inject(RolePermissionService);
   protected readonly keyboardInset = inject(KeyboardInsetService).inset;
@@ -674,11 +681,11 @@ export class VisualNovelOverlayComponent {
   toggleBacklog(): void {
     if (this.panelService.closeSingle(VN_BACKLOG_PANEL)) return;
     this.closePopovers();
-    const width = clamp(window.innerWidth - 48, 320, 700);
+    const width = clamp(window.innerWidth - this.dockInsets().left - this.dockInsets().right - 48, 320, 700);
     this.panelService.open<VisualNovelBacklogComponent>(VisualNovelBacklogComponent, {
       title: this.t('feature.visualNovel.log'),
       // Off to the side rather than over the middle, which is where the portraits stand.
-      left: Math.max(8, window.innerWidth - width - 24),
+      left: Math.max(this.dockInsets().left + 8, window.innerWidth - this.dockInsets().right - width - 24),
       top: 24,
       width,
       height: clamp(window.innerHeight - 220, 240, 560),
@@ -686,6 +693,7 @@ export class VisualNovelOverlayComponent {
       minHeight: 200,
       layer: Z_VISUAL_NOVEL_PANEL,
       single: VN_BACKLOG_PANEL,
+      stayOutsideDock: true,
     });
   }
 
@@ -717,7 +725,7 @@ export class VisualNovelOverlayComponent {
   toggleChatStream(): void {
     const tab = this.chatTab();
     if (!tab) return;
-    this.chatStreamPanel.toggle(tab);
+    this.chatStreamPanel.toggle(tab, undefined, true);
   }
 
   readonly isChatStreamOpen = computed(() => {
@@ -765,6 +773,7 @@ export class VisualNovelOverlayComponent {
       minHeight: 180,
       layer: Z_VISUAL_NOVEL_PANEL_ABOVE,
       single: name,
+      stayOutsideDock: true,
       minimizeToContent: true,
     });
   }
@@ -776,11 +785,18 @@ export class VisualNovelOverlayComponent {
    */
   private spotFor(event: Event | undefined, size: { width: number; height: number }) {
     const button = event?.currentTarget;
-    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const { left, right } = this.dockInsets();
+    const viewport = { width: window.innerWidth - left - right, height: window.innerHeight };
     if (!(button instanceof HTMLElement)) {
-      return { left: Math.round((viewport.width - size.width) / 2), top: 24 };
+      return { left: left + Math.round((viewport.width - size.width) / 2), top: 24 };
     }
-    return spotBeside(button.getBoundingClientRect(), size, viewport);
+    const anchor = button.getBoundingClientRect();
+    const spot = spotBeside(
+      { left: anchor.left - left, right: anchor.right - left, top: anchor.top, bottom: anchor.bottom },
+      size,
+      viewport
+    );
+    return { left: spot.left + left, top: spot.top };
   }
 
   /** Opens or closes the sound board balloon. */
@@ -825,6 +841,7 @@ export class VisualNovelOverlayComponent {
       height: clamp(window.innerHeight - 320, 360, 600),
       layer: Z_VISUAL_NOVEL_PANEL,
       single: VN_SHEET_PANEL,
+      stayOutsideDock: true,
     };
     const component = this.panelService.open<GameCharacterSheetComponent>(GameCharacterSheetComponent, option);
     component.tabletopObject = object;
@@ -883,6 +900,7 @@ export class VisualNovelOverlayComponent {
    * or during composition are left alone as the shortcut rules decide.
    */
   onKeydown(event: KeyboardEvent): void {
+    if (event.target instanceof Element && event.target.closest('[data-panel-dock], panel-dock-layer')) return;
     const action = visualNovelKeyDown(event.key, {
       composing: event.isComposing,
       typing: isTypingTarget(event.target),

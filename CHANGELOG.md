@@ -2,6 +2,7 @@
 
 ### ✨ Features
 
+* **visual-novel:** leave docked panels visible and usable beside the novel
 * **chat:** make the desktop chat layout compact by default
 * **panels:** dock panels at the screen edges and open chat in the right dock by default
 * **tabletop:** add floor images and import CCFOLIA panels as images

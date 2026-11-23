@@ -104,6 +104,9 @@ export interface PanelOption {
    */
   layer?: number;
 
+  /** Keeps a floating panel inside the workspace between the docks. */
+  stayOutsideDock?: boolean;
+
   /**
    * A name that only one panel at a time may hold.
    *
@@ -165,6 +168,7 @@ export interface PanelFrame {
 
 type PanelServiceAssignableKey =
   | 'layer'
+  | 'stayOutsideDock'
   | 'title'
   | 'top'
   | 'left'
@@ -226,6 +230,7 @@ export class PanelService {
   cutInIdentifier: string = '';
   /** Zero for a panel that takes its turn among the others, which is nearly all of them. */
   layer: number = 0;
+  stayOutsideDock = false;
   /** The single name this panel is found by, as it was opened or as it has taken since; none without one. */
   private heldSingle: string | null = null;
   dockPreferenceKey: string | undefined;
@@ -583,6 +588,7 @@ export class PanelService {
       'minimizeToContent',
       'frameless',
       'layer',
+      'stayOutsideDock',
       'leastSize',
     ] as const;
     for (const key of serviceOnly) {
@@ -609,6 +615,7 @@ export class PanelService {
    * where it names none, or it would open behind what raised the first.
    */
   private withInheritedLayer(option: PanelOption | undefined): PanelOption | undefined {
+    if (this.stayOutsideDock && option?.stayOutsideDock === undefined) option = { ...option, stayOutsideDock: true };
     if (option?.layer !== undefined || this.layer === 0) return option;
     return { ...option, layer: this.layer };
   }

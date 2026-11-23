@@ -14,6 +14,8 @@
 
 <div class="sr-only" aria-live="polite" aria-atomic="true">{{ announcedLine() }}</div>
 <div
+  [class.max-w-[calc(100%-4.5rem)]]="hasDock()"
+  [class.flex-wrap]="hasDock()"
   class="rounded-ui pointer-events-auto absolute top-4 right-16 z-40 flex items-center gap-0.5 border border-solid border-white/25 bg-black/70 px-1.5 py-1 text-white/85 shadow-lg backdrop-blur-md [&_i]:text-[17px]"
 >
   <button
@@ -99,7 +101,7 @@
   >
     <i class="material-icons">history</i>
   </button>
-  <div class="relative">
+  <div [class.relative]="!hasDock()">
     <button
       type="button"
       class="rounded-ui flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent transition-colors hover:bg-white/15"
@@ -112,6 +114,7 @@
     </button>
     @if (isPopover('shortcutHelp')) {
       <div
+        [class.max-w-full]="hasDock()"
         class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md absolute top-[calc(100%+8px)] right-0 z-20 w-64 border border-solid p-2 [backdrop-filter:blur(24px)_saturate(1.5)]"
       >
         <div class="text-ui-muted mb-1 text-[11px] font-semibold">
@@ -241,6 +244,7 @@
 @if (bubbleAnchor(); as anchor) {
   <div
     class="pointer-events-auto absolute z-30 -translate-x-1/2 cursor-pointer transition-[left,bottom] duration-300 select-none"
+    [style.maxWidth.%]="hasDock() ? 2 * min(anchor.left, 100 - anchor.left) : null"
     [style.left.%]="anchor.left"
     [style.bottom]="anchor.bottom"
     [class]="bubbleAnimationClass()"
@@ -250,7 +254,7 @@
   >
     @for (message of currentMessageList(); track message.identifier) {
       <div
-        class="relative w-max max-w-[min(26rem,78vw)] min-w-32 wrap-break-word text-gray-900"
+        class="relative w-max max-w-[min(100%,26rem,78cqw)] min-w-32 wrap-break-word text-gray-900"
         [class]="classes(bubbleBoxClass(), bubbleEnterClass(), bubbleTextSizeClass())"
       >
         @if (isShoutShape()) {
@@ -363,13 +367,13 @@
         </div>
       } @else if (kind === 'location') {
         <div class="vn-enter-location flex w-full flex-col items-center gap-4 bg-black/55 px-8 py-10 backdrop-blur-xs">
-          <div class="h-px w-[min(40rem,70vw)] bg-white/50"></div>
+          <div class="h-px w-[min(40rem,70cqw)] bg-white/50"></div>
           <div
-            class="px-4 text-center text-[clamp(1.8rem,4.5vw,3.2rem)] font-semibold tracking-[0.3em] wrap-break-word text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
+            class="px-4 text-center text-[clamp(1.8rem,4.5cqw,3.2rem)] font-semibold tracking-[0.3em] wrap-break-word text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
           >
             <ruby-text [parts]="currentFullParts()" />
           </div>
-          <div class="h-px w-[min(40rem,70vw)] bg-white/50"></div>
+          <div class="h-px w-[min(40rem,70cqw)] bg-white/50"></div>
           @if (!isLatest()) {
             <span class="animate-bounce text-white/70">▼</span>
           }
@@ -434,7 +438,7 @@
           />
         }
         <div
-          class="relative mt-1 w-max max-w-120 min-w-40 rounded-2xl border-2 border-solid border-amber-300/80 bg-white/95 px-6 py-3 text-center wrap-break-word text-gray-900 shadow-[0_0_28px_rgba(252,211,77,0.45)] has-data-dice-wide:max-w-[min(55rem,calc(84vw+3rem),calc(72vh+3rem))]"
+          class="relative mt-1 w-max max-w-120 min-w-40 rounded-2xl border-2 border-solid border-amber-300/80 bg-white/95 px-6 py-3 text-center wrap-break-word text-gray-900 shadow-[0_0_28px_rgba(252,211,77,0.45)] has-data-dice-wide:max-w-[min(55rem,calc(84cqw+3rem),calc(72vh+3rem))]"
           [class]="bubbleTextSizeClass()"
         >
           <span class="flex items-center justify-center gap-1.5">
@@ -492,6 +496,7 @@
 
   <div
     class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md pointer-events-auto mx-auto mt-2 flex max-w-4xl flex-col gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)]"
+    [class.relative]="hasDock()"
   >
     @if (!isCompact() || isControlsOpen()) {
       <div class="flex w-full flex-wrap items-center gap-1">
@@ -663,7 +668,7 @@
           </button>
         }
         @if (mayEditTable()) {
-          <div class="relative">
+          <div [class.relative]="!hasDock()">
             <button
               type="button"
               class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
@@ -675,7 +680,11 @@
               <i class="material-icons">volume_up</i>
             </button>
             @if (isPopover('soundBoard')) {
-              <visual-novel-sound-board (attach)="attachSe($event)" (played)="closePopovers()" />
+              <visual-novel-sound-board
+                [class.[&>div]:max-w-full]="hasDock()"
+                (attach)="attachSe($event)"
+                (played)="closePopovers()"
+              />
             }
           </div>
         }
@@ -696,7 +705,7 @@
             </button>
           </span>
         }
-        <div class="relative">
+        <div [class.relative]="!hasDock()">
           <button
             type="button"
             class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
@@ -709,6 +718,8 @@
           </button>
           @if (isPopover('palette')) {
             <div
+              data-testid="vn-palette-popover"
+              [class.max-w-full]="hasDock()"
               class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md absolute bottom-[calc(100%+8px)] left-0 z-20 max-h-80 w-80 overflow-y-auto border border-solid p-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] contain-paint"
             >
               <div class="text-ui-muted px-1 pb-1 text-[11px] font-semibold">
