@@ -46,7 +46,7 @@ GitHub は、リポジトリに 60 日間動きがないと定期実行を止め
 - `if(条件,真,偽)` — チャットの行・リソース操作・計算項目の式で数値を条件分岐する。リソース操作では `[2d6]` の出目と `$1` での再利用も使える（[website/manual/chat-syntax.md](website/manual/chat-syntax.md#条件で値を切り替える)）
 - テーブルごとの BGM — テーブル設定で曲を選んでおくと、一覧からそのテーブルを選んだときにジュークボックスで全員に流れる（[website/manual/table-setting.md](website/manual/table-setting.md#テーブルごとの-bgm)）
 - 横一列のFABメニュー — **表示**から縦並びにも切り替えられる。GM・PLツールバーは初期配置でメニューの右隣に出る
-- キャラクター一覧 — 盤面左上の半透明のカードに、キャラクターの全リソースと表示項目を並べる。カードで項目を開閉し、アイコンでコマへ移動できる（[website/manual/character.md](website/manual/character.md#画面の端のキャラクター一覧)）
+- キャラクター一覧 — 盤面左上のカードに、キャラクターの全リソースと表示項目を並べる。カードで項目を開閉し、アイコンでコマへ移動できる（[website/manual/character.md](website/manual/character.md#画面の端のキャラクター一覧)）
 - マニュアル — 利用ガイドをアプリの隣（`docs/`）に公開し、アプリのメニューに「マニュアル」を追加
 - MCP による AI 操作 — okamichi さんの `feat/mcp`（1.50.0 ベース）を 1.57.1 へ移植。独自にシート・チャットパレット・バフの操作を追加し、「AI操作」パネルをドラッグで動かせるよう変更。`switch_set` / `ambience_set`（押せる仕掛けと環境エフェクト・天候を AI が置く）。2026-11-20 に独自の MCP サーバー（`tools/mcp-server`）をやめ、上流の AI 連携（`tools/axe-mcp` のブリッジ）にフォークの道具を足す形へ移した（[docs/fork/ai-link-migration.md](docs/fork/ai-link-migration.md)）
 

@@ -194,10 +194,11 @@ test.describe('panel docks', () => {
     await expect(chat(page)).toHaveAttribute('data-panel-dock', 'right');
   });
 
-  test('keeps the character roster inside the table area as the right dock opens', async ({ page }) => {
+  test('pins the character roster to the upper left of the table area', async ({ page }) => {
     await page.evaluate(() => {
       const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}');
       localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, roster: true }));
+      // A place saved before the roster was pinned is no longer used.
       localStorage.setItem('ui-widget-layout', JSON.stringify({ roster: { left: innerWidth - 248, top: 140 } }));
     });
     await page.reload();
@@ -205,15 +206,19 @@ test.describe('panel docks', () => {
 
     const roster = page.getByTestId('character-roster');
     await expect(roster).toBeVisible();
-    const { x, width } = (await board(page).boundingBox())!;
-    await expect
-      .poll(async () => {
-        const box = (await roster.boundingBox())!;
-        return box.x + box.width;
-      })
-      .toBeLessThanOrEqual(x + width);
-    await chat(page).getByTestId('panel-undock').click();
-    await expect.poll(async () => (await roster.boundingBox())!.x).toBeGreaterThan(x + width - 240);
+    const { x } = (await board(page).boundingBox())!;
+    const box = (await roster.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(x);
+    expect(box.x).toBeLessThan(x + 40);
+    expect(box.y).toBeLessThan(100);
+
+    const header = roster.locator('header');
+    const start = (await header.boundingBox())!;
+    await page.mouse.move(start.x + 40, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 400, start.y + 300, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await roster.boundingBox())!.x).toBe(box.x);
   });
 
   test('uses the floating panel on a narrow screen and restores the dock on returning', async ({ page }) => {

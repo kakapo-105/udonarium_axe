@@ -1,16 +1,13 @@
 @if (widgets.roster()) {
   <aside
-    #roster
-    class="text-ui-text fixed top-0 left-0 box-border flex max-h-[calc(100dvh-var(--roster-top,76px)-12px)] w-60 cursor-grab flex-col select-none active:cursor-grabbing"
+    class="text-ui-text fixed box-border flex max-h-[calc(100dvh-var(--roster-top)-12px)] w-60 flex-col select-none"
     data-testid="character-roster"
-    appDraggable
-    [appWidgetPlace]="widgetName"
-    [widgetFallback]="fallback()"
-    [widgetRememberOnDragOnly]="true"
-    [draggable.unhandle]="'button,.roster-entry'"
+    [style.left.px]="left()"
+    [style.top.px]="top"
+    [style.--roster-top]="top + 'px'"
   >
     <header
-      class="border-ui-border-panel bg-ui-panel/70 rounded-ui flex shrink-0 items-center gap-1 border border-solid px-2 py-1"
+      class="border-ui-border-panel bg-ui-panel/90 rounded-ui flex shrink-0 items-center gap-1 border border-solid px-2 py-1"
     >
       <i class="material-icons text-ui-accent text-[16px]!">groups</i>
       <span class="flex-1 truncate text-[11px] font-semibold tracking-wider">{{
@@ -42,7 +39,7 @@
           @let identifier = entry.character.identifier;
           @let isExpanded = expanded().has(identifier);
           <li
-            class="roster-entry bg-ui-panel/40 border-ui-border-panel rounded-ui flex shrink-0 gap-2 border p-1.5 [text-shadow:0_0_2px_var(--ui-panel-bg),0_1px_2px_var(--ui-panel-bg)]"
+            class="roster-entry bg-ui-panel/85 border-ui-border-panel rounded-ui flex shrink-0 gap-2 border p-1.5 backdrop-blur-sm [text-shadow:0_0_2px_var(--ui-panel-bg),0_1px_2px_var(--ui-panel-bg)]"
             data-testid="roster-entry"
             (dblclick)="openSheet(entry.character)"
           >

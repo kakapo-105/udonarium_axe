@@ -1,13 +1,4 @@
-import {
-  afterRenderEffect,
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -16,15 +7,12 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { FabDirectionPreferenceService } from '@axe/application/ui/fab-direction-preference.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
-import { WIDGET_ROSTER } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { rosterBarRatio, rosterElementsOf, RosterField, rosterFieldsOf } from '@axe/domain/character/roster-fields';
 import { DataElement } from '@axe/domain/data/data-element';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
-import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { FAB_MARGIN_PX, FAB_ROSTER_TOP_PX } from '@axe/ui/fab-drawer';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -50,7 +38,7 @@ export interface RosterEntry {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-character-roster',
   templateUrl: './character-roster.component.html',
-  imports: [DraggableDirective, WidgetPlaceDirective, SafePipe, TranslocoModule],
+  imports: [SafePipe, TranslocoModule],
 })
 export class CharacterRosterComponent {
   private readonly store = inject(ObjectStore);
@@ -62,14 +50,11 @@ export class CharacterRosterComponent {
   private readonly tableFocus = inject(TableFocusService);
   private readonly objectPanels = inject(ObjectPanelService);
   protected readonly widgets = inject(WidgetVisibilityService);
-  protected readonly widgetName = WIDGET_ROSTER;
   private readonly dock = inject(PanelDockService);
   private readonly horizontal = inject(FabDirectionPreferenceService).horizontal;
-  private readonly roster = viewChild<ElementRef<HTMLElement>>('roster');
-  protected readonly fallback = computed(() => {
-    const left = this.dock.insets().left + (this.horizontal() ? FAB_MARGIN_PX : 134);
-    return () => ({ left, top: FAB_ROSTER_TOP_PX });
-  });
+  /** Pinned to the table's upper left under the menu; it follows a left dock but cannot be dragged. */
+  protected readonly left = computed(() => this.dock.insets().left + (this.horizontal() ? FAB_MARGIN_PX : 134));
+  protected readonly top = FAB_ROSTER_TOP_PX;
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly barRatio = rosterBarRatio;
 
@@ -108,23 +93,6 @@ export class CharacterRosterComponent {
         };
       });
   });
-
-  constructor() {
-    afterRenderEffect((onCleanup) => {
-      const element = this.roster()?.nativeElement;
-      if (!element) return;
-      const update = () => {
-        const top = element.style.top || FAB_ROSTER_TOP_PX + 'px';
-        if (element.style.getPropertyValue('--roster-top') !== top) {
-          element.style.setProperty('--roster-top', top);
-        }
-      };
-      update();
-      const observer = new MutationObserver(update);
-      observer.observe(element, { attributes: true, attributeFilter: ['style'] });
-      onCleanup(() => observer.disconnect());
-    });
-  }
 
   protected toggleCard(identifier: string): void {
     const next = new Set(this.expanded());

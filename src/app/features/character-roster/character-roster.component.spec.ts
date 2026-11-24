@@ -70,9 +70,9 @@ describe('CharacterRosterComponent', () => {
     expect(component.entries().map((entry) => entry.name)).toEqual(['勇者']);
   });
 
-  it('starts under the horizontal drawer at the upper left', () => {
-    const fallback = (component as unknown as { fallback: () => () => { left: number; top: number } }).fallback;
-    expect(fallback()()).toEqual({ left: 12, top: 76 });
+  it('is pinned under the horizontal drawer at the upper left', () => {
+    const place = component as unknown as { left: () => number; top: number };
+    expect({ left: place.left(), top: place.top }).toEqual({ left: 12, top: 76 });
   });
 
   it('expands from the card, finds the piece from its icon and opens its sheet on a double-click', () => {
