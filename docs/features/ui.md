@@ -33,7 +33,7 @@
 - `TextTooltipDirective`とパネル / モーダルタイトルの省略表示
 - ウィンドウタイトルを`package.json`のversionから生成
 - **ボタンの名前をすべて表示** — `?`キー（全角の`？`も可）で、FABのドロワーとGM / PLツールバーにあるボタンの名前をまとめて書き出す。普段は名前がポインタの下に1つずつしか出ず、初めての人が探し回るため。もう一度`?`を押すか、Escか、どこかを押すと消える。名前は横に描くだけでボタンを動かさないので、押したボタンはそのまま働く。入口はドロワー末尾の「ボタンの名前をすべて表示（? キー）」（命令`buttonGuide`）と、FABボタンの右クリックメニュー（並べ方の編集では消せない）。ビジュアルノベルモード（`?`を自分のキー一覧に使う）、モバイルレイアウト、配信オーバーレイの間は出さない（`application/ui/button-guide.service`、`features/button-guide/`）
-- **ボタンの名前の配置** — `ui-button-guide`がバー内の`data-guide-label`（`ui-icon-button`は`label`から自動で付く）を測る。`buttonGuideLayout`（`ui/button-guide-layout`）は、画面の広い側に当たるバー端の外へ名前を1列に並べ、ボタンから縦→横に1回だけ折れる線でつなぐ。端に近いボタンほどバーに近い行を取るので、線どうしも、線と名前も交差しない。ドロワーはガイドを出している間は1列に固定する（2列だと内側の列の名前が外側の列に重なるため）
+- **ボタンの名前の配置** — `ui-button-guide`がバー内の`data-guide-label`（`ui-icon-button`は`label`から自動で付く）を測る。`buttonGuideLayout`（`ui/button-guide-layout`）は、画面の広い側に当たるバー端の外へ名前を1列に並べ、ボタンから縦→横に1回だけ折れる線でつなぐ。端に近いボタンほどバーに近い行を取るので、線どうしも、線と名前も交差しない。既定の横向きでは各ボタンの下に、画面下側に置いたときは上に名前と小窓の項目が並ぶ。縦向きでガイドを出すときはドロワーを1列に固定する
 - **キー操作の一覧（チートシート）** — `domain/ui/keyboard-shortcuts`の`KEYBOARD_SHORTCUTS`が、画面ごとのキーと修飾キー付きの操作、説明のi18nキー、役割（`audience`）、マス目（`grid`）を持つ。キーの処理は各画面の純関数のままで、行に付けた`probe`を各画面のspecが流し、一覧表と処理がずれたら落ちる。`?`でボタンの名前と一緒に出す（`features/keyboard/shortcut-sheet.component`、表示は`ui/components/shortcut-sheet`）。並べるのは今の画面で使える節だけで、開いている編集画面（`ShortcutScopeService.hold`で名乗る）を先頭に、ダンジョンドリィマスターモードのあいだは卓と選択の節の代わりにその節を出す。置き場所は`shortcutSheetPlace`（`ui/shortcut-sheet-place`）が幅680・960・1120・1280の形を測り、ボタンの名前（`data-shortcut-sheet-avoid`と`data-guide-label`）とホットバーに重なる面積が最小の形と位置を選ぶ。z 145でツールバー・ホットバー・FABの下に置くので、空きがなくても名前を隠さない。押下は素通しする。ノベルモードのふきだしも同じ一覧表から描く
 
 ## スキン

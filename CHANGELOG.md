@@ -2,6 +2,7 @@
 
 ### ✨ Features
 
+* **menu:** open the FAB horizontally by default and show expandable character cards at the upper left
 * **visual-novel:** leave docked panels visible and usable beside the novel
 * **chat:** make the desktop chat layout compact by default
 * **panels:** dock panels at the screen edges and open chat in the right dock by default
