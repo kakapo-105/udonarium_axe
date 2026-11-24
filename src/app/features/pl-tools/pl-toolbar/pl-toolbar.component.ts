@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  ElementRef,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -22,7 +13,6 @@ import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
-import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -38,6 +28,7 @@ import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-g
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
+import { placeToolbar } from '@axe/ui/toolbar-place';
 import { turnIndicatorSignal } from '@axe/ui/turn/turn-indicator.signal';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -48,7 +39,6 @@ import { TranslocoModule } from '@jsverse/transloco';
   imports: [DraggableDirective, SafePipe, TranslocoModule, UiButtonGuideComponent, UiIconButtonComponent],
 })
 export class PlToolbarComponent {
-  protected readonly isCompact = inject(ViewportService).isCompact;
   private readonly panelService = inject(PanelService);
   private readonly roomPanels = inject(RoomPanelService);
   private readonly objectChange = inject(ObjectChangeService);
@@ -146,8 +136,7 @@ export class PlToolbarComponent {
   }
 
   private readonly barRef = viewChild<ElementRef<HTMLElement>>('bar');
-  private savedLeft: string | null = null;
-  private savedTop: string | null = null;
+  protected readonly toolbarPlace = placeToolbar(this.barRef);
 
   readonly isPlayer = computed(() => {
     this.objectChange.trackMyCursor();
@@ -251,24 +240,6 @@ export class PlToolbarComponent {
     range.followingCharacterIdentifier = character.identifier;
     range.following(this.tabletop.gridSize());
     SoundEffect.play(PresetSound.dicePut);
-  }
-
-  constructor() {
-    effect((onCleanup) => {
-      const el = this.barRef()?.nativeElement;
-      if (!el) return;
-      if (this.savedLeft !== null && this.savedTop !== null) {
-        el.style.left = this.savedLeft;
-        el.style.top = this.savedTop;
-      } else {
-        el.style.left = `${Math.max(8, (window.innerWidth - el.offsetWidth) / 2)}px`;
-        el.style.top = '8px';
-      }
-      onCleanup(() => {
-        this.savedLeft = el.style.left;
-        this.savedTop = el.style.top;
-      });
-    });
   }
 
   protected openOwnedCharacterList(): void {

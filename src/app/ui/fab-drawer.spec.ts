@@ -3,8 +3,10 @@ import {
   fabDrawerPlaceClasses,
   FabDrawerSide,
   fabDrawerSide,
+  fabHorizontalSubmenuAnchor,
   fabLabelSideClasses,
   fabPopoverSideClasses,
+  fabRowWidth,
   fabSubmenuAnchor,
 } from '@axe/ui/fab-drawer';
 
@@ -116,5 +118,22 @@ describe('fabSubmenuAnchor()', () => {
 
   it('raises a menu from the bottom of an item in the lower half, so it stays on the screen', () => {
     expect(fabSubmenuAnchor({ ...opener, centerInWindow: 600 })).toEqual({ top: null, bottom: 96 });
+  });
+});
+
+describe('the horizontal FAB drawer', () => {
+  it('centers the submenu under the opener and pulls it inside either edge of the window', () => {
+    expect(fabHorizontalSubmenuAnchor({ left: 170, width: 44 }, 80, 600)).toBe(89);
+    expect(fabHorizontalSubmenuAnchor({ left: 570, width: 44 }, 80, 600)).toBe(466);
+    expect(fabHorizontalSubmenuAnchor({ left: 0, width: 44 }, 0, 600)).toBe(8);
+  });
+
+  it('fits the row into the table when a dock takes part of the window', () => {
+    const button = { top: 12, left: 12, width: 56, height: 48 };
+    expect(fabRowWidth(button, { up: false, left: false }, { left: 0, right: 800 }, 10)).toBe(454);
+    expect(fabRowWidth(button, { up: false, left: false }, { left: 0, right: 400 }, 10)).toBe(310);
+    expect(fabRowWidth(button, { up: false, left: false }, { left: 0, right: 800 }, 10, 320)).toBe(382);
+    expect(fabRowWidth(button, { up: false, left: false }, { left: 0, right: 400 }, 10, 320)).toBe(310);
+    expect(fabRowWidth({ ...button, left: 500 }, { up: true, left: true }, { left: 250, right: 800 }, 10)).toBe(228);
   });
 });

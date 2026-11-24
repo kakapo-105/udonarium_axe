@@ -30,6 +30,8 @@ export class WidgetPlaceDirective {
   readonly fallback = input.required<WidgetFallback>({ alias: 'widgetFallback' });
   readonly enabled = input(true, { alias: 'widgetPlaceEnabled' });
 
+  readonly rememberOnDragOnly = input(false, { alias: 'widgetRememberOnDragOnly' });
+
   private placed = false;
 
   constructor() {
@@ -37,9 +39,10 @@ export class WidgetPlaceDirective {
     effect((onCleanup) => {
       if (!this.enabled()) return;
       const name = this.name();
+      const fallback = this.fallback();
       const pending = afterNextRender(
         () => {
-          placeWidget(this.layout, name, this.element, () => this.fallback()(this.element));
+          placeWidget(this.layout, name, this.element, () => fallback(this.element));
           this.placed = true;
         },
         { injector: this.injector }
@@ -47,10 +50,12 @@ export class WidgetPlaceDirective {
       onCleanup(() => pending.destroy());
     });
     inject(DestroyRef).onDestroy(() => {
-      if (this.placed) this.remember();
+      if (this.placed && !this.rememberOnDragOnly()) this.remember();
     });
     this.draggable?.onend.subscribe(() => this.remember());
-    this.draggable?.onsettle.subscribe(() => this.remember());
+    this.draggable?.onsettle.subscribe(() => {
+      if (!this.rememberOnDragOnly()) this.remember();
+    });
   }
 
   /**

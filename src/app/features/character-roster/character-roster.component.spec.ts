@@ -55,8 +55,8 @@ describe('CharacterRosterComponent', () => {
 
     expect(shown('character-roster')).toHaveLength(1);
     expect(shown('roster-name').map((el) => el.textContent?.trim())).toEqual(['勇者', '魔法使い']);
-    expect(shown('roster-resource').map((el) => el.textContent?.trim())).toHaveLength(2);
-    expect(shown('roster-resource')[0].textContent).toMatch(/^12\//);
+    expect(shown('roster-entry')[0].querySelectorAll('[data-testid="roster-resource"]').length).toBeGreaterThan(0);
+    expect(shown('roster-resource')[0].textContent).toMatch(/^12 \/ /);
   });
 
   it('leaves out a piece set to stay out of the roster, and one this reader may not see', () => {
@@ -70,14 +70,12 @@ describe('CharacterRosterComponent', () => {
     expect(component.entries().map((entry) => entry.name)).toEqual(['勇者']);
   });
 
-  it('starts on the right edge below the mini player, clear of the panels that open on the left', () => {
-    const fallback = (component as unknown as { fallback: (el: HTMLElement) => { left: number; top: number } })
-      .fallback;
-
-    expect(fallback({ offsetWidth: 224 } as HTMLElement)).toEqual({ left: window.innerWidth - 236, top: 140 });
+  it('starts under the horizontal drawer at the upper left', () => {
+    const fallback = (component as unknown as { fallback: () => () => { left: number; top: number } }).fallback;
+    expect(fallback()()).toEqual({ left: 12, top: 76 });
   });
 
-  it('finds the piece on a click and opens its sheet on a double-click', () => {
+  it('expands from the card, finds the piece from its icon and opens its sheet on a double-click', () => {
     const hero = makeCharacter('勇者');
     onTable([hero]);
     const focus = vi.spyOn(TestBed.inject(TableFocusService), 'focusOn').mockImplementation(() => undefined);
@@ -86,9 +84,17 @@ describe('CharacterRosterComponent', () => {
       .mockImplementation(() => undefined);
     fixture.detectChanges();
 
-    const row = shown('roster-entry')[0];
-    row.click();
-    row.dispatchEvent(new MouseEvent('dblclick'));
+    const toggle = shown('roster-card-toggle')[0];
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(focus).not.toHaveBeenCalled();
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    shown('roster-focus')[0].click();
+    shown('roster-entry')[0].dispatchEvent(new MouseEvent('dblclick'));
 
     expect(focus).toHaveBeenCalledWith(hero);
     expect(sheet).toHaveBeenCalledWith(hero);

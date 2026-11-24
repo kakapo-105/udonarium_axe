@@ -17,6 +17,7 @@ import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-prefere
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { FabDirectionPreferenceService } from '@axe/application/ui/fab-direction-preference.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService, MotionSetting } from '@axe/application/ui/motion.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
@@ -149,6 +150,7 @@ export class MenuCommandService {
   private readonly contextMenu = inject(ContextMenuService);
   private readonly pointer = inject(PointerDeviceService);
 
+  private readonly fabDirection = inject(FabDirectionPreferenceService);
   private readonly viewMode = inject(ViewModePreferenceService);
   private readonly theme = inject(ThemeService);
   private readonly motion = inject(MotionService);
@@ -276,6 +278,8 @@ export class MenuCommandService {
     const action = command.action;
     if (action.kind === 'cycle') {
       switch (action.cycle) {
+        case 'fabDirection':
+          return this.fabDirection.horizontal() ? 'view_column' : 'view_agenda';
         case 'viewMode':
           return viewModeIcon(this.viewMode.mode(), this.tabletop.mode2d());
         case 'theme':
@@ -321,6 +325,8 @@ export class MenuCommandService {
     const action = command.action;
     if (action.kind === 'cycle') {
       switch (action.cycle) {
+        case 'fabDirection':
+          return this.fabDirection.horizontal() ? 'app.fab.directionHorizontal' : 'app.fab.directionVertical';
         case 'viewMode':
           return viewModeLabelKey(this.viewMode.mode(), this.tabletop.mode2d());
         case 'theme':
@@ -579,6 +585,9 @@ export class MenuCommandService {
 
   private cycle(name: MenuCycleName): void {
     switch (name) {
+      case 'fabDirection':
+        this.fabDirection.toggle();
+        break;
       case 'viewMode':
         this.viewMode.choose(nextViewMode(this.viewMode.mode()));
         return;

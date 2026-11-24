@@ -6,6 +6,7 @@
   #playerEl
   appDraggable
   [draggable.keepInWorkspace]="true"
+  (draggable.move)="dragged.set(true)"
   [draggable.handle]="'.player-top'"
   [draggable.stack]="'.player'"
 >

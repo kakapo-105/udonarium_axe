@@ -204,7 +204,8 @@
       "expand": "一覧を開く",
       "collapse": "一覧をたたむ",
       "hide": "キャラクター一覧を隠す（メニューの表示設定から戻せます）",
-      "entryHint": "クリックでコマへ移動、ダブルクリックでシートを開く",
+      "entryHint": "クリックで項目を開閉、ダブルクリックでシートを開く",
+      "focus": "コマへ移動",
       "empty": "卓に表示できるキャラクターがいません",
       "hideFromRoster": "キャラクター一覧に表示しない"
     },
@@ -6910,6 +6911,8 @@
       "speechShown": "吹き出し: 表示中（クリックで隠す）",
       "speechHidden": "吹き出し: 非表示（クリックで表示）",
       "viewFlat": "2D 表示（クリックで 3D）",
+      "directionHorizontal": "メニューの向き: 横",
+      "directionVertical": "メニューの向き: 縦",
       "viewPerspective": "3D 表示（クリックで 2D）",
       "viewAutoFlat": "視点: 自動（2D）",
       "viewAutoPerspective": "視点: 自動（3D）",

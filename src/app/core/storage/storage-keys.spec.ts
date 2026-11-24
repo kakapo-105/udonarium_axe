@@ -23,6 +23,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       effectAutoPlay: 'axe.effect.autoPlay',
       effectLibrarySize: 'axe.effect.librarySize',
       firstPersonPiece: 'ui-first-person-piece',
+      fabDirection: 'ui-fab-direction',
       foregroundSeeThrough: 'axe.foreground.seeThrough',
       hotbar: 'ui-hotbar',
       hotbarOwner: 'ui-hotbar-owner',

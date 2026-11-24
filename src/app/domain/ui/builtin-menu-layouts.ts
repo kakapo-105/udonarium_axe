@@ -88,6 +88,7 @@ const FAB: MenuLayout = {
       'app.fab.display',
       [
         'viewMode',
+        'fabDirection',
         'theme',
         'skin',
         'soundSettings',

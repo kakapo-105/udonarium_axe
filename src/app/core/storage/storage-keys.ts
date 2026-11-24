@@ -73,6 +73,7 @@ export const STORAGE_KEYS = {
   tabletopDisplay: 'ui-tabletop-display',
   theme: 'ui-theme',
   toolbars: 'ui-toolbars',
+  fabDirection: 'ui-fab-direction',
   viewMode: 'ui-view-mode',
   visualNovelSettings: 'vn-settings',
   widgetLayout: 'ui-widget-layout',

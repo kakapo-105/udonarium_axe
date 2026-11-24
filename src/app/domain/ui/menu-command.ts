@@ -56,6 +56,7 @@ export type MenuToggleName = (typeof MENU_TOGGLES)[number];
 
 /** The settings that move on to their next choice when pressed, rather than having an off. */
 export const MENU_CYCLES = [
+  'fabDirection',
   'viewMode',
   'theme',
   'motion',
@@ -308,6 +309,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   widget('widgetHotbar', 'apps', 'feature.hotbar.toggle', { audience: 'playing', testId: 'seat-widget-hotbar' }),
   widget('widgetRoster', 'groups', 'feature.roster.title', { testId: 'seat-widget-roster' }),
 
+  cycle('fabDirection', 'view_column', 'app.fab.directionHorizontal', { testId: 'seat-fab-direction' }),
   cycle('viewMode', 'view_in_ar', 'app.fab.viewPerspective', { testId: 'seat-view' }),
   cycle('theme', 'brightness_auto', 'common.theme.auto', { testId: 'seat-theme' }),
   cycle('motion', 'motion_photos_auto', 'common.motion.auto', { testId: 'seat-motion' }),

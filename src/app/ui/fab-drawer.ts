@@ -119,3 +119,35 @@ export function fabSubmenuAnchor(opener: FabSubmenuOpenerBox): FabSubmenuAnchor 
   }
   return { top: opener.offsetTop, bottom: null };
 }
+
+export const FAB_MARGIN_PX = 12;
+export const FAB_GAP_PX = 10;
+export const FAB_SUBMENU_WIDTH_PX = 46;
+export const FAB_ROSTER_TOP_PX = 76;
+export const MIN_TOOLBAR_SPACE = 208;
+
+export function fabRowWidth(
+  button: FabButtonBox,
+  side: FabDrawerSide,
+  view: { left: number; right: number },
+  items: number,
+  toolbarWidth = 0
+): number {
+  const available = side.left ? button.left - view.left : view.right - button.left - button.width;
+  const space = Math.max(14, available - FAB_GAP_PX - FAB_MARGIN_PX);
+  const minimumRow = 34 * items + 14;
+  // Leave a usable width for a wrapping toolbar whenever the table has room for both.
+  const reserve = !side.left && button.top < 68 && toolbarWidth > 0 && space - minimumRow >= MIN_TOOLBAR_SPACE;
+  const rowSpace = reserve ? Math.max(minimumRow, space - toolbarWidth - 8) : space;
+  return Math.min(44 * items + 14, rowSpace);
+}
+
+export function fabHorizontalSubmenuAnchor(
+  opener: { left: number; width: number },
+  drawerLeft: number,
+  windowWidth: number
+): number {
+  const ideal = opener.left + (opener.width - FAB_SUBMENU_WIDTH_PX) / 2;
+  const left = Math.max(8, Math.min(ideal, windowWidth - FAB_SUBMENU_WIDTH_PX - 8));
+  return left - drawerLeft;
+}

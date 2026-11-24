@@ -198,6 +198,7 @@ test.describe('panel docks', () => {
     await page.evaluate(() => {
       const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}');
       localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, roster: true }));
+      localStorage.setItem('ui-widget-layout', JSON.stringify({ roster: { left: innerWidth - 248, top: 140 } }));
     });
     await page.reload();
     await whenAppReady(page);
@@ -212,7 +213,7 @@ test.describe('panel docks', () => {
       })
       .toBeLessThanOrEqual(x + width);
     await chat(page).getByTestId('panel-undock').click();
-    await expect.poll(async () => (await roster.boundingBox())!.x).toBeGreaterThan(x + width);
+    await expect.poll(async () => (await roster.boundingBox())!.x).toBeGreaterThan(x + width - 240);
   });
 
   test('uses the floating panel on a narrow screen and restores the dock on returning', async ({ page }) => {

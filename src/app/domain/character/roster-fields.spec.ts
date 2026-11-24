@@ -1,10 +1,5 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
-import {
-  MAX_ROSTER_FIELDS,
-  rosterBarRatio,
-  rosterElementsOf,
-  rosterFieldsOf,
-} from '@axe/domain/character/roster-fields';
+import { rosterBarRatio, rosterElementsOf, rosterFieldsOf } from '@axe/domain/character/roster-fields';
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
 
 describe('the fields a character shows in the roster', () => {
@@ -31,14 +26,14 @@ describe('the fields a character shows in the roster', () => {
   const none = () => null;
   const names = (elements: DataElement[]) => elements.map((element) => element.name);
 
-  it("lists the room's display items in their order", () => {
+  it("lists the room's display items in order before any remaining resources", () => {
     expect(names(rosterElementsOf(character, [mp, null, hp], none))).toEqual(['MP', 'HP']);
   });
 
   it('adds the fields marked on the sheet to pop up, after the display items', () => {
     agility.setAttribute(DataElementAttribute.POPUP, 'true');
 
-    expect(names(rosterElementsOf(character, [hp], none))).toEqual(['HP', '敏捷度']);
+    expect(names(rosterElementsOf(character, [hp], none))).toEqual(['HP', '敏捷度', 'MP']);
   });
 
   it('shows a marked group once, in place of the display items it already holds', () => {
@@ -52,6 +47,8 @@ describe('the fields a character shows in the roster', () => {
 
     expect(names(rosterElementsOf(character, [], (id) => (id === agility.identifier ? agility : null)))).toEqual([
       '敏捷度',
+      'HP',
+      'MP',
     ]);
   });
 
@@ -79,10 +76,20 @@ describe('the fields a character shows in the roster', () => {
     ]);
   });
 
-  it('gives one character no more than its share of lines', () => {
-    const many = Array.from({ length: MAX_ROSTER_FIELDS + 5 }, (_, index) => DataElement.create(`項目${index}`, index));
+  it('keeps all registered resources while preserving the full values of selected fields', () => {
+    const long = DataElement.create('説明', 'A'.repeat(80));
+    long.setAttribute(DataElementAttribute.POPUP, 'true');
+    status.appendChild(long);
+    const extra = Array.from({ length: 15 }, (_, index) =>
+      DataElement.create(String(index), 6, { type: 'numberResource', currentValue: 2 })
+    );
+    for (const resource of extra) status.appendChild(resource);
 
-    expect(rosterFieldsOf(many)).toHaveLength(MAX_ROSTER_FIELDS);
+    const fields = rosterFieldsOf(rosterElementsOf(character, [], none));
+    expect(fields.filter((field) => field.kind === 'resource')).toHaveLength(17);
+    expect(fields.filter((field) => field.kind === 'value')).toEqual([
+      { identifier: long.identifier, kind: 'value', name: '説明', value: 'A'.repeat(80) },
+    ]);
   });
 
   it('fills a bar by what is left of the maximum, kept between empty and full', () => {

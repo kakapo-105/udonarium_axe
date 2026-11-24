@@ -7,6 +7,9 @@
  * speak for a move 170, menu FAB 200, bottom sheets 1000, their notices 1010, context menu 9900,
  * drag ghosts 10000, modal 1899999, dropdowns and text tooltips 2000000.
  *
+ * The horizontal drawer and its default toolbar sit below floating panels, keeping their controls
+ * accessible. The FAB toggle, submenus and the button guide still come to the front.
+ *
  * Panels are numbered as they are brought forward rather than given a shelf of their own, so
  * anything that must sit above a particular panel says which shelf it wants.
  */

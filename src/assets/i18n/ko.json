@@ -204,7 +204,8 @@
       "expand": "목록 펼치기",
       "collapse": "목록 접기",
       "hide": "캐릭터 목록 숨기기(메뉴의 위젯 설정에서 되돌릴 수 있습니다)",
-      "entryHint": "클릭하면 말로 이동, 더블클릭하면 시트 열기",
+      "entryHint": "클릭하면 항목 펼치기 또는 접기, 더블클릭하면 시트 열기",
+      "focus": "말로 이동",
       "empty": "탁자에 표시할 캐릭터가 없습니다",
       "hideFromRoster": "캐릭터 목록에 표시하지 않음"
     },
@@ -7253,6 +7254,8 @@
       "speechShown": "말풍선: 표시 중 (클릭하면 숨김)",
       "speechHidden": "말풍선: 숨김 (클릭하면 표시)",
       "viewFlat": "2D 표시(클릭하면 3D)",
+      "directionHorizontal": "메뉴 방향: 가로",
+      "directionVertical": "메뉴 방향: 세로",
       "viewPerspective": "3D 표시(클릭하면 2D)",
       "viewAutoFlat": "시점: 자동 (2D)",
       "viewAutoPerspective": "시점: 자동 (3D)",

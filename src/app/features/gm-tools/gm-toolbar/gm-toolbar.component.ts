@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  ElementRef,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -23,7 +14,6 @@ import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
-import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -38,6 +28,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-guide.component';
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { placeToolbar } from '@axe/ui/toolbar-place';
 import { turnIndicatorSignal } from '@axe/ui/turn/turn-indicator.signal';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -48,7 +39,6 @@ import { TranslocoModule } from '@jsverse/transloco';
   imports: [DraggableDirective, NpcBarComponent, TranslocoModule, UiButtonGuideComponent, UiIconButtonComponent],
 })
 export class GmToolbarComponent {
-  protected readonly isCompact = inject(ViewportService).isCompact;
   private readonly rolePermission = inject(RolePermissionService);
   protected readonly npcBar = inject(NpcBarService);
   protected readonly drag = inject(NpcDragService);
@@ -64,8 +54,7 @@ export class GmToolbarComponent {
   private readonly firstPerson = inject(FirstPersonService);
 
   private readonly barRef = viewChild<ElementRef<HTMLElement>>('bar');
-  private savedLeft: string | null = null;
-  private savedTop: string | null = null;
+  protected readonly toolbarPlace = placeToolbar(this.barRef);
 
   protected readonly personaOpen = signal(false);
 
@@ -183,24 +172,6 @@ export class GmToolbarComponent {
     this.objectChange.versionOf(table.identifier)();
     return table.fogEnabled;
   });
-
-  constructor() {
-    effect((onCleanup) => {
-      const el = this.barRef()?.nativeElement;
-      if (!el) return;
-      if (this.savedLeft !== null && this.savedTop !== null) {
-        el.style.left = this.savedLeft;
-        el.style.top = this.savedTop;
-      } else {
-        el.style.left = `${Math.max(8, (window.innerWidth - el.offsetWidth) / 2)}px`;
-        el.style.top = '8px';
-      }
-      onCleanup(() => {
-        this.savedLeft = el.style.left;
-        this.savedTop = el.style.top;
-      });
-    });
-  }
 
   private readonly menuCommands = inject(MenuCommandService);
   private readonly barLayout = inject(MenuLayoutService).layoutOf('gmToolbar');

@@ -2,8 +2,10 @@ import { expect, Page, test } from '@playwright/test';
 
 import {
   becomeGm,
+  closeFabMenu,
   closePanels,
   openPanel,
+  openSeatWidgets,
   putAwayTutorial,
   waitAppReady,
   whenCanvasDraws,
@@ -41,10 +43,15 @@ async function grabScreen(page: Page): Promise<void> {
 
 test.describe('the grid over a wall of a table drawn on a canvas', () => {
   test('is laid over the wall’s picture once the table shows its grid', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('ui-widgets', JSON.stringify({ miniPlayer: false })));
+    await page.addInitScript(() =>
+      localStorage.setItem('ui-widgets', JSON.stringify({ miniPlayer: false, roster: false }))
+    );
     await waitAppReady(page);
     await putAwayTutorial(page);
     await becomeGm(page);
+    const widgets = await openSeatWidgets(page);
+    await widgets.getByRole('button', { name: 'GMツール', exact: true }).click();
+    await closeFabMenu(page);
     await closePanels(page);
     await showWall(page, '北壁', 'north');
     await idle(page);

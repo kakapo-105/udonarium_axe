@@ -457,8 +457,7 @@ export async function waitMobileReady(page: Page): Promise<void> {
 }
 
 /**
- * Opens the hamburger menu of the top-left FAB, clicking only while it is closed. The data-label
- * items are `pointer-events-none`, so they cannot be chosen until it opens.
+ * Opens the FAB drawer and focuses the toggle so it comes forward over floating panels.
  */
 export async function openFabMenu(page: Page) {
   const fabBtn = page.getByRole('button', { name: /メニューを(開く|閉じる)/ });
@@ -467,6 +466,7 @@ export async function openFabMenu(page: Page) {
     await fabBtn.click();
     await expect(fabBtn).toHaveAttribute('aria-expanded', 'true');
   }
+  await fabBtn.focus();
 }
 
 /**

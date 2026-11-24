@@ -40,7 +40,8 @@ async function bareBoard(page: Page): Promise<Point> {
         const at = hooks.project(x, y, 0);
         if (!at || at.x < 0 || at.y < 0 || at.x >= innerWidth || at.y >= innerHeight) continue;
         if (hooks.pickAt(at.x, at.y) !== null) continue;
-        if (document.elementFromPoint(at.x, at.y)?.closest('[data-object-id], ui-panel')) continue;
+        const hit = document.elementFromPoint(at.x, at.y);
+        if (!hit?.closest('#app-table-layer') || hit.closest('[data-object-id]')) continue;
         return at;
       }
     }

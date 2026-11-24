@@ -30,6 +30,7 @@ import { DjDeckComponent } from '@axe/features/media/mini-jukebox/dj-deck/dj-dec
 import { readDeckOpen, writeDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { FabRowService } from '@axe/ui/fab-row.service';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
@@ -73,6 +74,8 @@ export class MiniJukeboxComponent {
     computation: (playing, previous) => playing || previous?.value || '',
   });
 
+  private readonly header = inject(FabRowService);
+  protected readonly dragged = signal(false);
   private initialLeft = '';
   private initialTop = '';
   private expandedWidth = 0;
@@ -87,6 +90,13 @@ export class MiniJukeboxComponent {
       this.initialTop = el.style.top;
       this.expandedWidth = el.offsetWidth;
       this.expandedHeight = el.offsetHeight;
+    });
+    afterRenderEffect(() => {
+      const menu = this.header.bounds();
+      if (this.dragged()) return;
+      const top = menu && menu.top < 68 ? Math.max(3, this.header.toolbarBottom() + 8) : 3;
+      this.playerEl().nativeElement.style.top = top + 'px';
+      this.initialTop = top + 'px';
     });
     effect((onCleanup) => {
       const box = this.titleTextEl()?.nativeElement.parentElement;

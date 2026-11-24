@@ -1,9 +1,10 @@
 @if (shown()) {
   <div
     #bar
-    class="pl-toolbar rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 z-150 flex cursor-grab items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
-    [class.max-w-screen]="isCompact()"
-    [class.flex-wrap]="isCompact()"
+    class="pl-toolbar rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 z-0 flex w-max cursor-grab flex-wrap items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing [&_ui-icon-button>button]:m-0"
+    [class.z-150]="guide.shown() || !toolbarPlace.underPanels()"
+    (draggable.move)="toolbarPlace.rememberDrag()"
+    [draggable.holdPosition]="!toolbarPlace.dragged()"
     appDraggable
     [draggable.keepInWorkspace]="true"
     [draggable.unhandle]="'button,.pl-range-dropdown,.pl-first-person-dropdown'"

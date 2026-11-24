@@ -204,7 +204,8 @@
       "expand": "Expand the list",
       "collapse": "Collapse the list",
       "hide": "Hide the character list (bring it back from the widgets menu)",
-      "entryHint": "Click to find the piece, double-click to open its sheet",
+      "entryHint": "Click to expand or collapse, double-click to open the sheet",
+      "focus": "Find the piece",
       "empty": "No characters on the table to show",
       "hideFromRoster": "Keep out of the character list"
     },
@@ -6910,6 +6911,8 @@
       "speechShown": "Speech bubbles: shown (click to hide)",
       "speechHidden": "Speech bubbles: hidden (click to show)",
       "viewFlat": "Flat view (click for depth)",
+      "directionHorizontal": "Menu direction: Horizontal",
+      "directionVertical": "Menu direction: Vertical",
       "viewPerspective": "Table in depth (click to flatten)",
       "viewAutoFlat": "View: auto (2D)",
       "viewAutoPerspective": "View: auto (3D)",

@@ -1,13 +1,17 @@
 @if (widgets.roster()) {
   <aside
-    class="border-ui-border-panel bg-ui-panel/80 rounded-ui-lg shadow-ui-md text-ui-text fixed top-0 left-0 box-border flex max-h-[calc(100dvh-152px)] w-56 cursor-grab flex-col border border-solid [backdrop-filter:blur(20px)_saturate(1.4)] select-none [-webkit-backdrop-filter:blur(20px)_saturate(1.4)] active:cursor-grabbing"
+    #roster
+    class="text-ui-text fixed top-0 left-0 box-border flex max-h-[calc(100dvh-var(--roster-top,76px)-12px)] w-60 cursor-grab flex-col select-none active:cursor-grabbing"
     data-testid="character-roster"
     appDraggable
     [appWidgetPlace]="widgetName"
-    [widgetFallback]="fallback"
+    [widgetFallback]="fallback()"
+    [widgetRememberOnDragOnly]="true"
     [draggable.unhandle]="'button,.roster-entry'"
   >
-    <header class="border-ui-border-panel flex items-center gap-1 border-b border-solid px-2 py-1">
+    <header
+      class="border-ui-border-panel bg-ui-panel/70 rounded-ui flex shrink-0 items-center gap-1 border border-solid px-2 py-1"
+    >
       <i class="material-icons text-ui-accent text-[16px]!">groups</i>
       <span class="flex-1 truncate text-[11px] font-semibold tracking-wider">{{
         'feature.roster.title' | transloco
@@ -33,54 +37,77 @@
     </header>
 
     @if (!collapsed()) {
-      <ul class="m-0 min-h-0 list-none overflow-y-auto p-1">
+      <ul class="m-0 flex min-h-0 list-none flex-col gap-1 overflow-y-auto overscroll-contain p-0 py-1">
         @for (entry of entries(); track entry.character.identifier) {
+          @let identifier = entry.character.identifier;
+          @let isExpanded = expanded().has(identifier);
           <li
-            class="roster-entry hover:bg-ui-hover rounded-ui-sm flex cursor-pointer gap-2 px-1.5 py-1"
+            class="roster-entry bg-ui-panel/40 border-ui-border-panel rounded-ui flex shrink-0 gap-2 border p-1.5 [text-shadow:0_0_2px_var(--ui-panel-bg),0_1px_2px_var(--ui-panel-bg)]"
             data-testid="roster-entry"
-            [title]="'feature.roster.entryHint' | transloco"
-            (click)="focus(entry.character)"
             (dblclick)="openSheet(entry.character)"
           >
-            <div class="bg-ui-elevated rounded-ui-sm size-9 shrink-0 overflow-hidden">
+            <button
+              type="button"
+              class="bg-ui-elevated/70 rounded-ui-sm m-0 size-11 shrink-0 cursor-pointer self-start overflow-hidden border-none p-0"
+              data-testid="roster-focus"
+              [attr.aria-label]="('feature.roster.focus' | transloco) + ': ' + entry.name"
+              [title]="'feature.roster.focus' | transloco"
+              (click)="focus(entry.character)"
+            >
               @if (entry.imageUrl) {
                 <img class="size-full object-cover" [src]="entry.imageUrl | safe: 'resourceUrl'" alt="" />
               } @else {
-                <i class="material-icons text-ui-dim flex size-full items-center justify-center text-[20px]!">person</i>
+                <i class="material-icons flex size-full items-center justify-center text-[22px]!">person</i>
               }
-            </div>
-            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="truncate text-xs/tight font-semibold" data-testid="roster-name">{{ entry.name }}</span>
-              @for (field of resourceFields(entry); track field.identifier) {
-                @if (field.kind === 'resource') {
-                  <div class="flex items-center gap-1 text-[10px] leading-none">
-                    <span class="text-ui-muted w-9 shrink-0 truncate">{{ field.name }}</span>
-                    <div class="bg-ui-elevated h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
-                      <div
-                        class="h-full rounded-full"
-                        [class.bg-ui-accent]="barRatio(field) > 0.25"
-                        [class.bg-red-500]="barRatio(field) <= 0.25"
-                        [style.width.%]="barRatio(field) * 100"
-                      ></div>
-                    </div>
-                    <span class="shrink-0 [font-variant-numeric:tabular-nums]" data-testid="roster-resource"
-                      >{{ field.current }}/{{ field.max }}</span
-                    >
-                  </div>
+            </button>
+            <button
+              type="button"
+              class="hover:text-ui-text m-0 flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-none bg-transparent p-0 text-left hover:bg-transparent hover:shadow-none"
+              data-testid="roster-card-toggle"
+              [attr.aria-expanded]="isExpanded"
+              [title]="'feature.roster.entryHint' | transloco"
+              (click)="toggleCard(identifier)"
+            >
+              <span class="flex w-full items-center gap-1 text-xs/tight font-semibold">
+                <span class="min-w-0 flex-1 truncate" data-testid="roster-name">{{ entry.name }}</span>
+                @if (entry.values.length) {
+                  <i class="material-icons text-[14px]!" aria-hidden="true">{{
+                    isExpanded ? 'expand_less' : 'expand_more'
+                  }}</i>
                 }
+              </span>
+              @for (field of entry.resources; track field.identifier) {
+                <span class="grid w-full min-w-0 grid-cols-[1fr_auto] items-center gap-x-2 gap-y-0.5 text-[10px]/3">
+                  <span class="truncate" [title]="field.name">{{ field.name }}</span>
+                  <span class="tabular-nums" data-testid="roster-resource">{{ field.current }} / {{ field.max }}</span>
+                  <span class="bg-ui-elevated/80 col-span-2 block h-1 overflow-hidden rounded-full">
+                    <span
+                      class="block h-full rounded-full"
+                      [class.bg-ui-accent]="barRatio(field) > 0.25"
+                      [class.bg-red-500]="barRatio(field) <= 0.25"
+                      [style.width.%]="barRatio(field) * 100"
+                    ></span>
+                  </span>
+                </span>
               }
-              @if (valueFields(entry).length > 0) {
-                <div class="flex flex-wrap gap-x-2 gap-y-0.5 text-[10px] leading-tight">
-                  @for (field of valueFields(entry); track field.identifier) {
-                    @if (field.kind === 'value') {
-                      <span class="min-w-0 truncate" data-testid="roster-value"
-                        ><span class="text-ui-muted">{{ field.name }}</span> {{ field.value }}</span
-                      >
-                    }
+              @if (entry.values.length) {
+                <span
+                  class="w-full text-[10px]/3 wrap-anywhere"
+                  [class.line-clamp-2]="!isExpanded"
+                  data-testid="roster-values"
+                >
+                  @for (field of entry.values; track field.identifier) {
+                    <span
+                      class="mr-2"
+                      [class.block]="isExpanded"
+                      [class.whitespace-pre-wrap]="isExpanded"
+                      data-testid="roster-value"
+                      ><strong>{{ field.name }}</strong> {{ field.value }}</span
+                    >
                   }
-                </div>
+                </span>
               }
-            </div>
+            </button>
           </li>
         } @empty {
           <li class="text-ui-dim px-2 py-3 text-center text-[11px]">{{ 'feature.roster.empty' | transloco }}</li>

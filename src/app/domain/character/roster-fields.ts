@@ -1,4 +1,5 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { isResourceElement, resourceElementsOf } from '@axe/domain/character/resource-catalog';
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
 import { createCalcPass, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
 
@@ -7,9 +8,6 @@ export type RosterField =
   | { identifier: string; name: string; kind: 'resource'; current: number; max: number }
   | { identifier: string; name: string; kind: 'value'; value: string };
 
-/** How many lines one character is given, so a sheet with a long list does not push the others away. */
-export const MAX_ROSTER_FIELDS = 12;
-const MAX_VALUE_LENGTH = 40;
 /** Kinds with nothing to read out in a line: a picture's key, a drawn range, a stored effect, a grid of ticks. */
 const UNLISTED = new Set<string>([
   DataElementFieldType.IMAGE,
@@ -42,13 +40,13 @@ export function rosterElementsOf(
     append(popups.find((popup) => popup === element || isAncestorOf(popup, element)) ?? element);
   }
   for (const popup of popups) append(popup);
+  for (const resource of resourceElementsOf(character)) append(resource);
   return result;
 }
 
 /**
- * The lines the roster draws for those fields. A group gives its fields in turn, a resource becomes a
- * bar, a calculating field its worked-out result, and long text is cut short. `skip` leaves out a
- * marker such as the inventory's line break. At most {@link MAX_ROSTER_FIELDS} lines are given.
+ * A group gives its fields in order, a resource becomes a bar, and a calculating field gives its result.
+ * The caller may skip a marker such as the inventory's line break.
  */
 export function rosterFieldsOf(
   elements: readonly DataElement[],
@@ -57,13 +55,13 @@ export function rosterFieldsOf(
   const fields: RosterField[] = [];
   const pass = createCalcPass();
   const visit = (element: DataElement) => {
-    if (fields.length >= MAX_ROSTER_FIELDS || skip(element)) return;
+    if (skip(element)) return;
     if (element.children.length > 0) {
       for (const child of element.children as DataElement[]) visit(child);
       return;
     }
     if (UNLISTED.has(element.fieldType)) return;
-    if (element.isNumberResource) {
+    if (isResourceElement(element)) {
       fields.push({
         identifier: element.identifier,
         name: element.name,
@@ -73,12 +71,13 @@ export function rosterFieldsOf(
       });
       return;
     }
+    if (element.isNumberResource) return;
     const raw = element.fieldType === DataElementFieldType.CALC ? evaluateCalcElement(element, pass) : element.value;
     fields.push({
       identifier: element.identifier,
       name: element.name,
       kind: 'value',
-      value: String(raw ?? '').slice(0, MAX_VALUE_LENGTH),
+      value: String(raw ?? ''),
     });
   };
   for (const element of elements) visit(element);

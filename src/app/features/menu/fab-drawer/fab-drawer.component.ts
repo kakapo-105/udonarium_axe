@@ -1,6 +1,7 @@
 import { NgClass } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -18,7 +19,9 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { FabDirectionPreferenceService } from '@axe/application/ui/fab-direction-preference.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { WIDGET_FAB } from '@axe/application/ui/widget-place';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { MENU_SURFACES, MenuCommand } from '@axe/domain/ui/menu-command';
@@ -36,20 +39,24 @@ import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import {
   FAB_COLUMN_CLASSES,
+  FAB_GAP_PX,
   FAB_GUIDE_DRAWER_CLASSES,
   FAB_GUIDE_ROW_CLASSES,
+  FAB_MARGIN_PX,
+  FAB_SUBMENU_WIDTH_PX,
+  FabButtonBox,
   fabDrawerPlaceClasses,
   FabDrawerSide,
   fabDrawerSide,
+  fabHorizontalSubmenuAnchor,
   fabLabelSideClasses,
   fabPopoverSideClasses,
+  fabRowWidth,
   FabSubmenuAnchor,
   fabSubmenuAnchor,
 } from '@axe/ui/fab-drawer';
+import { FabRowService } from '@axe/ui/fab-row.service';
 import { TranslocoModule } from '@jsverse/transloco';
-
-/** How far from the corner the button starts, before anybody has put it anywhere. */
-const FAB_MARGIN_PX = 12;
 
 /**
  * The menu button that floats over the table, and the drawer of menus it opens.
@@ -88,21 +95,59 @@ export class FabDrawerComponent {
   readonly fabOpen = signal(true);
 
   protected readonly fabWidget = WIDGET_FAB;
-  protected readonly fabFallback = () => ({ left: FAB_MARGIN_PX, top: FAB_MARGIN_PX });
+  private readonly dock = inject(PanelDockService);
+  private readonly row = inject(FabRowService);
+  protected readonly horizontal = inject(FabDirectionPreferenceService).horizontal;
+  protected readonly fabFallback = () => ({ left: this.dock.insets().left + FAB_MARGIN_PX, top: FAB_MARGIN_PX });
   private readonly fabMenuRef = viewChild<ElementRef<HTMLElement>>('fabMenu');
-  private readonly fabSide = signal<FabDrawerSide>({ up: false, left: false });
+  private readonly drawerRef = viewChild<ElementRef<HTMLElement>>('drawer');
+  private readonly box = signal<FabButtonBox>({ left: FAB_MARGIN_PX, top: FAB_MARGIN_PX, width: 56, height: 48 });
+  private readonly viewport = signal({ width: window.innerWidth, height: window.innerHeight });
+  protected readonly fabSide = computed<FabDrawerSide>(() => {
+    const box = this.box();
+    const viewport = this.viewport();
+    if (!this.horizontal()) return fabDrawerSide(box, viewport);
+    const { left, right } = this.dock.insets();
+    return fabDrawerSide({ ...box, left: box.left - left }, { ...viewport, width: viewport.width - left - right });
+  });
+  protected readonly rowWidth = computed(() => {
+    const insets = this.dock.insets();
+    return fabRowWidth(
+      this.box(),
+      this.fabSide(),
+      { left: insets.left, right: this.viewport().width - insets.right },
+      this.fabNodes().length,
+      this.row.toolbarWidth()
+    );
+  });
+  protected readonly submenuMaxHeight = computed(() => {
+    const box = this.box();
+    const space = this.fabSide().up ? box.top : this.viewport().height - box.top - box.height;
+    return Math.max(40, space - FAB_GAP_PX - 18);
+  });
+  private readonly opener = signal<HTMLElement | null>(null);
+  protected readonly horizontalSubmenuLeft = signal(0);
+  private readonly horizontalLabelsLeft = signal(false);
+  protected readonly submenuLabelsLeft = computed(() => this.horizontal() && this.horizontalLabelsLeft());
 
   /**
    * Where the drawer hangs from the button, which is wherever there is room for it.
    *
-   * The order of what is in it never turns round with the drawer: the first thing on the
-   * list is at the top whichever way it opens, so a menu learnt in one corner is the same
-   * menu in another.
+   * The items keep their reading order wherever the drawer opens.
    */
-  protected readonly fabDrawerPlace = computed(() => fabDrawerPlaceClasses(this.fabSide()));
+  protected readonly fabDrawerPlace = computed(() => {
+    const side = this.fabSide();
+    if (!this.horizontal()) return fabDrawerPlaceClasses(side);
+    const inline = side.left ? 'right-[calc(100%+10px)] origin-right' : 'left-[calc(100%+10px)] origin-left';
+    return inline + (side.up ? ' bottom-0' : ' top-0');
+  });
 
   /** Which side of an item its name is written on, so it is never written off the screen. */
-  protected readonly fabLabelSide = computed(() => fabLabelSideClasses(this.fabSide()));
+  protected readonly verticalLabelSide = computed(() => fabLabelSideClasses(this.fabSide()));
+  protected readonly horizontalLabelSide = computed(() => {
+    if (!this.horizontal()) return '';
+    return this.fabSide().up ? 'after:bottom-[calc(100%+8px)]' : 'after:top-[calc(100%+8px)]';
+  });
 
   protected readonly fabColumns = FAB_COLUMN_CLASSES;
 
@@ -151,9 +196,40 @@ export class FabDrawerComponent {
       this.closeFabSubmenu();
       this.zipInput()?.nativeElement.click();
     });
-    inject(DestroyRef).onDestroy(() => this.menuCommands.registerFilePicker(null));
+    const destroy = inject(DestroyRef);
+    const observer = new MutationObserver(() => this.measureFabSides());
+    destroy.onDestroy(() => {
+      observer.disconnect();
+      this.menuCommands.registerFilePicker(null);
+      this.row.bounds.set(null);
+    });
 
-    afterNextRender(() => this.measureFabSides());
+    afterNextRender(() => {
+      this.measureFabSides();
+      const element = this.fabMenuRef()?.nativeElement;
+      if (element) observer.observe(element, { attributes: true, attributeFilter: ['style'] });
+    });
+    afterRenderEffect(() => {
+      const drawer = this.drawerRef()?.nativeElement;
+      const opener = this.openGroup() && this.opener();
+      this.rowWidth();
+      this.box();
+      this.viewport();
+      if (!drawer || !this.horizontal()) {
+        this.row.bounds.set(null);
+        if (drawer && opener) this.measureVerticalSubmenu(opener, drawer);
+        return;
+      }
+      const rect = drawer.getBoundingClientRect();
+      this.row.bounds.set(rect);
+      if (opener) {
+        const drawerLeft = rect.left + drawer.clientLeft;
+        const width = this.viewport().width;
+        const left = fabHorizontalSubmenuAnchor(opener.getBoundingClientRect(), drawerLeft, width);
+        this.horizontalSubmenuLeft.set(left);
+        this.horizontalLabelsLeft.set(width - (drawerLeft + left + FAB_SUBMENU_WIDTH_PX) < 160);
+      }
+    });
   }
 
   /**
@@ -193,19 +269,21 @@ export class FabDrawerComponent {
   protected toggleFabSubmenu(kind: string, event: Event): void {
     this.measureFabSides();
     const opener = event.currentTarget;
-    if (opener instanceof HTMLElement && opener.offsetParent instanceof HTMLElement) {
-      const box = opener.getBoundingClientRect();
-      this.fabSubmenuPlace.set(
-        fabSubmenuAnchor({
-          offsetTop: opener.offsetTop,
-          height: opener.offsetHeight,
-          drawerHeight: opener.offsetParent.clientHeight,
-          centerInWindow: box.top + box.height / 2,
-          windowHeight: window.innerHeight,
-        })
-      );
-    }
+    this.opener.set(opener instanceof HTMLElement ? opener : null);
     this.fabSubmenu.update((open) => (open === kind ? null : kind));
+  }
+
+  private measureVerticalSubmenu(opener: HTMLElement, drawer: HTMLElement): void {
+    const box = opener.getBoundingClientRect();
+    this.fabSubmenuPlace.set(
+      fabSubmenuAnchor({
+        offsetTop: opener.offsetTop,
+        height: opener.offsetHeight,
+        drawerHeight: drawer.clientHeight,
+        centerInWindow: box.top + box.height / 2,
+        windowHeight: this.viewport().height,
+      })
+    );
   }
 
   protected closeFabSubmenu(): void {
@@ -218,7 +296,14 @@ export class FabDrawerComponent {
     if (!element) return;
     const box = element.getBoundingClientRect();
     if (box.width < 1 && box.height < 1) return;
-    this.fabSide.set(fabDrawerSide(box, { width: window.innerWidth, height: window.innerHeight }));
+    const old = this.box();
+    if (box.left !== old.left || box.top !== old.top || box.width !== old.width || box.height !== old.height) {
+      this.box.set({ left: box.left, top: box.top, width: box.width, height: box.height });
+    }
+    const { width, height } = this.viewport();
+    if (width !== window.innerWidth || height !== window.innerHeight) {
+      this.viewport.set({ width: window.innerWidth, height: window.innerHeight });
+    }
   }
 
   /**
