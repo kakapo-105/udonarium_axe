@@ -39,6 +39,7 @@ GitHub は、リポジトリに 60 日間動きがないと定期実行を止め
 現在の独自機能:
 
 - チャットのコンパクト表示 — 顔アイコンと操作ボタンを小さくし、発言と入力欄を広く使う（[コンパクトな表示](website/manual/chat.md#コンパクトな表示)）
+- ココフォリアモード — 自動の視点を2Dにし、立場に応じてメニューの項目を絞り、コマの台座を隠す（[ココフォリアモード](website/manual/tabletop.md#ccfolia-mode)）
 - パネルのドック — パネルを画面の左右に固定する。チャットは既定で右端に開く（[パネルを端に固定する](website/manual/tabletop.md#panel-dock)）
 - テーブルの画像 — 床に絵を置き、位置や重なりを編集する。ココフォリアの画像パネルを同じ形式で取り込める（[画像](website/manual/table-image.md)）
 - `{tcount}` — ターゲットを取る行でターゲットの数に置き換わる参照（[website/manual/chat-syntax.md](website/manual/chat-syntax.md#ターゲットの数を読む)）

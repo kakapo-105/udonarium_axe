@@ -2,6 +2,7 @@
 
 ### ✨ Features
 
+* **tabletop:** add a shared CCFOLIA mode for the view, menus, and character pieces
 * **menu:** open the FAB horizontally by default and show expandable character cards at the upper left
 * **visual-novel:** leave docked panels visible and usable beside the novel
 * **chat:** make the desktop chat layout compact by default
