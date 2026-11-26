@@ -78,6 +78,26 @@ describe('SaveDataService', () => {
     expect(files.some((file: File) => file.name.startsWith('image-null-blob.'))).toBe(false);
   });
 
+  it('round trips the room mode in config.xml and turns it off when loading an older save', async () => {
+    const privateApi = TestBed.inject(SaveDataService) as unknown as SaveDataServicePrivateApi;
+    const save = vi.spyOn(privateApi, 'saveAsync').mockResolvedValue(undefined);
+    const config = Config.instance;
+    expect(config.ccfoliaMode).toBe(false);
+    config.ccfoliaMode = true;
+    await privateApi._saveRoomAsync('room');
+
+    const configXml = await save.mock.calls[0][0].find((file) => file.name === 'config.xml')!.text();
+    config.ccfoliaMode = false;
+    const serializer = TestBed.inject(ObjectSerializer);
+    serializer.parseXml(configXml);
+    expect(Config.instance).toBe(config);
+    expect(config.ccfoliaMode).toBe(true);
+
+    serializer.parseXml('<config _roomVolume="0.5"></config>');
+    expect(config.ccfoliaMode).toBe(false);
+    expect(config.roomVolume).toBe(0.5);
+  });
+
   it('writes down the pictures the room holds only as a link to a file the app carries', async () => {
     const privateApi = TestBed.inject(SaveDataService) as unknown as SaveDataServicePrivateApi;
     const context = ImageFile.createEmpty('linked-goblin').toContext();

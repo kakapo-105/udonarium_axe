@@ -346,6 +346,7 @@ export class TablePickService {
       const eye = eyeAxesOf(tableEyeMatrix(view, layout));
       const byOwner = new Map<string, { kind: string; shapes: PickShape[]; solids: (SolidAt | null)[] }>();
       for (const sprite of sprites) {
+        if (sprite.pickable === false) continue;
         const owner = byOwner.get(sprite.owner) ?? { kind: sprite.kind, shapes: [], solids: [] };
         owner.shapes.push(this.draped(sprite, ground) ?? { kind: 'quad', corners: spritePickCorners(sprite, eye) });
         owner.solids.push(this.spriteSolidAt(sprite));

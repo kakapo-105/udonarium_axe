@@ -7,6 +7,7 @@ describe('drawCharacter', () => {
   const made: GameCharacter[] = [];
   const look: CharacterLook = {
     gridSize: 50,
+    pictureOnly: false,
     mode2d: false,
     facesEye: true,
     fitsInCell: false,

@@ -135,7 +135,7 @@ describe('AutomationFacadeService', () => {
     expect(result).toMatchObject({
       ok: true,
       data: {
-        view: { mode: expect.any(String), flat: expect.any(Boolean) },
+        view: { mode: expect.any(String), flat: expect.any(Boolean), ccfoliaMode: { enabled: false, active: false } },
         bgm: { playing: expect.any(Boolean) },
         novel: { open: false, cast: null },
         volumes: { bgm: expect.any(Number) },
@@ -2201,12 +2201,18 @@ describe('AutomationFacadeService', () => {
         const result = await call('room_template_load', {
           room: room('', ''),
           tables: ['シナリオ前'],
-          config: '<config automationOwnedOnly="true" _defaultDiceBot="SwordWorld2.5" _roomVolume="0.1"></config>',
+          config:
+            '<config automationOwnedOnly="true" _defaultDiceBot="SwordWorld2.5" _roomVolume="0.1" _ccfoliaMode="1"></config>',
         });
 
         expect(result).toMatchObject({ ok: true, data: { config: true } });
         expect(Config.instance.defaultDiceBot).toBe('SwordWorld2.5');
         expect(Config.instance.automationOwnedOnly).toBe(false);
+        expect(Config.instance.ccfoliaMode).toBe(true);
+        expect(await call('view_get')).toMatchObject({
+          ok: true,
+          data: { view: { flat: true, ccfoliaMode: { enabled: true, active: true } } },
+        });
       });
 
       it('builds nothing from a template it cannot take whole', async () => {

@@ -59,6 +59,7 @@ import { ZoneRuleAnswers } from '@axe/domain/tabletop/zone/zone-rules';
 export class Config extends withRuleAnswers() implements InnerXml {
   /** The room's upper bound for automation; grants themselves belong to each browser session. */
   @SyncVar() automationOwnedOnly: boolean = true;
+  @SyncVar('_ccfoliaMode') private _ccfoliaMode: string = '';
   @SyncVar('_defaultDiceBot') private _defaultDiceBot: string = 'DiceBot';
   @SyncVar('_roomVolume') private _roomVolume: number = 1.0;
   @SyncVar('_roomKindVolumes') private _roomKindVolumes: string = '';
@@ -534,6 +535,13 @@ export class Config extends withRuleAnswers() implements InnerXml {
     const answers: Partial<Record<keyof RoomRuleAnswers, unknown>> = {};
     for (const rule of Object.keys(ROOM_RULE_DEFAULTS) as (keyof RoomRuleAnswers)[]) answers[rule] = this[rule];
     return answers as RoomRuleAnswers;
+  }
+
+  get ccfoliaMode(): boolean {
+    return readRuleFlag(this._ccfoliaMode) === true;
+  }
+  set ccfoliaMode(enabled: boolean) {
+    this._ccfoliaMode = writeRuleFlag(enabled);
   }
 
   private static _instance: Config | undefined;

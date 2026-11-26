@@ -43,6 +43,20 @@ describe('the sprites a character is drawn with', () => {
     for (const sprite of lying) expect(sprite.order).toBeGreaterThan(range.order!);
   });
 
+  it('keeps the pedestal only as an anchor and makes the entire picture pickable in picture-only mode', () => {
+    const sprites = characterSprites({ ...character, pedestal: null, pictureOnly: true, dropShadow: true });
+
+    expect(sprites.map(({ id }) => id)).toEqual(['hero#pedestal', 'hero#picture']);
+    expect(sprites[0]).toMatchObject({ hidden: true, pickable: false });
+    expect(sprites[1]).toMatchObject({ seeThrough: false, castsShadow: false });
+  });
+
+  it('keeps a character without a picture movable by its invisible footprint', () => {
+    const sprites = characterSprites({ ...character, pictureOnly: true, pedestal: null, picture: null });
+    expect(sprites).toHaveLength(1);
+    expect(sprites[0]).toMatchObject({ id: 'hero#pedestal', hidden: true, pickable: true });
+  });
+
   it('lays the pedestal on the floor under the piece and stands the picture up from its middle, as wide as the cell', () => {
     const [pedestal, picture] = characterSprites(character);
 

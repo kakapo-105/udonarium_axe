@@ -58,7 +58,7 @@
       [class.overflow-x-auto]="mobile.isActive()"
     >
       <div class="flex items-center gap-1">
-        @for (cell of cells(); track cell.slotIndex) {
+        @for (cell of visibleCells(); track cell.slotIndex) {
           <button
             type="button"
             data-testid="hotbar-slot"

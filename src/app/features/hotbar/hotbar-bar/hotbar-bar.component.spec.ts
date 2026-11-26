@@ -13,6 +13,7 @@ import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { HotbarSet } from '@axe/domain/hotbar/hotbar-set';
 import { HOTBAR_SLOTS_PER_PAGE } from '@axe/domain/hotbar/hotbar-size';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
@@ -526,6 +527,31 @@ describe('HotbarBarComponent', () => {
 
       expect(run).toHaveBeenCalledOnce();
       expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('hides menu slots during the room mode without changing the number keys or the saved slots', async () => {
+      const draft = emptyHotbarSlotDraft('menu');
+      draft.payload = { kind: 'menu', command: 'jukebox' };
+      const hotbar = ownHotbar();
+      hotbar.put(preference.page(), 0, draft);
+      fixture.detectChanges();
+      expect(slots()[0].dataset.slot).toBe('0');
+
+      Config.instance.ccfoliaMode = true;
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(slots()[0].dataset.slot).toBe('1');
+      });
+      const run = vi.spyOn(TestBed.inject(HotbarRunnerService), 'run').mockReturnValue({ ok: true });
+      press('Digit1');
+      expect(run).toHaveBeenCalledWith(hotbar.slotAt(preference.page(), 0), null, { page: 0, slotIndex: 0 });
+
+      Config.instance.ccfoliaMode = false;
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(slots()[0].dataset.slot).toBe('0');
+        expect(slots()[0].dataset.filled).toBe('true');
+      });
     });
 
     it('turns the page when shift is held', () => {

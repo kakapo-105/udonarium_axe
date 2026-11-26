@@ -3658,6 +3658,8 @@
       "sectionView2d": "2D 표시",
       "sectionMoveRange": "이동 범위",
       "sectionZoc": "ZOC(지배 영역)",
+      "ccfoliaMode": "코코포리아 모드",
+      "ccfoliaModeHint": "자동 시점에서는 테이블을 위에서 내려다보고 말의 받침을 숨깁니다. 메뉴 항목은 역할에 따라 표시됩니다.",
       "sectionFacing": "말의 방향",
       "ruledByTable": "지금은 테이블별 설정입니다. 여기서 바꾸면 방 전체 설정이 됩니다.",
       "ruledByRoom": "방 전체 설정입니다. 어느 테이블을 꺼내도 같은 규칙이 적용됩니다.",

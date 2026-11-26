@@ -10,11 +10,13 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { Party } from '@axe/domain/party/party';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { TABLETOP_MODE_SETTINGS } from '@axe/domain/tabletop/tabletop-display';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -258,6 +260,47 @@ describe('TabletopService', () => {
         expect(service.mode2d()).toBe(effective);
       }
     );
+
+    it('reads the room mode without creating a config and follows its first update', async () => {
+      ObjectStore.instance.get<Config>('Config')?.destroy();
+      const service = TestBed.inject(TabletopService);
+      expect(service.ccfoliaModeActive()).toBe(false);
+      expect(ObjectStore.instance.get<Config>('Config')).toBeNull();
+
+      const config = new Config('Config');
+      config.initialize();
+      config.ccfoliaMode = true;
+      await vi.waitFor(() => expect(service.ccfoliaModeActive()).toBe(true));
+    });
+
+    it('gives auto the room mode and leaves explicit views and the tabletop display in charge', async () => {
+      const service = TestBed.inject(TabletopService);
+      const viewMode = TestBed.inject(ViewModePreferenceService);
+      const display = TestBed.inject(TabletopDisplayPreferenceService);
+      expect(service.mode2d()).toBe(false);
+
+      Config.instance.ccfoliaMode = true;
+      await vi.waitFor(() => expect(service.mode2d()).toBe(true));
+      expect(service.recommendsFlat()).toBe(false);
+      expect(viewMode.mode()).toBe('auto');
+
+      viewMode.choose('perspective');
+      expect(service.mode2d()).toBe(false);
+      expect(service.ccfoliaModeActive()).toBe(true);
+      viewMode.choose('flat');
+      expect(service.mode2d()).toBe(true);
+
+      display.set(TABLETOP_MODE_SETTINGS);
+      expect(service.ccfoliaModeActive()).toBe(false);
+      expect(service.mode2d()).toBe(true);
+      viewMode.choose('auto');
+      expect(service.mode2d()).toBe(false);
+      display.forget();
+      expect(service.mode2d()).toBe(true);
+
+      Config.instance.ccfoliaMode = false;
+      await vi.waitFor(() => expect(service.mode2d()).toBe(false));
+    });
 
     it('drops the perspective the table asks to be drawn without, but only while it is seen flat', async () => {
       const service = TestBed.inject(TabletopService);

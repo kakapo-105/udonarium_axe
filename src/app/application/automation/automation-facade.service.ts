@@ -52,9 +52,9 @@ import { PERSONAL_VOLUME_KINDS } from '@axe/application/media/personal-volumes';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { SharedFocusService } from '@axe/application/tabletop/shared-focus.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
+import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { callSceneFade } from '@axe/core/event/domain-events';
@@ -82,7 +82,6 @@ import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { TextNote } from '@axe/domain/tabletop/text-note';
-import { laysFlat } from '@axe/domain/ui/view-mode';
 import { VN_MESSAGE_KINDS, VnMessageKind } from '@axe/domain/visual-novel/vn-emote';
 import { VN_STAGE_TRANSITIONS, VnStage, VnStageTransition } from '@axe/domain/visual-novel/vn-stage';
 
@@ -399,7 +398,7 @@ export class AutomationFacadeService {
   private readonly stealth = inject(StealthService);
   private readonly gameClock = inject(GameClockService);
   private readonly chatLint = inject(ChatLintService);
-  private readonly viewMode = inject(ViewModePreferenceService);
+  private readonly tabletop = inject(TabletopService);
   private readonly novelMode = inject(VisualNovelModeService);
   private readonly screen = inject(AutomationScreenService);
   private readonly speaker = inject(ChatSpeakerService);
@@ -737,7 +736,14 @@ export class AutomationFacadeService {
         return {
           role: PeerCursor.myRole,
           table: table ? { identifier: table.identifier, name: table.name.slice(0, 256) } : null,
-          view: { mode: this.viewMode.mode(), flat: laysFlat(this.viewMode.mode(), table?.mode2d ?? false) },
+          view: {
+            mode: this.tabletop.seatViewMode(),
+            flat: this.tabletop.mode2d(),
+            ccfoliaMode: {
+              enabled: this.tabletop.ccfoliaModeEnabled(),
+              active: this.tabletop.ccfoliaModeActive(),
+            },
+          },
           bgm: {
             playing: jukebox?.isPlaying === true,
             identifier: jukebox?.audioIdentifier || null,

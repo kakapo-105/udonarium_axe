@@ -170,6 +170,7 @@ export class TablePiecesService {
    * floor: each stood at the middle of its footprint, walking while the seat moves it.
    */
   readonly models = computed<readonly TableWorldModel[]>(() => {
+    if (this.tabletop.ccfoliaModeActive()) return [];
     const drawn = this.drawnNow(this.standingModels());
     const jolts = this.reactions.jolts();
     if (!jolts.size) return drawn;
@@ -477,6 +478,7 @@ export class TablePiecesService {
       return {
         gridSize: table.gridSize,
         mode2d,
+        pictureOnly: this.tabletop.ccfoliaModeActive(),
         facesEye: this.tabletop.imageBillboard() || mode2d || this.eyes.scene() !== null,
         fitsInCell: mode2d && rules.pieceImageInCell,
         turnsWithPiece:
@@ -500,7 +502,7 @@ export class TablePiecesService {
     draw: (character, place, _moving, look) => {
       const model = pieceModelOf(character);
       return drawCharacter(character, place, look, {
-        pedestal: this.pictures.pageOf(character.identifier),
+        pedestal: look.pictureOnly ? null : this.pictures.pageOf(character.identifier),
         picture:
           this.partPictures.pictureOf(character) ?? this.pictures.sized(this.pictures.urlOf(character.imageFile)),
         lean: look.mode2d || !place.onFloor ? null : this.leanUnder(character, look.gridSize, place),

@@ -44,6 +44,19 @@ describe('RoomSharedViewSettingsComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it.each([PeerRole.GameMaster, PeerRole.Player, PeerRole.Guest])(
+    'allows only the GM to toggle the shared room mode (%s)',
+    async (role) => {
+      PeerCursor.myCursor.role = role;
+      const checkbox = (await drawn()).querySelector<HTMLInputElement>('[data-testid="ccfolia-mode"]')!;
+      expect(checkbox.checked).toBe(false);
+      expect(checkbox.disabled).toBe(role !== PeerRole.GameMaster);
+
+      component.ccfoliaMode.value = true;
+      expect(Config.instance.ccfoliaMode).toBe(role === PeerRole.GameMaster);
+    }
+  );
+
   describe('how a piece shows which way it faces', () => {
     it('shows what the table asks for while the room has been asked nothing', () => {
       table.facingMark = 'arrow';

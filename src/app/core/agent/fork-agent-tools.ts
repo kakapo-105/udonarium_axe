@@ -51,7 +51,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'view_get',
     title: 'Look at the view',
     description:
-      "Read what this seat's own screen shows: its role, the table in view, whether the table is seen from straight above (view.flat, after this seat's view setting in view.mode), the room's music (playing, identifier, name), whether novel mode is open on this screen with the stage's background and who stands on the stage (novel.cast: name, slot 0-11 from the left, leaving), this seat's own volumes (percent), the cell the screen looks at the middle of (camera), whether the story clock widget is shown with the time, the weather and the area effects this seat can see, and, given area {x, y, w, h}, how many of its cells lie under the fog for this seat. Run from a player's seat, it tells what the players see.",
+      "Read what this seat's own screen shows: its role, the table in view, whether the table is seen from straight above (view.flat, after this seat's view setting in view.mode), the CCFOLIA room setting (view.ccfoliaMode.enabled) and whether it applies on this screen (view.ccfoliaMode.active), the room's music (playing, identifier, name), whether novel mode is open on this screen with the stage's background and who stands on the stage (novel.cast: name, slot 0-11 from the left, leaving), this seat's own volumes (percent), the cell the screen looks at the middle of (camera), whether the story clock widget is shown with the time, the weather and the area effects this seat can see, and, given area {x, y, w, h}, how many of its cells lie under the fog for this seat. Run from a player's seat, it tells what the players see.",
     access: 'read',
     input: {
       type: 'object',

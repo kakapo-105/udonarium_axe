@@ -3658,6 +3658,8 @@
       "sectionView2d": "2D表示",
       "sectionMoveRange": "移動範囲",
       "sectionZoc": "ZOC（支配領域）",
+      "ccfoliaMode": "ココフォリアモード",
+      "ccfoliaModeHint": "視点が「自動」の人には盤面を真上から表示し、コマの台座を隠します。メニューの項目は役割に応じて表示します。",
       "sectionFacing": "コマの向き",
       "ruledByTable": "いまはテーブルごとの設定です。ここで変えると部屋全体の設定になります。",
       "ruledByRoom": "部屋全体の設定です。どのテーブルを出しても同じルールになります。",

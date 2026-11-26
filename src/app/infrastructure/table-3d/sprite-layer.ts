@@ -275,7 +275,8 @@ export class SpriteLayer {
   private layCasters(sprites: readonly TableWorldSprite[]): void {
     const wanted = new Set<string>();
     for (const sprite of sprites) {
-      if (!standsUp(sprite) || sprite.look.kind !== 'picture' || sprite.hidden) continue;
+      if (!standsUp(sprite) || sprite.look.kind !== 'picture' || sprite.hidden || sprite.castsShadow === false)
+        continue;
       wanted.add(sprite.id);
       const look = sprite.look.url;
       let caster = this.casters.get(sprite.id);

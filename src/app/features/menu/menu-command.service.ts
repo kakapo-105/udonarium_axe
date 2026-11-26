@@ -37,6 +37,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { findOrphanedOwnership } from '@axe/domain/tabletop/ownership';
 import { manualUrl } from '@axe/domain/ui/manual-link';
 import {
+  isMenuCommandHiddenInCcfoliaMode,
   isMenuCommandOffered,
   MenuActName,
   MenuCommand,
@@ -255,7 +256,12 @@ export class MenuCommandService {
 
   /** Whether this seat is offered the command at all. */
   offers(command: MenuCommand): boolean {
-    return isMenuCommandOffered(command, this.role());
+    return isMenuCommandOffered(command, this.role()) && !this.hiddenByRoomMode(command);
+  }
+
+  /** Whether the room mode hides this command from rendered menus and hotbar slots. */
+  hiddenByRoomMode(command: MenuCommand): boolean {
+    return this.tabletop.ccfoliaModeActive() && isMenuCommandHiddenInCcfoliaMode(command, this.role());
   }
 
   /**
@@ -491,7 +497,7 @@ export class MenuCommandService {
    * that brings it out.
    */
   run(command: MenuCommand): MenuRunResult {
-    if (!this.offers(command)) return 'notOffered';
+    if (!isMenuCommandOffered(command, this.role())) return 'notOffered';
     if (!this.isAvailable(command)) return 'unavailable';
 
     const action = command.action;

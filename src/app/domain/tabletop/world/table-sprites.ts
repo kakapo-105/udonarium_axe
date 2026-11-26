@@ -68,6 +68,10 @@ export interface TableWorldSprite {
    * where the piece is picked, as the model is fitted to it.
    */
   readonly hidden?: boolean;
+  /** False for a sprite used only as a layout or animation anchor. */
+  readonly pickable?: boolean;
+  /** False for a standing picture that should not cast a lighting shadow. */
+  readonly castsShadow?: boolean;
   /** Whether a press on a clear part of its picture passes through it, as through a piece's picture. */
   readonly seeThrough?: boolean;
   /**

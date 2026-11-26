@@ -263,6 +263,8 @@ export class GameCharacterComponent {
    */
   readonly drawnOnCanvas = computed(() => !!this.gameCharacter() && !this.isHiddenByVision());
 
+  protected readonly pictureOnly = this.tabletopService.ccfoliaModeActive;
+
   /** The part of the piece its labels hang over on the screen over a canvas: its picture, or its pedestal where it has none. */
   protected readonly labelledPart = computed(() => (this.imageFile().url.length > 0 ? 'picture' : 'pedestal'));
   /** The middle of the piece's pedestal over a canvas, which its labels round it, seen from above, circle. */

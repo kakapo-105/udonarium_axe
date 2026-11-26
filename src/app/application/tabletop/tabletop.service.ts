@@ -14,6 +14,7 @@ import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -26,7 +27,11 @@ import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableImage } from '@axe/domain/tabletop/table-image';
 import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { resolveTabletopDisplay, TabletopDisplaySettings } from '@axe/domain/tabletop/tabletop-display';
+import {
+  resolveTabletopDisplay,
+  TabletopDisplaySettings,
+  usesTabletopModeSettings,
+} from '@axe/domain/tabletop/tabletop-display';
 import { surfaceKeyOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
@@ -91,7 +96,9 @@ export class TabletopService {
   readonly recommendsFlat: Signal<boolean> = computed(() => this.currentTableVersion().mode2d);
   /** What this seat asked for, which is 'auto' until a reader takes the choice from the table. */
   readonly seatViewMode = this.viewMode.mode;
-  readonly mode2d: Signal<boolean> = computed(() => laysFlat(this.seatViewMode(), this.recommendsFlat()));
+  readonly mode2d: Signal<boolean> = computed(() =>
+    laysFlat(this.seatViewMode(), this.recommendsFlat() || this.ccfoliaModeActive())
+  );
   /**
    * How the flat table is drawn and reached, feature by feature.
    *
@@ -101,6 +108,13 @@ export class TabletopService {
   readonly display: Signal<TabletopDisplaySettings> = computed(() =>
     resolveTabletopDisplay(this.currentTableVersion(), this.seatDisplay.own())
   );
+  /** The room setting, off until the room has a config. */
+  readonly ccfoliaModeEnabled = computed(() => {
+    this.objectChange.versionOf('Config')();
+    return this.objectStore.get<Config>('Config')?.ccfoliaMode ?? false;
+  });
+  /** The room mode applies only on screens that do not use the tabletop display preset. */
+  readonly ccfoliaModeActive = computed(() => this.ccfoliaModeEnabled() && !usesTabletopModeSettings(this.display()));
   /** Perspective is only ever dropped for a table being looked straight down on. */
   readonly orthographicProjection: Signal<boolean> = computed(
     () => this.mode2d() && this.display().orthographicProjection

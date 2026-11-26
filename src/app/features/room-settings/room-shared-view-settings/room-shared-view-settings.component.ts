@@ -25,6 +25,8 @@ export class RoomSharedViewSettingsComponent {
 
   readonly isSharedReadOnly = this.access.isSharedReadOnly;
 
+  readonly ccfoliaMode = this.access.configField('ccfoliaMode', 'shared');
+
   readonly facingMarks = TABLE_FACING_MARKS;
 
   /** How a piece shows which way it faces, as the rules in force have it; setting it writes the room's own answer. */

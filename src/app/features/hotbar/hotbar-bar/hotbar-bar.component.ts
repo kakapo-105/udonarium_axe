@@ -153,6 +153,13 @@ export class HotbarBarComponent {
     });
   });
 
+  protected readonly visibleCells = computed(() =>
+    this.cells().filter(({ slot }) => {
+      const command = slot ? this.menuCommandOfSlot(slot) : null;
+      return !command || !this.menuCommands.hiddenByRoomMode(command);
+    })
+  );
+
   readonly zIndex = computed(() => {
     if (this.preference.pinned()) return Z_HOTBAR_PINNED;
     return this.mobile.isActive() ? Z_HOTBAR_MOBILE : Z_HOTBAR;

@@ -6,6 +6,7 @@ import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { FirstPersonSeat } from '@axe/domain/tabletop/first-person/first-person-seats';
@@ -58,6 +59,35 @@ describe('MenuCommandService', () => {
       seatAs(PeerRole.Player);
 
       expect(commands.entriesOf(WITH_A_GROUP).map((entry) => entry.command.key)).toEqual(['chat', 'tableSetting']);
+    });
+
+    it.each([
+      [PeerRole.GameMaster, ['save', 'tableSetting', 'chat', 'images']],
+      [PeerRole.Player, ['chat', 'images']],
+      [PeerRole.Guest, ['chat']],
+    ] as const)('filters a custom order and removes its empty groups for %s', async (role, visible) => {
+      seatAs(role);
+      const layout = {
+        nodes: [
+          { id: 'save', command: 'save' },
+          { id: 'table', icon: 'folder', items: [{ id: 'tableSetting', command: 'tableSetting' }] },
+          { id: 'chat', command: 'chat' },
+          { id: 'images', command: 'images' },
+        ],
+      };
+      const original = ['save', 'tableSetting', 'chat', 'images'];
+      const entries = () => commands.entriesOf(layout).map((entry) => entry.command.key);
+      expect(entries()).toEqual(original);
+
+      Config.instance.ccfoliaMode = true;
+      await vi.waitFor(() => expect(entries()).toEqual(visible));
+      expect(commands.viewOf(layout).some(({ id }) => id === 'table')).toBe(role === PeerRole.GameMaster);
+      const save = vi.spyOn(TestBed.inject(RoomFilesService), 'save').mockResolvedValue();
+      expect(commands.run(commandOf('save'))).toBe('done');
+      expect(save).toHaveBeenCalledOnce();
+
+      Config.instance.ccfoliaMode = false;
+      await vi.waitFor(() => expect(entries()).toEqual(original));
     });
 
     it('draws no chat tool carried into a menu, which is pressed on a line and does nothing there', () => {

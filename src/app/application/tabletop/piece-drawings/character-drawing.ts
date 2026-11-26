@@ -8,6 +8,7 @@ import type { PagePicture, TableWorldSprite } from '@axe/domain/tabletop/world/t
 /** What every character is drawn with alike, as the table in view shows the pictures of pieces. */
 export interface CharacterLook extends GridLook {
   readonly mode2d: boolean;
+  readonly pictureOnly: boolean;
   readonly facesEye: boolean;
   readonly fitsInCell: boolean;
   readonly turnsWithPiece: boolean;
@@ -47,6 +48,7 @@ export function drawCharacter(
     rotateDeg: character.rotate,
     rollDeg: character.roll,
     dropShadow: character.isDropShadow,
+    pictureOnly: look.pictureOnly,
     lean: from.lean,
     altitudePx: character.altitude * look.gridSize,
     pedestal: from.pedestal,
@@ -58,7 +60,7 @@ export function drawCharacter(
     turnsWithPiece: look.turnsWithPiece,
     opacity: (character.stealth === '1' ? 0.5 : 1) * (look.lookedThrough === character.identifier ? SEEN_THROUGH : 1),
   });
-  return from.modelled ? drawn.map(standInForModel) : drawn;
+  return from.modelled && !look.pictureOnly ? drawn.map(standInForModel) : drawn;
 }
 
 /**

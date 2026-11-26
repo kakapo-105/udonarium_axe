@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { expect, Page, test } from '@playwright/test';
 
+import { closePanels, openFabMenu, openPanel, openSeatDisplay, whenAppReady } from '../helpers';
 import type { BrowserAutomationApi } from '../../src/app/application/automation/automation-contract';
 
 async function invoke(page: Page, command: string, args = {}, requestId: string = crypto.randomUUID()) {
@@ -21,6 +22,42 @@ async function ready(page: Page, seat: string) {
   await page.getByTestId('automation-enable').click();
   await expect.poll(() => page.evaluate(() => window.udonariumAxeAutomation?.health())).toMatchObject({ ready: true });
 }
+
+test.describe('the shared room mode', () => {
+  test.use({ locale: 'ja-JP' });
+
+  test('the GM room mode reaches a separate player screen on enable and disable', async ({ context }) => {
+    const gm = await context.newPage();
+    const player = await context.newPage();
+    for (const [page, seat, role] of [
+      [gm, 'a', 'gm'],
+      [player, 'b', 'pl'],
+    ] as const) {
+      await page.goto('/?seat=' + seat);
+      await whenAppReady(page);
+      await page.evaluate((role) => window.__automationTest.prepare(role), role);
+      await closePanels(page);
+    }
+
+    await openFabMenu(player);
+    await expect(player.getByTestId('fab-entry-roomSettings')).toBeVisible();
+    await openSeatDisplay(player);
+    const view = player.getByTestId('seat-view');
+    await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+
+    await openPanel(gm, '部屋設定');
+    await gm.getByTestId('room-settings-tab-ui').click();
+    await gm.getByTestId('room-settings-ui-tab-shared').click();
+    const mode = gm.getByTestId('ccfolia-mode');
+    await mode.check();
+    await expect(player.getByTestId('fab-entry-roomSettings')).toHaveCount(0);
+    await expect(view).toHaveAttribute('data-label', '視点: 自動（2D）');
+
+    await mode.uncheck();
+    await expect(player.getByTestId('fab-entry-roomSettings')).toBeVisible();
+    await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+  });
+});
 
 test('two clients receive movement and chat, while the PL facade excludes private content', async ({ context }) => {
   const sender = await context.newPage();

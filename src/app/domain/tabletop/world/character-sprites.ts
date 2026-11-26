@@ -35,6 +35,8 @@ export interface CharacterLayout {
   readonly rollDeg: number;
   /** Whether it casts a shadow of its picture on the face it stands on. */
   readonly dropShadow: boolean;
+  /** Keep the base as an anchor only and draw the character as a single picture. */
+  readonly pictureOnly?: boolean;
   /**
    * How the ground under it leans, which what lies on the ground (its pedestal, its shadow and a
    * picture laid as a poster) takes, or null where it is level.
@@ -160,14 +162,17 @@ function reachesPast(pedestal: PagePicture, size: number): boolean {
  * up from the middle of the pedestal at its altitude, turned to the reader or square to the piece,
  * and tipped over sideways as far as the piece is, about the middle of its cell's height; on a wall
  * or a board it lies on the face inside the pedestal, as a poster does. Nothing is drawn of a
- * character whose pedestal the page does not hand over, as while the page draws the piece itself.
+ * character whose pedestal the page does not hand over, except in picture-only mode. That mode
+ * keeps an invisible footprint to position labels and motions and to pick a piece without a picture.
  * A picture of the pedestal reaching past the cell, as for the mark of which way the piece faces,
  * lies as far off the cell's middle as it reaches, turned with the piece.
  */
 export function characterSprites(character: CharacterLayout): TableWorldSprite[] {
-  const pedestal = character.pedestal;
   const size = character.sizePx;
+  const pedestal = character.pictureOnly ? { url: '', widthPx: size, heightPx: size } : character.pedestal;
   if (!pedestal || !(size > 0)) return [];
+  const picture = character.picture;
+  const hasPicture = picture !== null && picture.width > 0 && picture.height > 0;
   const axes = turnedOnFace(character.frame, character.rotateDeg);
   const ground = leaned({ ...axes, out: character.frame.normal }, character.lean);
   const middleAcross = character.x + size / 2;
@@ -191,14 +196,16 @@ export function characterSprites(character: CharacterLayout): TableWorldSprite[]
       order: out + ORDER_OVER_LYING,
       centre: { x: middle.x + off.x, y: middle.y + off.y, z: middle.z + off.z },
       facing: { across: ground.across, down: ground.down },
+      ...(character.pictureOnly
+        ? { hidden: true, pickable: !hasPicture, look: { kind: 'colour', colour: 'transparent' } as const }
+        : {}),
       ...(reachesPast(pedestal, size)
         ? { box: { left: 0 - (pedestal.offsetX ?? 0), top: 0 - (pedestal.offsetY ?? 0), width: size, height: size } }
         : {}),
     },
   ];
-  const picture = character.picture;
-  if (!picture || !(picture.width > 0) || !(picture.height > 0)) return sprites;
-  if (character.dropShadow) {
+  if (!hasPicture) return sprites;
+  if (character.dropShadow && !character.pictureOnly) {
     const shadow = shadowOf(character, picture.width, picture.height);
     const middle = pointOnFace(character.frame, middleAcross, middleDown, out);
     // The page leans the shadow about the middle of the picture's box, from which the squashed
@@ -236,7 +243,8 @@ export function characterSprites(character: CharacterLayout): TableWorldSprite[]
     brightness: 1,
     ...(character.opacity < 1 ? { opacity: character.opacity } : {}),
     twoSided: true,
-    seeThrough: true,
+    seeThrough: !character.pictureOnly,
+    ...(character.pictureOnly ? { castsShadow: false } : {}),
   };
   if (character.onFloor) {
     const normal = character.frame.normal;

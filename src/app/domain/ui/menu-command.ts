@@ -396,6 +396,31 @@ export function isMenuCommandOffered(command: MenuCommand, role: PeerRole): bool
   return isAudienceOffered(command.audience, role);
 }
 
+const CCFOLIA_AUDIENCES: Readonly<Partial<Record<string, MenuAudience>>> = {
+  roomSettings: 'gameMaster',
+  tableSetting: 'gameMaster',
+  diceTableSetting: 'gameMaster',
+  models: 'gameMaster',
+  jukebox: 'gameMaster',
+  cutIn: 'gameMaster',
+  save: 'gameMaster',
+  zipLoad: 'gameMaster',
+  startRoomKeep: 'gameMaster',
+  startRoomForget: 'gameMaster',
+  roomSnapshot: 'gameMaster',
+  inventory: 'playing',
+  statusAilment: 'playing',
+  images: 'playing',
+  battleCutIn: 'playing',
+  aiLink: 'playing',
+};
+
+/** Additional visibility rules for menu surfaces, layered over the command's normal audience. */
+export function isMenuCommandHiddenInCcfoliaMode(command: MenuCommand, role: PeerRole): boolean {
+  const audience = CCFOLIA_AUDIENCES[command.key];
+  return audience !== undefined && !isAudienceOffered(audience, role);
+}
+
 /** Whether a role is among those an audience names. */
 export function isAudienceOffered(audience: MenuAudience, role: PeerRole): boolean {
   switch (audience) {
