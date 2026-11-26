@@ -49,7 +49,8 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await expect(page.getByTestId('fab-entry-images')).toBeVisible();
   for (const key of ['models', 'jukebox', 'cutIn']) await expect(page.getByTestId('fab-entry-' + key)).toHaveCount(0);
   await page.getByTestId('fab-entry-gameResources').click();
-  await expect(page.getByTestId('fab-entry-inventory')).toBeVisible();
+  // The player's toolbar carries an inventory button of its own, so only the drawer's is looked at.
+  await expect(page.getByTestId('fab-menu').getByTestId('fab-entry-inventory')).toBeVisible();
   await expect(page.getByTestId('fab-entry-diceTableSetting')).toHaveCount(0);
   await openSaveLoad(page);
   await expect(page.getByTestId('save-load-import-character')).toBeVisible();
