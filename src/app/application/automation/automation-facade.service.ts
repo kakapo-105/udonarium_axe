@@ -50,6 +50,7 @@ import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { PERSONAL_VOLUME_KINDS } from '@axe/application/media/personal-volumes';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { SharedFocusService } from '@axe/application/tabletop/shared-focus.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -112,6 +113,7 @@ const ROOM_PREP_WRITES: readonly AutomationCommand[] = [
   'chat_tab_create',
   'note_create',
   'room_template_load',
+  'room_mode_set',
   'bgm_play',
   'audio_restore',
   'table_view',
@@ -399,6 +401,7 @@ export class AutomationFacadeService {
   private readonly gameClock = inject(GameClockService);
   private readonly chatLint = inject(ChatLintService);
   private readonly tabletop = inject(TabletopService);
+  private readonly objectChange = inject(ObjectChangeService);
   private readonly novelMode = inject(VisualNovelModeService);
   private readonly screen = inject(AutomationScreenService);
   private readonly speaker = inject(ChatSpeakerService);
@@ -1497,6 +1500,15 @@ export class AutomationFacadeService {
           },
           guard
         );
+      }
+      case 'room_mode_set': {
+        onlyKeys(a, ['ccfoliaMode']);
+        if (typeof a['ccfoliaMode'] !== 'boolean') fail('INVALID_ARGUMENT', 'ccfoliaMode must be boolean.');
+        const config = Config.instance;
+        config.ccfoliaMode = a['ccfoliaMode'];
+        // Read back the new shared setting before the batched object-change event arrives.
+        this.objectChange.notifyChanged(config.identifier);
+        return { enabled: this.tabletop.ccfoliaModeEnabled(), active: this.tabletop.ccfoliaModeActive() };
       }
       case 'table_view': {
         onlyKeys(a, ['identifier', 'flat']);

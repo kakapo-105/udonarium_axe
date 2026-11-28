@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 
-import { expect, Page, test } from '@playwright/test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { BrowserContext, expect, Page, test } from '@playwright/test';
 
+import { BRIDGE, buildBridgeIfStale } from '../ai-bridge';
 import { closePanels, openFabMenu, openPanel, openSeatDisplay, whenAppReady } from '../helpers';
 import type { BrowserAutomationApi } from '../../src/app/application/automation/automation-contract';
 
@@ -26,7 +29,7 @@ async function ready(page: Page, seat: string) {
 test.describe('the shared room mode', () => {
   test.use({ locale: 'ja-JP' });
 
-  test('the GM room mode reaches a separate player screen on enable and disable', async ({ context }) => {
+  async function prepareRoomSeats(context: BrowserContext) {
     const gm = await context.newPage();
     const player = await context.newPage();
     for (const [page, seat, role] of [
@@ -39,6 +42,11 @@ test.describe('the shared room mode', () => {
       await closePanels(page);
     }
 
+    return { gm, player };
+  }
+
+  test('the GM room mode reaches a separate player screen on enable and disable', async ({ context }) => {
+    const { gm, player } = await prepareRoomSeats(context);
     await openFabMenu(player);
     await expect(player.getByTestId('fab-entry-roomSettings')).toBeVisible();
     await openSeatDisplay(player);
@@ -56,6 +64,64 @@ test.describe('the shared room mode', () => {
     await mode.uncheck();
     await expect(player.getByTestId('fab-entry-roomSettings')).toBeVisible();
     await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+  });
+
+  test('MCP room mode and table recommendations reach the player camera', async ({ context }, info) => {
+    buildBridgeIfStale();
+    const port = 47820 + info.parallelIndex;
+    const { gm, player } = await prepareRoomSeats(context);
+
+    const client = new Client({ name: 'e2e', version: '1' });
+    await client.connect(
+      new StdioClientTransport({
+        command: 'node',
+        args: [BRIDGE, '--port', String(port), '--allow-origin', new URL(gm.url()).origin],
+        stderr: 'ignore',
+      })
+    );
+    try {
+      await openFabMenu(gm);
+      await gm.getByTestId('fab-ai-link').click();
+      const panel = gm.locator('ai-link-panel');
+      const portInput = panel.getByTestId('ai-link-port');
+      await portInput.fill(String(port));
+      await portInput.press('Tab');
+      await panel.getByTestId('ai-link-toggle').click();
+      await expect(panel.getByTestId('ai-link-state')).toHaveAttribute('data-state', 'connected', { timeout: 15000 });
+      await panel.getByTestId('ai-link-scope-write').check();
+
+      const tool = async (name: string, args = {}) => {
+        const result = await client.callTool({ name, arguments: args });
+        const [first] = result.content as { type: string; text: string }[];
+        expect(result.isError, first?.text).toBeFalsy();
+        return JSON.parse(first.text);
+      };
+      const { table } = await tool('view_get');
+
+      await openSeatDisplay(player);
+      const view = player.getByTestId('seat-view');
+      const camera = () => player.evaluate(() => window.__axeTable.camera());
+      await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+
+      expect(await tool('room_mode_set', { ccfoliaMode: true })).toEqual({ enabled: true, active: true });
+      await expect(player.getByTestId('fab-entry-roomSettings')).toHaveCount(0);
+      await expect(view).toHaveAttribute('data-label', '視点: 自動（2D）');
+      await expect.poll(camera).toMatchObject({ rotateX: 0, rotateY: 0, rotateZ: 0 });
+
+      await tool('table_view', { identifier: table.identifier, flat: false });
+      await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+      await expect.poll(async () => (await camera())?.rotateX ?? 0).toBeGreaterThan(0);
+      await expect(player.getByTestId('fab-entry-roomSettings')).toHaveCount(0);
+
+      await tool('table_view', { identifier: table.identifier, flat: true });
+      await expect(view).toHaveAttribute('data-label', '視点: 自動（2D）');
+      await expect.poll(camera).toMatchObject({ rotateX: 0, rotateY: 0, rotateZ: 0 });
+
+      expect(await tool('room_mode_set', { ccfoliaMode: false })).toEqual({ enabled: false, active: false });
+      await expect(player.getByTestId('fab-entry-roomSettings')).toBeVisible();
+    } finally {
+      await client.close();
+    }
   });
 });
 

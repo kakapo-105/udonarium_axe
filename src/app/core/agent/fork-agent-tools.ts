@@ -1146,6 +1146,19 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     },
   },
   {
+    name: 'room_mode_set',
+    title: 'Set CCFOLIA room mode',
+    description:
+      'Toggle CCFOLIA mode for the whole room. It defaults automatic views to 2D unless the table has an explicit 2D or 3D recommendation, shows menus by role, hides character bases, and puts names and gauges below the pieces. Returns enabled for the room and active for this screen. Game master only.',
+    access: 'gm',
+    input: {
+      type: 'object',
+      properties: { ccfoliaMode: { type: 'boolean' } },
+      required: ['ccfoliaMode'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'table_view',
     title: 'Show a table',
     description:

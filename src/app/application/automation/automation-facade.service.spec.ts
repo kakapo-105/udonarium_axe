@@ -9,6 +9,7 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { SharedFocusService } from '@axe/application/tabletop/shared-focus.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
+import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { localDispatch, networkMessage$ } from '@axe/core/network/network-messaging';
@@ -41,6 +42,7 @@ import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
+import { TABLETOP_MODE_SETTINGS } from '@axe/domain/tabletop/tabletop-display';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
@@ -1998,6 +2000,46 @@ describe('AutomationFacadeService', () => {
       error(await call('table_set', { identifier: table.identifier, filter: 'sepia' }), 'INVALID_ARGUMENT');
       error(await call('table_set', { identifier: table.identifier, background: 'tavern.webp' }), 'INVALID_ARGUMENT');
       for (const audio of AudioStorage.instance.audios) AudioStorage.instance.delete(audio.identifier);
+    });
+
+    it('toggles the shared CCFOLIA setting and reports whether it applies to this screen', async () => {
+      beGameMaster();
+      await call('view_get');
+
+      expect(await call('room_mode_set', { ccfoliaMode: true })).toEqual({
+        ok: true,
+        data: { enabled: true, active: true },
+      });
+      expect(Config.instance.ccfoliaMode).toBe(true);
+      expect(await call('view_get')).toMatchObject({
+        data: { view: { ccfoliaMode: { enabled: true, active: true } } },
+      });
+      expect(await call('room_mode_set', { ccfoliaMode: false })).toEqual({
+        ok: true,
+        data: { enabled: false, active: false },
+      });
+      expect(Config.instance.ccfoliaMode).toBe(false);
+
+      TestBed.inject(TabletopDisplayPreferenceService).set(TABLETOP_MODE_SETTINGS);
+      expect(await call('room_mode_set', { ccfoliaMode: true })).toEqual({
+        ok: true,
+        data: { enabled: true, active: false },
+      });
+      error(await call('room_mode_set'), 'INVALID_ARGUMENT');
+      error(await call('room_mode_set', { ccfoliaMode: 'false' }), 'INVALID_ARGUMENT');
+      expect(Config.instance.ccfoliaMode).toBe(true);
+    });
+
+    it.each([PeerRole.Player, PeerRole.Guest])('refuses to change the room mode for role %s', async (role) => {
+      PeerCursor.myCursor.role = role;
+      facade.health();
+      policy.enable();
+      policy.setScope('prepare_room', true);
+
+      const existingGmRefusal = await call('table_view', { identifier: table.identifier, flat: true });
+      error(existingGmRefusal, 'FORBIDDEN');
+      expect(await call('room_mode_set', { ccfoliaMode: true })).toEqual(existingGmRefusal);
+      expect(Config.instance.ccfoliaMode).toBe(false);
     });
 
     it('changes whether a table recommends being viewed laid flat', async () => {
