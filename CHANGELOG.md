@@ -2,6 +2,8 @@
 
 ### ✨ Features
 
+* **character:** show names and resource bars below pieces in CCFOLIA mode
+* **tabletop:** keep the 2D CCFOLIA camera north-up while allowing pan and zoom
 * **tabletop:** add a shared CCFOLIA mode for the view, menus, and character pieces
 * **menu:** open the FAB horizontally by default and show expandable character cards at the upper left
 * **visual-novel:** leave docked panels visible and usable beside the novel
