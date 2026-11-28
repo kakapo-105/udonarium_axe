@@ -118,6 +118,7 @@ describe('GameTableSettingComponent', () => {
       expect(component.tableRecommendedView).toBe('perspective');
       component.tableRecommendedView = 'flat';
       expect(table.mode2d).toBe(true);
+      expect(table.viewRecommendationExplicit).toBe(true);
 
       fixture.detectChanges();
       await fixture.whenStable();

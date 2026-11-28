@@ -1174,7 +1174,7 @@ export class AutomationFacadeService {
         return this.roomPrep.list();
       case 'table_create':
         if (a['kind'] === 'board') {
-          onlyKeys(a, ['kind', 'name', 'width', 'height', 'background', 'grid', 'flat', 'images']);
+          onlyKeys(a, ['kind', 'name', 'width', 'height', 'background', 'grid', 'flat', 'defaultFlat', 'images']);
           return this.roomPrep.createBoard(
             {
               name: textArgument(a['name']).trim(),
@@ -1183,7 +1183,8 @@ export class AutomationFacadeService {
               background: a['background'] === undefined ? '' : textArgument(a['background'], 64),
               images: a['images'] === undefined ? [] : automationImagesOf(a['images']),
               grid: booleanOf(a['grid'], 'grid'),
-              flat: booleanOf(a['flat'], 'flat'),
+              flat: a['flat'] === undefined ? undefined : booleanOf(a['flat'], 'flat'),
+              defaultFlat: booleanOf(a['defaultFlat'], 'defaultFlat'),
             },
             guard
           );

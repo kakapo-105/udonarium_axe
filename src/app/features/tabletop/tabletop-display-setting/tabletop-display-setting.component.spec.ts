@@ -203,13 +203,14 @@ describe('TabletopDisplaySettingComponent', () => {
     expect(table.mode2d).toBe(false);
   });
 
-  it('follows the table while the seat has asked for nothing of its own', () => {
+  it('follows the table while the seat has asked for nothing of its own', async () => {
     expect(component.seatViewMode()).toBe('auto');
 
     component.tableRecommendsFlat = true;
 
-    expect(component.tableRecommendsFlat).toBe(true);
+    await vi.waitFor(() => expect(component.tableRecommendsFlat).toBe(true));
     expect(table.mode2d).toBe(true);
+    expect(table.viewRecommendationExplicit).toBe(true);
   });
 
   it('leaves the table its recommendation where the reader may not speak for it', () => {

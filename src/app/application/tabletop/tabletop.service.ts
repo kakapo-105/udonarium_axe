@@ -92,13 +92,16 @@ export class TabletopService {
     { equal: () => false }
   );
 
-  /** The view the table is best read in, which a reader following the table is given. */
-  readonly recommendsFlat: Signal<boolean> = computed(() => this.currentTableVersion().mode2d);
+  /** The view given to a reader following the current table on this screen. */
+  readonly recommendsFlat: Signal<boolean> = computed(() => this.recommendsFlatFor(this.currentTableVersion()));
+
+  recommendsFlatFor(table: GameTable | null): boolean {
+    if (!table) return false;
+    return table.mode2d || (this.ccfoliaModeActive() && table.viewRecommendationExplicit !== true);
+  }
   /** What this seat asked for, which is 'auto' until a reader takes the choice from the table. */
   readonly seatViewMode = this.viewMode.mode;
-  readonly mode2d: Signal<boolean> = computed(() =>
-    laysFlat(this.seatViewMode(), this.recommendsFlat() || this.ccfoliaModeActive())
-  );
+  readonly mode2d: Signal<boolean> = computed(() => laysFlat(this.seatViewMode(), this.recommendsFlat()));
   /**
    * How the flat table is drawn and reached, feature by feature.
    *

@@ -94,6 +94,19 @@ describe('ForkBridge', () => {
     ).toBe(true);
   });
 
+  it('distinguishes a picture board default from an explicit 3D recommendation', async () => {
+    const board = { kind: 'board', name: 'Tavern', backgroundFile: 'tavern.png' };
+    expect(answerOf(await bridge.call('table_create', board, tab))).toEqual({ done: 'table_create' });
+    expect(calls[0].args).toMatchObject({ defaultFlat: true });
+    expect(calls[0].args).not.toHaveProperty('flat');
+
+    expect(answerOf(await bridge.call('table_create', { ...board, flat: false }, tab))).toEqual({
+      done: 'table_create',
+    });
+    expect(calls[1].args).toMatchObject({ flat: false });
+    expect(calls[1].args).not.toHaveProperty('defaultFlat');
+  });
+
   it('reads the music and the picture a novel scene names, and hands the tab them by their hashes', async () => {
     const result = await bridge.call(
       'vn_stage',

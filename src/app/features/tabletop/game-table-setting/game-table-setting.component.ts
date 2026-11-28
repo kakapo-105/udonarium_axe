@@ -304,12 +304,13 @@ export class GameTableSettingComponent {
    * are ignored while the table cannot be edited.
    */
   get tableRecommendedView(): 'perspective' | 'flat' {
-    return this.selectedTable?.mode2d ? 'flat' : 'perspective';
+    const table = this.selectedTable;
+    if (table) this.objectChange.versionOf(table.identifier)();
+    return this.tabletopService.recommendsFlatFor(table) ? 'flat' : 'perspective';
   }
   set tableRecommendedView(value: 'perspective' | 'flat') {
     if (!this.isEditable || !this.selectedTable) return;
-    this.selectedTable.mode2d = value === 'flat';
-    triggerUpdateGameObject(this.selectedTable.toContext());
+    this.selectedTable.recommendView(value === 'flat');
   }
 
   /** Whether the picked table is dark, so only what is lit shows. */

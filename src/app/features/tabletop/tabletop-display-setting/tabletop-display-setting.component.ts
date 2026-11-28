@@ -12,7 +12,6 @@ import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
-import { triggerUpdateGameObject } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Config } from '@axe/domain/peer/config';
 import {
@@ -143,16 +142,12 @@ export class TabletopDisplaySettingComponent {
 
   /** The view the table asks for, which is the table's to set and so the master's to change. */
   get tableRecommendsFlat(): boolean {
-    this.objectChange.versionOf(this.tableSelecter.identifier)();
-    const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
-    return table?.mode2d ?? false;
+    return this.recommendsFlat();
   }
   set tableRecommendsFlat(value: boolean) {
     const table = this.tableSelecter.viewTable;
     if (!this.isEditable() || !table) return;
-    table.mode2d = value;
-    triggerUpdateGameObject(table.toContext());
+    table.recommendView(value);
   }
 
   /**

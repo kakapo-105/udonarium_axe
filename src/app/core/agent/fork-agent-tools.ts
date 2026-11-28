@@ -51,7 +51,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'view_get',
     title: 'Look at the view',
     description:
-      "Read what this seat's own screen shows: its role, the table in view, whether the table is seen from straight above (view.flat, after this seat's view setting in view.mode), the CCFOLIA room setting (view.ccfoliaMode.enabled) and whether it applies on this screen (view.ccfoliaMode.active), the room's music (playing, identifier, name), whether novel mode is open on this screen with the stage's background and who stands on the stage (novel.cast: name, slot 0-11 from the left, leaving), this seat's own volumes (percent), the cell the screen looks at the middle of (camera), whether the story clock widget is shown with the time, the weather and the area effects this seat can see, and, given area {x, y, w, h}, how many of its cells lie under the fog for this seat. Run from a player's seat, it tells what the players see.",
+      "Read what this seat's own screen shows: its role, the table in view, whether the table is seen from straight above (view.flat; in auto, the table recommendation applies, with CCFOLIA mode defaulting unset recommendations to 2D), this seat's view setting (view.mode), the CCFOLIA room setting (view.ccfoliaMode.enabled) and whether it applies on this screen (view.ccfoliaMode.active), the room's music (playing, identifier, name), whether novel mode is open on this screen with the stage's background and who stands on the stage (novel.cast: name, slot 0-11 from the left, leaving), this seat's own volumes (percent), the cell the screen looks at the middle of (camera), whether the story clock widget is shown with the time, the weather and the area effects this seat can see, and, given area {x, y, w, h}, how many of its cells lie under the fog for this seat. Run from a player's seat, it tells what the players see.",
     access: 'read',
     input: {
       type: 'object',
@@ -1149,7 +1149,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'table_view',
     title: 'Show a table',
     description:
-      'Change whether a table recommends being viewed laid flat (flat: true, a 2D map as on ccfolia) or in perspective (flat: false, 3D). Only those whose own view setting is left on automatic follow it; whoever chose a view for themselves keeps it. Suits a scene: perspective for exploring a dungeon, flat for battles and towns. Game master only.',
+      'Change whether a table recommends being viewed laid flat (flat: true, a 2D map as on ccfolia) or in perspective (flat: false, 3D). Only seats whose view is set to automatic follow it, including in CCFOLIA mode. An explicit 3D recommendation overrides the 2D default. Suits a scene: perspective for exploring a dungeon, flat for battles and towns. Game master only.',
     access: 'gm',
     input: {
       type: 'object',
@@ -1292,7 +1292,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'table_select',
     title: 'Show a table with a fade',
     description:
-      "Put a table in view for the whole room, playing its music and cut-ins as choosing it in the table settings does. fade: true darkens every screen for a moment while the table changes. flat sets the view the table recommends first, as table_view does (true: laid flat, 2D; false: perspective, 3D), so no separate table_view is needed; the result's flat says what it recommends now. Players' pieces stay at the same coordinates, so move them to where the scene starts. Notes and pieces are shared by every table, so standing lists the notes and pieces out on the table now (kind note or piece): put out of sight with piece_conceal whatever belongs to the scene left behind, such as place-name notes on a town map or NPCs, before playing on. Game master only.",
+      "Put a table in view for the whole room, playing its music and cut-ins as choosing it in the table settings does. fade: true darkens every screen for a moment while the table changes. flat sets the view the table recommends first, as table_view does (true: laid flat, 2D; false: perspective, 3D), and applies to automatic views even in CCFOLIA mode. Omit flat to keep the recommendation as it was; the result's flat is the stored 2D flag. Players' pieces stay at the same coordinates, so move them to where the scene starts. Notes and pieces are shared by every table, so standing lists the notes and pieces out on the table now (kind note or piece): put out of sight with piece_conceal whatever belongs to the scene left behind, such as place-name notes on a town map or NPCs, before playing on. Game master only.",
     access: 'gm',
     input: {
       type: 'object',

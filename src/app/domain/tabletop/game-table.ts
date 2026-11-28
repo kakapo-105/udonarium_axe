@@ -87,6 +87,8 @@ export class GameTable extends ObjectNode {
   @SyncVar() squareSpan: number = 1;
   @SyncVar() imageBillboard: boolean = false;
   @SyncVar() mode2d: boolean = false;
+  /** Whether the GM chose the recommendation rather than leaving the table's default. */
+  @SyncVar() viewRecommendationExplicit: boolean = false;
   /**
    * The piece whose first-person view the master is sharing with everyone, or nothing.
    *
@@ -243,6 +245,14 @@ export class GameTable extends ObjectNode {
   /** The masks covering parts of this table. */
   get masks(): GameTableMask[] {
     return this.children.filter((o): o is GameTableMask => o instanceof GameTableMask);
+  }
+
+  /** Sets both parts of a recommendation before sending the table to peers. */
+  recommendView(flat: boolean): void {
+    GameTable.batch(() => {
+      this.mode2d = flat;
+      this.viewRecommendationExplicit = true;
+    });
   }
 
   // GameObject Lifecycle

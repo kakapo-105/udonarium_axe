@@ -2008,6 +2008,7 @@ describe('AutomationFacadeService', () => {
         data: { flat: true },
       });
       expect(table.mode2d).toBe(true);
+      expect(table.viewRecommendationExplicit).toBe(true);
       expect((await call('table_view', { identifier: table.identifier, flat: false })).ok).toBe(true);
       expect(table.mode2d).toBe(false);
       error(await call('table_view', { identifier: table.identifier }), 'INVALID_ARGUMENT');
@@ -2052,9 +2053,11 @@ describe('AutomationFacadeService', () => {
         data: { identifier: town.identifier, flat: true },
       });
       expect(town.mode2d).toBe(true);
+      expect(town.viewRecommendationExplicit).toBe(true);
       expect(await call('table_select', { identifier: table.identifier })).toMatchObject({
         data: { flat: table.mode2d },
       });
+      expect(table.viewRecommendationExplicit).toBe(false);
       error(await call('table_select', { identifier: town.identifier, flat: 'yes' }), 'INVALID_ARGUMENT');
     });
 
@@ -2108,11 +2111,22 @@ describe('AutomationFacadeService', () => {
       const board = store.get<GameTable>((result as { data: { identifier: string } }).data.identifier)!;
       expect(board.imageIdentifier).toBe(identifier);
       expect(board.mode2d).toBe(true);
+      expect(board.viewRecommendationExplicit).toBe(true);
       expect((added.mock.calls[0][0] as File).name).toBe(`${identifier}.png`);
       error(
         await call('table_create', { kind: 'board', name: '大きすぎる', width: 999, height: 10 }),
         'INVALID_ARGUMENT'
       );
+    });
+
+    it('keeps a board default implicit when flat was left out', async () => {
+      beGameMaster();
+      const result = await call('table_create', { kind: 'board', name: 'A board', defaultFlat: true });
+
+      expect(result).toMatchObject({ ok: true });
+      const board = store.get<GameTable>((result as { data: { identifier: string } }).data.identifier)!;
+      expect(board.mode2d).toBe(true);
+      expect(board.viewRecommendationExplicit).toBe(false);
     });
 
     it('says plainly when this build cannot generate maps', async () => {

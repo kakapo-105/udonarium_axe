@@ -35,7 +35,9 @@ export interface BoardRequest {
   background: string;
   images: readonly AutomationImage[];
   grid: boolean;
-  flat: boolean;
+  flat?: boolean;
+  /** The board's usual view, carried by the bridge when the caller omitted flat. */
+  defaultFlat: boolean;
 }
 
 /** What a table looks and sounds like; each part left out is left as it is. */
@@ -122,8 +124,8 @@ export class RoomPrepCommandService {
     table.gridSize = BOARD_GRID_SIZE;
     table.imageIdentifier = request.background || ImageFile.Empty.identifier;
     table.gridShow = request.grid;
-    // A board read from above, with its areas lettered on it, reads best laid flat.
-    table.mode2d = request.flat;
+    if (request.flat !== undefined) table.recommendView(request.flat);
+    else table.mode2d = request.defaultFlat;
     table.initialize();
     return {
       identifier: table.identifier,
@@ -173,7 +175,7 @@ export class RoomPrepCommandService {
    * automatic follow it; whoever chose flat or perspective for themselves keeps it.
    */
   view(table: GameTable, flat: boolean) {
-    table.mode2d = flat;
+    table.recommendView(flat);
     return { identifier: table.identifier, name: table.name.slice(0, 256), flat };
   }
 

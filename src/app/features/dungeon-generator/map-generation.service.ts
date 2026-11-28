@@ -192,7 +192,7 @@ export class MapGenerationService {
       gridType: GridType.SQUARE,
       fogEnabled: look.fog,
     });
-    if (look.flat !== undefined) result.table.mode2d = look.flat;
+    if (look.flat !== undefined) result.table.recommendView(look.flat);
     return { table: result.table, summary: result.summary, width: plan.layout.width, height: plan.layout.height };
   }
 }

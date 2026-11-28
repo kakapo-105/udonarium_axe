@@ -3659,7 +3659,7 @@
       "sectionMoveRange": "Movement range",
       "sectionZoc": "Zone of control",
       "ccfoliaMode": "CCFOLIA mode",
-      "ccfoliaModeHint": "Uses a top-down view for automatic camera settings, hides character bases, and shows menu items by role.",
+      "ccfoliaModeHint": "Defaults automatic views to top-down when the table has no explicit recommendation, hides character bases, and shows menu items by role.",
       "sectionFacing": "Which way a piece faces",
       "ruledByTable": "Each table rules this for now. Change one here and the room takes it over.",
       "ruledByRoom": "The room rules this, the same whichever table is out.",

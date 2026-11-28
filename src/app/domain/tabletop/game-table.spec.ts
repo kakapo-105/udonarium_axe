@@ -45,6 +45,26 @@ describe('GameTable', () => {
     });
   });
 
+  describe('the recommended view in a save', () => {
+    it.each([false, true])('keeps an explicit recommendation of flat %s', (flat) => {
+      const table = new GameTable();
+      table.recommendView(flat);
+      const restored = ObjectSerializer.instance.parseXml(table.toXml()) as GameTable;
+
+      expect(restored.mode2d).toBe(flat);
+      expect(restored.viewRecommendationExplicit).toBe(true);
+      restored.destroy();
+    });
+
+    it.each([false, true])('keeps the old mode2d value %s as an implicit recommendation', (flat) => {
+      const table = ObjectSerializer.instance.parseXml(`<game-table mode2d="${flat}"></game-table>`) as GameTable;
+
+      expect(table.mode2d).toBe(flat);
+      expect(table.viewRecommendationExplicit).toBe(false);
+      table.destroy();
+    });
+  });
+
   describe('GridType enum', () => {
     it('NONE = -1', () => {
       expect(GridType.NONE).toBe(-1);

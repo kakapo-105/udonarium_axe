@@ -273,6 +273,36 @@ describe('TabletopService', () => {
       await vi.waitFor(() => expect(service.ccfoliaModeActive()).toBe(true));
     });
 
+    it.each([
+      { mode: false, explicit: false, storedFlat: false, autoFlat: false },
+      { mode: false, explicit: false, storedFlat: true, autoFlat: true },
+      { mode: false, explicit: true, storedFlat: false, autoFlat: false },
+      { mode: false, explicit: true, storedFlat: true, autoFlat: true },
+      { mode: true, explicit: false, storedFlat: false, autoFlat: true },
+      { mode: true, explicit: false, storedFlat: true, autoFlat: true },
+      { mode: true, explicit: true, storedFlat: false, autoFlat: false },
+      { mode: true, explicit: true, storedFlat: true, autoFlat: true },
+    ])(
+      'resolves each seat view with room mode $mode, explicit $explicit and stored flat $storedFlat',
+      ({ mode, explicit, storedFlat, autoFlat }) => {
+        Config.instance.ccfoliaMode = mode;
+        if (explicit) table.recommendView(storedFlat);
+        else table.mode2d = storedFlat;
+        const service = TestBed.inject(TabletopService);
+        const preference = TestBed.inject(ViewModePreferenceService);
+
+        expect(service.ccfoliaModeActive()).toBe(mode);
+        expect(service.mode2d()).toBe(autoFlat);
+        expect(service.ccfoliaFlatView()).toBe(mode && autoFlat);
+        preference.choose('perspective');
+        expect(service.mode2d()).toBe(false);
+        expect(service.ccfoliaFlatView()).toBe(false);
+        preference.choose('flat');
+        expect(service.mode2d()).toBe(true);
+        expect(service.ccfoliaFlatView()).toBe(mode);
+      }
+    );
+
     it('gives auto the room mode and leaves explicit views and the tabletop display in charge', async () => {
       const service = TestBed.inject(TabletopService);
       const viewMode = TestBed.inject(ViewModePreferenceService);
@@ -281,7 +311,7 @@ describe('TabletopService', () => {
 
       Config.instance.ccfoliaMode = true;
       await vi.waitFor(() => expect(service.mode2d()).toBe(true));
-      expect(service.recommendsFlat()).toBe(false);
+      expect(service.recommendsFlat()).toBe(true);
       expect(viewMode.mode()).toBe('auto');
 
       viewMode.choose('perspective');
