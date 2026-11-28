@@ -39,6 +39,8 @@ export const FORK_BRIDGE_TOOL: AgentToolDefinition = {
   },
 };
 
+const OWNERSHIP_RULE = ' Only the owner can do this, unless you are the GM and the room ownership limit is off.';
+
 /**
  * The fork's own tools, as the AI link offers them beside upstream's: each one is run by the fork's
  * automation facade under the same name (see docs/fork/ai-link-migration.md).
@@ -362,7 +364,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'character_update',
     title: 'Update a character',
     description:
-      'Change a piece in place, keeping its identifier (so prep notes and scripts that name it stay right), as after a character grows: status sets each resource by label (value is what is left, max its maximum; a label the sheet lacks is added as a new resource, full unless value says otherwise, and needs max), commands replaces the whole chat palette (lines separated by \\n, as character_create takes them), and imageHeight sets how tall its picture stands in pixels (0: as wide as its base again). The result gives each resource as it now stands. A piece out of sight can be updated only when it is your own.',
+      'Change a piece in place, keeping its identifier (so prep notes and scripts that name it stay right), as after a character grows: status sets each resource by label (value is what is left, max its maximum; a label the sheet lacks is added as a new resource, full unless value says otherwise, and needs max), commands replaces the whole chat palette (lines separated by \\n, as character_create takes them), and imageHeight sets how tall its picture stands in pixels (0: as wide as its base again). The result gives each resource as it now stands. A piece out of sight follows the ownership rule: only its owner or a GM with the room ownership limit off can update it.',
     access: 'write',
     input: {
       type: 'object',
@@ -416,7 +418,8 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'piece_disclose',
     title: 'Disclose a piece',
     description:
-      'Change who can read one of your own pieces on the table: all (everyone sees its sheet and numbers, e.g. after a successful monster knowledge check) or gm.',
+      'Change who can read a piece or note: all (everyone sees its sheet and numbers, e.g. after a successful monster knowledge check) or gm.' +
+      OWNERSHIP_RULE,
     access: 'write',
     input: {
       type: 'object',
@@ -442,7 +445,8 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'piece_rename',
     title: 'Rename a piece',
     description:
-      "Rename one of your own characters on the table or out of sight. The palette's lines, the name it speaks under and the target a hit names all follow, so a monster set out under a false name can be given its own once a monster knowledge check succeeds. Chat already said keeps the old name.",
+      "Rename a character on the table or out of sight. The palette's lines, the name it speaks under and the target a hit names all follow, so a monster set out under a false name can be given its own once a monster knowledge check succeeds. Chat already said keeps the old name." +
+      OWNERSHIP_RULE,
     access: 'write',
     input: {
       type: 'object',
@@ -469,7 +473,8 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'piece_lock',
     title: 'Lock pieces',
     description:
-      'Lock (default) or unlock your own pieces and notes on the table, as the context menu does. A locked piece cannot be dragged by the players, so lock the monsters, NPCs and handouts you set out and leave the pieces the players own alone; you can still move what you own through move_piece.',
+      'Lock (default) or unlock pieces and notes on the table or out of sight. A locked piece cannot be dragged by the players.' +
+      OWNERSHIP_RULE,
     access: 'write',
     input: {
       type: 'object',
@@ -499,7 +504,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'piece_reveal',
     title: 'Reveal pieces',
     description:
-      'Bring 1 to 20 of your own pieces out of sight back onto the table, where they were put, for everyone to see, as when monsters appear. Move them afterwards with move_piece if needed. Game master only.',
+      'Bring 1 to 20 concealed pieces or notes back onto the table where they stood. Game master only. Turn off the room ownership limit to reveal pieces or notes you do not own.',
     access: 'gm',
     input: {
       type: 'object',
@@ -526,7 +531,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'piece_conceal',
     title: 'Conceal pieces',
     description:
-      "Put 1 to 20 of your own pieces on the table out of sight where they stand, as the game master's context menu does. Game master only.",
+      'Put 1 to 20 pieces or notes out of sight where they stand. Game master only. Turn off the room ownership limit to conceal pieces or notes you do not own.',
     access: 'gm',
     input: {
       type: 'object',
@@ -553,7 +558,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'piece_stealth',
     title: 'Put pieces in stealth',
     description:
-      'Put 1 to 20 of your own characters on the table into stealth, or bring them out with stealth: false. A piece in stealth stays on the board for the game master, marked, while the players cannot see it. Use it for a hidden enemy standing where it stands; use piece_conceal for one not on the scene yet. Game master only.',
+      'Put 1 to 20 characters on the table into stealth, or bring them out with stealth: false. A piece in stealth stays on the board for the game master, marked, while the players cannot see it. Use it for a hidden enemy standing where it stands; use piece_conceal for one not on the scene yet. Game master only. Turn off the room ownership limit to apply stealth to characters you do not own.',
     access: 'gm',
     input: {
       type: 'object',
@@ -1416,7 +1421,8 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'piece_remove',
     title: 'Send pieces to the graveyard',
     description:
-      'Send 1 to 20 of your own pieces, on the table or out of sight, to the graveyard, where they can still be brought back. Pieces you do not own are refused.',
+      'Send 1 to 20 pieces or notes, on the table or out of sight, to the graveyard, where they can still be brought back.' +
+      OWNERSHIP_RULE,
     access: 'write',
     input: {
       type: 'object',

@@ -77,6 +77,15 @@ export class AutomationPolicyService {
     if (me) return owner === me;
     return this.localMode.enabled() && owner === '';
   }
+  /** Whether an ownership-gated edit may reach this object. */
+  canEditOwnedThing(owner: string): boolean {
+    return (this.role.isGameMaster() && !this.ownedOnly) || this.isMine(owner);
+  }
+
+  private get ownedOnly(): boolean {
+    return this.store.get<Config>('Config')?.automationOwnedOnly !== false;
+  }
+
   canSee(piece: GameCharacter): boolean {
     return piece.location.name === 'table' && this.disclosure.canView(piece) && this.vision.isTokenVisible(piece);
   }
@@ -117,8 +126,7 @@ export class AutomationPolicyService {
     if (!this.canSee(piece)) fail('NOT_FOUND', 'Visible piece not found.');
     // A lock keeps others from moving a piece; whoever owns it can still move it through automation.
     if (piece.isLock && !this.isMine(piece.owner)) fail('LOCKED', 'The piece is locked.');
-    const ownedOnly = this.store.get<Config>('Config')?.automationOwnedOnly !== false;
-    if (ownedOnly && !this.isMine(piece.owner)) {
+    if (this.ownedOnly && !this.isMine(piece.owner)) {
       fail('FORBIDDEN', 'Only your own pieces may be controlled.');
     }
   }

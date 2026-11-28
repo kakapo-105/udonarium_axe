@@ -54,7 +54,7 @@ export interface PieceAnchor {
  * Puts pieces on the table from sheet JSON, puts them out of sight and back, changes who may read
  * them and takes them off again, for automation acting as the one running the table.
  *
- * Only pieces you own are touched, so the pieces of the players never are. A piece out of sight keeps
+ * Ownership-gated edits follow the room setting and the seat?s role. A piece out of sight keeps
  * where it stood, and comes back there.
  */
 @Injectable({ providedIn: 'root' })
@@ -261,14 +261,13 @@ export class PieceCommandService {
   }
 
   /**
-   * One of your own pieces or shared notes on the table, or out of sight when `places` says so, or a
-   * failure that does not say whether it exists.
+   * A piece or shared note in an allowed location that this seat may edit by ownership.
    */
   own(identifier: string, places: readonly string[] = ['table', CONCEALED_LOCATION]): OwnedThing {
     const piece = this.store.get(identifier);
     const owned = piece instanceof GameCharacter || piece instanceof TextNote;
-    if (!owned || !places.includes(piece.location.name) || !this.policy.isMine(piece.owner))
-      fail('NOT_FOUND', 'None of your own pieces there has that identifier.');
+    if (!owned || !places.includes(piece.location.name) || !this.policy.canEditOwnedThing(piece.owner))
+      fail('NOT_FOUND', 'No editable piece or note there has that identifier.');
     return piece;
   }
 

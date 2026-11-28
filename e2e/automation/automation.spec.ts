@@ -125,6 +125,24 @@ test.describe('the shared room mode', () => {
   });
 });
 
+test('a GM with the ownership limit off can conceal and reveal a player’s piece', async ({ context }) => {
+  const gm = await context.newPage();
+  const player = await context.newPage();
+  await ready(gm, 'a');
+  await ready(player, 'b');
+  const { pieceId } = await player.evaluate(() => window.__automationTest.seed());
+  const position = () => gm.evaluate((id) => window.__automationTest.position(id), pieceId);
+  await expect.poll(position).toMatchObject({ name: 'table' });
+  await gm.getByTestId('automation-scope-create_piece').check();
+  const args = { identifiers: [pieceId] };
+  expect(await invoke(gm, 'piece_conceal', args)).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+  await gm.getByTestId('automation-owned-only').uncheck();
+  expect(await invoke(gm, 'piece_conceal', args)).toMatchObject({ ok: true });
+  await expect.poll(position).toMatchObject({ name: 'concealed' });
+  expect(await invoke(gm, 'piece_reveal', args)).toMatchObject({ ok: true });
+  await expect.poll(position).toMatchObject({ name: 'table' });
+});
+
 test('two clients receive movement and chat, while the PL facade excludes private content', async ({ context }) => {
   const sender = await context.newPage();
   const receiver = await context.newPage();

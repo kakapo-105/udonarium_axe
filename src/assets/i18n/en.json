@@ -232,7 +232,7 @@
         "prepare_room": "Prepare the room (generate and switch tables, add chat tabs and shared notes), GM only"
       },
       "ownedOnly": "Limit AI control to pieces owned by this user",
-      "roomHint": "The ownership limit is shared by the room. Only the GM can change it.",
+      "roomHint": "This setting applies to the room. Only the GM can change it. When off, the GM’s AI can edit any piece or note, including concealed ones.",
       "audit": "Recent operations (up to 100)"
     },
     "aiGm": {

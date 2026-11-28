@@ -611,7 +611,7 @@ export class AutomationFacadeService {
       this.policy.require('create_piece');
       this.policy.canCreatePieces();
       const piece = this.readable(textArgument(args['identifier']));
-      // One out of sight is no player's to see, so only your own is reached there.
+      // Pieces out of sight use the ownership rule for piece edits.
       if (piece.location.name === CONCEALED_LOCATION) this.pieceCommands.own(piece.identifier);
       else this.policy.canControl(piece);
     }

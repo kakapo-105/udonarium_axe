@@ -1423,7 +1423,7 @@ describe('AutomationFacadeService', () => {
         expect(store.get<GameCharacter>(made.identifier)!.location).toMatchObject({ name: 'concealed', x: 200 });
       });
 
-      it('leaves putting out of sight to the master, and never touches a player’s piece', async () => {
+      it('limits concealment to the GM and respects ownership when the limit is on', async () => {
         grant();
         error(await call('character_create', { pieces: [goblin()], x: 0, y: 0, concealed: true }), 'FORBIDDEN');
         error(await call('piece_conceal', { identifiers: [piece.identifier] }), 'FORBIDDEN');
@@ -1434,6 +1434,51 @@ describe('AutomationFacadeService', () => {
         players.location = { name: 'table', x: 100, y: 100 };
         error(await call('piece_conceal', { identifiers: [players.identifier] }), 'NOT_FOUND');
         expect(players.location.name).toBe('table');
+      });
+
+      it.each(['player', ''])('lets an unrestricted GM conceal and reveal with owner %j', async (owner) => {
+        beGameMaster();
+        Config.instance.automationOwnedOnly = false;
+        piece.owner = owner;
+        const args = { identifiers: [piece.identifier] };
+        expect(await call('piece_conceal', args)).toMatchObject({ ok: true });
+        expect(piece.location.name).toBe('concealed');
+        expect(await call('piece_rename', { identifier: piece.identifier, name: 'Renamed' })).toMatchObject({
+          ok: true,
+        });
+        expect(await call('piece_reveal', args)).toMatchObject({ ok: true });
+        expect(piece.location.name).toBe('table');
+        expect(piece.owner).toBe(owner);
+      });
+
+      it('lets an unrestricted GM reveal and lock a note owned by a different seat', async () => {
+        beGameMaster();
+        Config.instance.automationOwnedOnly = false;
+        policy.setScope('prepare_room', true);
+        const created = await call('note_create', { title: 'Handout', text: '', x: 0, y: 0, concealed: true });
+        expect(created.ok).toBe(true);
+        const note = store.get<TextNote>((created as { data: { identifier: string } }).data.identifier)!;
+        note.owner = 'player';
+        const args = { identifiers: [note.identifier] };
+        expect(await call('piece_reveal', args)).toMatchObject({ ok: true });
+        expect(await call('piece_lock', args)).toMatchObject({ ok: true });
+        expect(note.isLock).toBe(true);
+      });
+
+      it.each([
+        ['pl', false],
+        ['gm', true],
+      ] as const)('keeps ownership required for %s with the limit set to %s', async (role, limit) => {
+        PeerCursor.myCursor.role = role;
+        facade.health();
+        policy.enable();
+        grant();
+        Config.instance.automationOwnedOnly = limit;
+        piece.owner = 'player';
+        const args = { identifiers: [piece.identifier] };
+        error(await call('piece_lock', args), 'NOT_FOUND');
+        piece.location = { ...piece.location, name: 'concealed' };
+        error(await call('piece_rename', { identifier: piece.identifier, name: 'Renamed' }), 'NOT_FOUND');
       });
 
       it('lets an owner who is not the master read what is theirs out of sight, but nobody else’s', async () => {
