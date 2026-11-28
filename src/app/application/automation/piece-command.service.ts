@@ -54,7 +54,7 @@ export interface PieceAnchor {
  * Puts pieces on the table from sheet JSON, puts them out of sight and back, changes who may read
  * them and takes them off again, for automation acting as the one running the table.
  *
- * Ownership-gated edits follow the room setting and the seat?s role. A piece out of sight keeps
+ * Ownership-gated edits follow the room setting and the seat's role. A piece out of sight keeps
  * where it stood, and comes back there.
  */
 @Injectable({ providedIn: 'root' })
