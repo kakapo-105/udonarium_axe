@@ -26,6 +26,43 @@ async function setRoomMode(page: Page, enabled: boolean) {
   await closePanels(page);
 }
 
+test('centers the name and resource bars below the picture in 2D and 3D', async ({ page }) => {
+  await waitAppReady(page);
+  await takeRole(page, 'GM');
+  await setRoomMode(page, true);
+  const character = piece(page, 'モンスターC');
+  const picture = character.locator('[data-part="picture"]');
+  const label = character.getByTestId('ccfolia-piece-label');
+  const name = label.getByTestId('piece-name');
+  const hp = label.getByTestId('piece-gauge').filter({ hasText: 'HP' });
+
+  const expectLabelBelowPicture = async () => {
+    await expect(name).toHaveText('モンスターC');
+    await expect(hp).toHaveText(/HP\s*\d+\/\d+/);
+    await expect
+      .poll(async () => {
+        const image = await picture.boundingBox();
+        const caption = await name.boundingBox();
+        const gauge = await hp.boundingBox();
+        if (!image || !caption || !gauge) return false;
+        const centerOffset = caption.x + caption.width / 2 - (image.x + image.width / 2);
+        return (
+          Math.abs(centerOffset) < 1 && caption.y >= image.y + image.height && gauge.y >= caption.y + caption.height
+        );
+      })
+      .toBe(true);
+  };
+
+  await expectLabelBelowPicture();
+  await openSeatDisplay(page);
+  await page.getByTestId('seat-view').click();
+  await closeFabMenu(page);
+  await expectLabelBelowPicture();
+
+  await setRoomMode(page, false);
+  await expect(label).toHaveCount(0);
+});
+
 test('applies the room mode by role, moves a piece by its transparent image area and restores the usual view', async ({
   page,
 }) => {

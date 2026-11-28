@@ -1967,6 +1967,85 @@ describe('GameCharacterComponent', () => {
     });
   });
 
+  describe('CCFOLIA piece labels', () => {
+    beforeEach(() => {
+      Config.instance.ccfoliaMode = true;
+      TestBed.inject(ObjectChangeService).notifyChanged('Config');
+    });
+
+    afterEach(() => {
+      Config.instance.ccfoliaMode = false;
+      TestBed.inject(ObjectChangeService).notifyChanged('Config');
+      localStorage.removeItem('ui-piece-overlay');
+    });
+
+    it('draws the name and gauges in one label in 2D and 3D, and restores the rings when disabled', () => {
+      const character = GameCharacter.create('Scout', 1, '');
+      fixture.componentRef.setInput('gameCharacter', character);
+      const tabletop = TestBed.inject(TabletopService);
+      tabletop.currentTable.mode2d = true;
+      tabletop.currentTable.multiAngleEnabled = true;
+      tabletop.currentTable.multiAngleResourceBuffEnabled = true;
+      const view = TestBed.inject(ViewModePreferenceService);
+      const root = fixture.nativeElement as HTMLElement;
+
+      try {
+        for (const mode of ['flat', 'perspective'] as const) {
+          view.choose(mode);
+          fixture.detectChanges();
+          const label = root.querySelector('[data-testid="ccfolia-piece-label"]');
+          expect(label?.querySelector('[data-testid="piece-name"]')?.textContent).toContain('Scout');
+          expect(label?.querySelectorAll('[data-testid="piece-gauge"]')).toHaveLength(2);
+          expect(root.querySelector('[data-testid="multi-angle-name-orbit"]')).toBeNull();
+          expect(root.querySelector('[data-testid="multi-angle-resource-gauge"]')).toBeNull();
+        }
+
+        view.choose('auto');
+        Config.instance.ccfoliaMode = false;
+        TestBed.inject(ObjectChangeService).notifyChanged('Config');
+        fixture.detectChanges();
+        expect(root.querySelector('[data-testid="ccfolia-piece-label"]')).toBeNull();
+        expect(root.querySelector('[data-testid="multi-angle-name-orbit"]')).toBeTruthy();
+        expect(root.querySelector('[data-testid="multi-angle-resource-gauge"]')).toBeTruthy();
+      } finally {
+        character.destroy();
+      }
+    });
+
+    it('respects name and resource preferences, hidden names, and private readings', () => {
+      const character = GameCharacter.create('Scout', 1, '');
+      character.disclosureMode = DisclosureMode.GameMaster;
+      fixture.componentRef.setInput('gameCharacter', character);
+      const overlay = TestBed.inject(PieceOverlayPreferenceService);
+      const root = fixture.nativeElement as HTMLElement;
+      const label = () => root.querySelector('[data-testid="ccfolia-piece-label"]');
+      const name = () => label()?.querySelector('[data-testid="piece-name"]');
+
+      try {
+        fixture.detectChanges();
+        expect(name()).toBeTruthy();
+        expect(label()?.querySelector('[data-testid="piece-gauge"]')?.textContent).toContain('???/???');
+
+        overlay.toggleNames();
+        fixture.detectChanges();
+        expect(name()).toBeNull();
+        expect(label()?.querySelectorAll('[data-testid="piece-gauge"]')).toHaveLength(2);
+
+        overlay.toggleNames();
+        character.hideName = true;
+        TestBed.inject(ObjectChangeService).notifyChanged(character.identifier);
+        fixture.detectChanges();
+        expect(name()).toBeNull();
+
+        overlay.toggleResourceBars();
+        fixture.detectChanges();
+        expect(label()).toBeNull();
+      } finally {
+        character.destroy();
+      }
+    });
+  });
+
   describe('showing a resource change', () => {
     it('shows a red number and a flash of damage as a value falls', async () => {
       const character = GameCharacter.create('被弾', 1, '');

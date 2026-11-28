@@ -536,6 +536,29 @@
           </div>
         }
       }
+      @if (
+        pictureOnly() && !ridingMount() && (labelsInRidingCard() || (name() && !hideName()) || pieceGauges().length > 0)
+      ) {
+        <div
+          class="pointer-events-none whitespace-nowrap"
+          data-testid="ccfolia-piece-label"
+          [style.font-size.px]="hudDecorFontSizePx"
+          [appHudPlace]="{ owner: id, part: labelledPart(), place: 'below' }"
+        >
+          <div class="flex flex-col items-center gap-[0.3em] pt-[0.3em]">
+            @if (labelsInRidingCard()) {
+              <ng-container *ngTemplateOutlet="ridingCardView"></ng-container>
+            } @else {
+              @if (name() && !hideName()) {
+                <ng-container *ngTemplateOutlet="pieceNameView"></ng-container>
+              }
+              @if (pieceGauges().length > 0) {
+                <ng-container *ngTemplateOutlet="pieceGaugesView"></ng-container>
+              }
+            }
+          </div>
+        </div>
+      }
       <div
         class="pointer-events-none whitespace-nowrap"
         [style.font-size.px]="hudDecorFontSizePx"
@@ -651,18 +674,8 @@
                 }
               </div>
             }
-            @if (labelsInRidingCard()) {
-              <div
-                data-testid="riding-label"
-                class="box-border flex flex-col items-center rounded-[0.9em] bg-black/35 px-[0.6em] py-[0.35em]"
-              >
-                @for (label of ridingCard(); track label.identifier; let first = $first) {
-                  @if (!first) {
-                    <div class="my-[0.35em] h-[0.1em] w-full shrink-0 bg-white/40"></div>
-                  }
-                  <ng-container *ngTemplateOutlet="ridingLabelView; context: { $implicit: label }"></ng-container>
-                }
-              </div>
+            @if (!pictureOnly() && labelsInRidingCard()) {
+              <ng-container *ngTemplateOutlet="ridingCardView"></ng-container>
             }
             @if (partCardInOrbit().length > 0) {
               <div
@@ -678,60 +691,24 @@
               </div>
             }
             @if (
+              !pictureOnly() &&
               pieceGauges().length > 0 &&
               !multiAngleResourceBuffOrbitEnabled() &&
               !ridingMount() &&
               !labelsInRidingCard()
             ) {
-              <div class="pointer-events-auto flex flex-col items-center gap-[0.15em]">
-                @for (row of gaugeRows(); track row.gauge.identifier) {
-                  <ng-container *ngTemplateOutlet="gaugeRowView; context: { $implicit: row }"></ng-container>
-                }
-              </div>
+              <ng-container *ngTemplateOutlet="pieceGaugesView"></ng-container>
             }
           </div>
-          @if (name() && !hideName() && !multiAngleNameOrbitEnabled() && !ridingMount() && !labelsInRidingCard()) {
-            <div class="pointer-events-auto" [style.font-size.px]="hudNameFontSizePx">
-              @if (this.gameCharacter()!.nonTalkFlag) {
-                <div
-                  class="box-border rounded-[1.6em] px-[0.6em] py-[0.2em]"
-                  [ngStyle]="{
-                    'background-color': 'rgba(255,255,255, 0.6)',
-                    color: '#333',
-                    border: 'solid 0.07em #555',
-                  }"
-                >
-                  <div class="max-w-[24em] truncate">
-                    {{ name() }}
-                    @if (isLock) {
-                      <i class="material-icons inline align-middle text-[1em]!">lock</i>
-                    }
-                    @if (ridersAboard() > 0) {
-                      <span class="text-ui-muted whitespace-nowrap" data-testid="piece-riders"
-                        ><i class="material-icons inline align-middle text-[1em]!">person</i>{{ ridersAboard() }}</span
-                      >
-                    }
-                  </div>
-                </div>
-              } @else {
-                <div
-                  class="bg-ui-panel text-ui-text box-border rounded-[1.6em] px-[0.6em] py-[0.2em]"
-                  data-testid="piece-name"
-                >
-                  <div class="max-w-[24em] truncate">
-                    {{ name() }}
-                    @if (isLock) {
-                      <i class="material-icons inline align-middle text-[1em]!">lock</i>
-                    }
-                    @if (ridersAboard() > 0) {
-                      <span class="text-ui-muted whitespace-nowrap" data-testid="piece-riders"
-                        ><i class="material-icons inline align-middle text-[1em]!">person</i>{{ ridersAboard() }}</span
-                      >
-                    }
-                  </div>
-                </div>
-              }
-            </div>
+          @if (
+            !pictureOnly() &&
+            name() &&
+            !hideName() &&
+            !multiAngleNameOrbitEnabled() &&
+            !ridingMount() &&
+            !labelsInRidingCard()
+          ) {
+            <ng-container *ngTemplateOutlet="pieceNameView"></ng-container>
           }
         </div>
       </div>
@@ -841,15 +818,82 @@
   }
 </ng-template>
 
+<ng-template #ridingCardView>
+  <div
+    data-testid="riding-label"
+    class="box-border flex flex-col items-center rounded-[0.9em] bg-black/35 px-[0.6em] py-[0.35em]"
+  >
+    @for (label of ridingCard(); track label.identifier; let first = $first) {
+      @if (!first) {
+        <div class="my-[0.35em] h-[0.1em] w-full shrink-0 bg-white/40"></div>
+      }
+      <ng-container *ngTemplateOutlet="ridingLabelView; context: { $implicit: label }"></ng-container>
+    }
+  </div>
+</ng-template>
+
+<ng-template #pieceGaugesView>
+  <div class="pointer-events-auto flex flex-col items-center gap-[0.15em]">
+    @for (row of gaugeRows(); track row.gauge.identifier) {
+      <ng-container *ngTemplateOutlet="gaugeRowView; context: { $implicit: row }"></ng-container>
+    }
+  </div>
+</ng-template>
+
+<ng-template #pieceNameView>
+  <div class="pointer-events-auto" [style.font-size.px]="hudNameFontSizePx">
+    @if (this.gameCharacter()!.nonTalkFlag) {
+      <div
+        class="box-border rounded-[1.6em] px-[0.6em] py-[0.2em]"
+        [ngStyle]="{
+          'background-color': 'rgba(255,255,255, 0.6)',
+          color: '#333',
+          border: 'solid 0.07em #555',
+        }"
+      >
+        <div class="max-w-[24em] truncate">
+          {{ name() }}
+          @if (isLock) {
+            <i class="material-icons inline align-middle text-[1em]!">lock</i>
+          }
+          @if (ridersAboard() > 0) {
+            <span class="text-ui-muted whitespace-nowrap" data-testid="piece-riders"
+              ><i class="material-icons inline align-middle text-[1em]!">person</i>{{ ridersAboard() }}</span
+            >
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="bg-ui-panel text-ui-text box-border rounded-[1.6em] px-[0.6em] py-[0.2em]" data-testid="piece-name">
+        <div class="max-w-[24em] truncate">
+          {{ name() }}
+          @if (isLock) {
+            <i class="material-icons inline align-middle text-[1em]!">lock</i>
+          }
+          @if (ridersAboard() > 0) {
+            <span class="text-ui-muted whitespace-nowrap" data-testid="piece-riders"
+              ><i class="material-icons inline align-middle text-[1em]!">person</i>{{ ridersAboard() }}</span
+            >
+          }
+        </div>
+      </div>
+    }
+  </div>
+</ng-template>
+
 <ng-template #gaugeRowView let-row>
   @let gauge = row.gauge;
   <div
     class="flex w-[14em] items-center gap-[0.3em] whitespace-nowrap"
     data-testid="piece-gauge"
     [attr.title]="gauge.name"
+    [class.order-last]="pictureOnly()"
   >
     <span
-      class="w-[0.85em] shrink-0 text-center text-[0.9em] leading-none text-white/80 [text-shadow:0_0.1em_0.2em_#000]"
+      class="shrink-0 text-center text-[0.9em] leading-none text-white/80 [text-shadow:0_0.1em_0.2em_#000]"
+      [class.w-[0.85em]]="!pictureOnly()"
+      [class.w-[2.5em]]="pictureOnly()"
+      [class.truncate]="pictureOnly()"
       >{{ gauge.initial }}</span
     >
     <span

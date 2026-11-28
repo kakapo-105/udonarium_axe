@@ -778,7 +778,7 @@ export class GameCharacterComponent {
   readonly hitFlash = this.resourceChanges.hitFlash;
 
   private readonly orbit = new PieceMultiAngleOrbit({
-    standsFlat: () => !this.isPoster() && this.tabletopService.mode2d(),
+    standsFlat: () => !this.pictureOnly() && !this.isPoster() && this.tabletopService.mode2d(),
     display: () => this.tabletopService.display(),
     identifier: () => this.gameCharacter()?.identifier,
     name: () => this.name(),
