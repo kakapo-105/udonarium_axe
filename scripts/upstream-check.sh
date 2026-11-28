@@ -24,8 +24,11 @@ if [ "${DRY_RUN:-}" != 1 ] &&
   exit 0
 fi
 
-git config user.name "${GIT_AUTHOR_NAME:-upstream-check}"
-git config user.email "${GIT_AUTHOR_EMAIL:-upstream-check@users.noreply.github.com}"
+# Through the environment, so a run on a working copy leaves its own git identity as it was.
+export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-upstream-check}"
+export GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-upstream-check@users.noreply.github.com}"
+export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
+export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 if git merge --no-commit --no-ff "$latest" >/dev/null 2>&1; then conflicted=''; else
   conflicted=$(git diff --name-only --diff-filter=U | grep -Ev "$REMOVED_WORKFLOWS" || true)
 fi
