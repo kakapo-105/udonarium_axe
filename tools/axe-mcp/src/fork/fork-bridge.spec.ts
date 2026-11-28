@@ -245,17 +245,36 @@ describe('ForkBridge', () => {
     expect(timeout).toBeGreaterThan(60_000);
   });
 
-  it('says prepared lines one at a time, waiting for each to be read', async () => {
+  it('whispers prepared lines one at a time to the same recipient, waiting for each to be read', async () => {
     const result = answerOf(
-      await bridge.call('chat_send', { tabId: 'MainTab', linesFile: 'lines.json', linesKey: 'opening' }, tab)
+      await bridge.call(
+        'chat_send',
+        { tabId: 'MainTab', linesFile: 'lines.json', linesKey: 'opening', to: '冒険者' },
+        tab
+      )
     );
     expect(calls.map((call) => call.args)).toEqual([
-      { tabId: 'MainTab', text: '港町へようこそ', style: 'scene' },
-      { tabId: 'MainTab', text: '潮の香りがする' },
+      { tabId: 'MainTab', text: '港町へようこそ', style: 'scene', to: '冒険者' },
+      { tabId: 'MainTab', text: '潮の香りがする', to: '冒険者' },
     ]);
     expect(slept).toHaveLength(1);
     expect(slept[0]).toBeGreaterThan(2000);
     expect(result['sent']).toHaveLength(2);
+  });
+
+  it('passes the recipient through for text and for every inline line', async () => {
+    const addressed = { tabId: 'MainTab', to: 'piece-id' };
+    await bridge.call('chat_send', { ...addressed, text: 'one line' }, tab);
+    await bridge.call(
+      'chat_send',
+      { ...addressed, lines: [{ text: 'first' }, { text: 'second', characterId: 'speaker-id' }] },
+      tab
+    );
+    expect(calls.map((call) => call.args)).toEqual([
+      { ...addressed, text: 'one line' },
+      { ...addressed, text: 'first' },
+      { ...addressed, text: 'second', characterId: 'speaker-id' },
+    ]);
   });
 
   it('stops at the first line the tab refuses, and says which', async () => {
