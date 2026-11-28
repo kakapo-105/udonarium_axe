@@ -18,6 +18,8 @@ import {
   pieceSourceOrigins,
 } from './piece-source';
 import { type ChatLine, readPreparedLines } from './prepared-lines';
+import { RoomZipPathError, roomZipSource } from './room-zip-path';
+import { saveRoomZip } from './room-zip-save';
 import {
   AudioLibrary,
   audioNotes,
@@ -75,7 +77,8 @@ export function lineGapMs(text: string, style?: string): number {
 
 function timeoutFor(command: string, args: Readonly<Record<string, unknown>>): number {
   if (command === 'table_create') return TABLE_CREATE_TIMEOUT_MS;
-  if (command === 'room_template_load' || command === 'image_place') return ROOM_TEMPLATE_TIMEOUT_MS;
+  if (command === 'room_template_load' || command === 'room_save' || command === 'image_place')
+    return ROOM_TEMPLATE_TIMEOUT_MS;
   if (command === 'bgm_play' || command === 'audio_restore' || command === 'table_set') return AUDIO_TIMEOUT_MS;
   if (command === 'vn_stage' && args['audios'] !== undefined) return AUDIO_TIMEOUT_MS;
   return DEFAULT_TIMEOUT_MS;
@@ -116,9 +119,9 @@ export function forkBridgeOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): 
 }
 
 /**
- * The fork's tools that read this machine's files before the tab can act: the bridge reads the
+ * The fork's tools that work with this machine's files: the bridge reads the
  * pictures, sounds, room templates, scenario lines and sheets they name, and hands the tab the
- * facade command with what it read, through the one tool the tab keeps for it.
+ * facade command with what it read, or writes the room ZIP the tab sends through that same tool.
  */
 export class ForkBridge {
   private readonly folders: TemplateFolders;
@@ -127,6 +130,7 @@ export class ForkBridge {
   private readonly sleep: (ms: number) => Promise<void>;
   /** When the last line said has been read, so the next is not put over it in novel mode. */
   private readByAt = 0;
+  private savingRoom = false;
 
   constructor(private readonly options: ForkBridgeOptions = {}) {
     this.folders = options.templates ?? {};
@@ -179,9 +183,26 @@ export class ForkBridge {
       });
     }
 
+    if (name === 'room_save') {
+      if (this.savingRoom) return reply(failure('CONFLICT', 'Another room save is in progress.'));
+      this.savingRoom = true;
+      try {
+        return reply(await saveRoomZip(folders, given, (command, args) => this.invoke(command, args, tab)));
+      } finally {
+        this.savingRoom = false;
+      }
+    }
+
     if (name === 'room_template_load') {
-      const { template, config, ...rest } = given;
-      const loaded = await loadTemplate(folders, library, String(template));
+      const { template, scenarioPath, config, ...rest } = given;
+      let source;
+      try {
+        source = roomZipSource(template, scenarioPath);
+      } catch (error) {
+        if (error instanceof RoomZipPathError) return reply(failure(error.code, error.message));
+        throw error;
+      }
+      const loaded = await loadTemplate(folders, library, source);
       if (!('room' in loaded)) return reply(loaded);
       warnings = loaded.warnings;
       if (loaded.notes) notes = { templateNotes: loaded.notes };

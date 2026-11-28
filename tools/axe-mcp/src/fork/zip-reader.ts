@@ -1,14 +1,13 @@
 import { inflateRawSync } from 'node:zlib';
 
+import { isRoomZipFileName } from './room-zip-path';
+
 /** The flat files of a zip, as a saved room keeps them: name to bytes. */
 export type ZipFiles = Map<string, Buffer>;
 
 const END_OF_DIRECTORY = 0x06054b50;
 const DIRECTORY_ENTRY = 0x02014b50;
 const LOCAL_ENTRY = 0x04034b50;
-/** A plain file name: no folders, no way out of the folder it is put in. */
-const FLAT_NAME = /^[^/\\:*?"<>|]+$/;
-
 /**
  * Reads the files at the top of a zip, as Udonarium saves a room (data.xml, config.xml and pictures
  * named by their SHA-256). Stored and deflated entries are read; files in folders are left out.
@@ -35,7 +34,7 @@ export function readZip(bytes: Buffer, maxFileBytes: number, maxTotalBytes: numb
     const local = bytes.readUInt32LE(at + 42);
     const name = bytes.subarray(at + 46, at + 46 + nameLength).toString(flags & 0x800 ? 'utf8' : 'latin1');
     at += 46 + nameLength + extraLength + commentLength;
-    if (!FLAT_NAME.test(name) || name === '.' || name === '..') continue;
+    if (!isRoomZipFileName(name)) continue;
     if (flags & 0x1) throw new RangeError('Encrypted zips are not supported.');
     if (size > maxFileBytes) throw new RangeError(`${name} in the zip is too large.`);
     total += size;
@@ -43,10 +42,15 @@ export function readZip(bytes: Buffer, maxFileBytes: number, maxTotalBytes: numb
     if (local + 30 > bytes.length || bytes.readUInt32LE(local) !== LOCAL_ENTRY)
       throw new RangeError('The zip is damaged.');
     const start = local + 30 + bytes.readUInt16LE(local + 26) + bytes.readUInt16LE(local + 28);
+    if (start + packed > bytes.length || (method === 0 && packed !== size))
+      throw new RangeError('The zip entry is damaged.');
     const data = bytes.subarray(start, start + packed);
     if (method === 0) files.set(name, Buffer.from(data));
-    else if (method === 8) files.set(name, inflateRawSync(data, { maxOutputLength: maxFileBytes }));
-    else throw new RangeError(`${name} in the zip uses a compression that is not supported.`);
+    else if (method === 8) {
+      const inflated = inflateRawSync(data, { maxOutputLength: Math.max(1, size) });
+      if (inflated.length !== size) throw new RangeError('The zip entry is damaged.');
+      files.set(name, inflated);
+    } else throw new RangeError(`${name} in the zip uses a compression that is not supported.`);
   }
   return files;
 }

@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -18,8 +21,8 @@ async function invoke(page: Page, command: string, args = {}, requestId: string 
     { command, args, requestId }
   );
 }
-async function ready(page: Page, seat: string) {
-  await page.goto(`/?automation=1&seat=${seat}`);
+async function ready(page: Page, seat: string, search = '') {
+  await page.goto(`/?automation=1&seat=${seat}${search}`);
   await expect(page.locator('textarea.chat-input')).toBeVisible({ timeout: 20000 });
   await page.evaluate((role) => window.__automationTest.prepare(role), seat === 'a' ? 'gm' : 'pl');
   await page.getByTestId('automation-enable').click();
@@ -141,6 +144,87 @@ test('a GM with the ownership limit off can conceal and reveal a player’s piec
   await expect.poll(position).toMatchObject({ name: 'concealed' });
   expect(await invoke(gm, 'piece_reveal', args)).toMatchObject({ ok: true });
   await expect.poll(position).toMatchObject({ name: 'table' });
+});
+
+test.describe('room ZIP persistence', () => {
+  test.use({ locale: 'ja-JP' });
+
+  test('MCP saves and reloads a room ZIP with tens of MiB of pictures', async ({ context, browser }, info) => {
+    test.slow();
+    buildBridgeIfStale();
+    const gm = await context.newPage();
+    await ready(gm, 'a', '&samples=0');
+    const images = await gm.evaluate(() => window.__automationTest.seedArchive());
+    const root = await mkdtemp(path.join(os.tmpdir(), 'axe-room-e2e-'));
+    const restored = await browser.newContext({ locale: 'ja-JP' });
+    const client = new Client({ name: 'e2e', version: '1' });
+    try {
+      await mkdir(path.join(root, 'campaign'));
+      const port = 47830 + info.parallelIndex;
+      await client.connect(
+        new StdioClientTransport({
+          command: 'node',
+          args: [BRIDGE, '--port', String(port), '--allow-origin', new URL(gm.url()).origin],
+          env: { UDONARIUM_TEMPLATE_DIR: root, UDONARIUM_SCENARIO_DIR: root },
+          stderr: 'ignore',
+        })
+      );
+      await closePanels(gm);
+      await openFabMenu(gm);
+      await gm.getByTestId('fab-ai-link').click();
+      const panel = gm.locator('ai-link-panel');
+      const portInput = panel.getByTestId('ai-link-port');
+      await portInput.fill(String(port));
+      await portInput.press('Tab');
+      await panel.getByTestId('ai-link-toggle').click();
+      await expect(panel.getByTestId('ai-link-state')).toHaveAttribute('data-state', 'connected', { timeout: 15000 });
+      await panel.getByTestId('ai-link-scope-write').check();
+
+      const tool = async (name: string, args: Record<string, unknown>) => {
+        const result = await client.callTool({ name, arguments: args }, undefined, { timeout: 90_000 });
+        const [first] = result.content as { type: string; text: string }[];
+        expect(result.isError, first?.text).toBeFalsy();
+        return JSON.parse(first.text);
+      };
+
+      const template = 'session';
+      const scenarioPath = 'campaign/checkpoint.zip';
+      const saved = await tool('room_save', { template });
+      expect(saved).toMatchObject({ path: 'session.zip', overwritten: false });
+      expect(saved.bytes).toBeGreaterThan(20 * 1024 * 1024);
+      expect((await stat(path.join(root, saved.path))).size).toBe(saved.bytes);
+      expect(await tool('room_save', { scenarioPath })).toMatchObject({ path: scenarioPath, overwritten: false });
+
+      for (const source of [{ template }, { scenarioPath }]) {
+        const loaded = await tool('room_template_load', source);
+        expect(loaded.pieces).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Archive piece 0' })]));
+        expect(JSON.stringify(loaded.sourceWarnings ?? [])).not.toMatch(/Picture .*left out/);
+      }
+
+      const page = await restored.newPage();
+      await page.goto(new URL('/?seat=restored&samples=0', gm.url()).href);
+      await whenAppReady(page);
+      await page.evaluate(() => window.__automationTest.prepare('gm'));
+      await closePanels(page);
+      await openFabMenu(page);
+      await page.getByTestId('fab-save-load').click();
+      const chooser = page.waitForEvent('filechooser');
+      await page.getByTestId('save-load-load').click();
+      page.once('dialog', (dialog) => dialog.accept());
+      await (await chooser).setFiles(path.join(root, scenarioPath));
+      await expect
+        .poll(() => page.evaluate(() => window.__automationTest.pieceNamed('Archive piece 0')), { timeout: 20_000 })
+        .toMatchObject({
+          owner: '',
+          place: 'concealed',
+        });
+      await expect.poll(() => page.evaluate((id) => window.__automationTest.imageState(id), images[0])).toBe(2);
+    } finally {
+      await client.close();
+      await restored.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
 test('two clients receive movement and chat, while the PL facade excludes private content', async ({ context }) => {

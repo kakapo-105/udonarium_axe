@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { type FacadeResult, failure } from './facade-result';
+import { resolveRoomZip, RoomZipPathError, type RoomZipSource } from './room-zip-path';
 import { readZip } from './zip-reader';
 
 /** As many pictures and sounds as the browser takes in one request. */
@@ -132,19 +133,30 @@ async function templateSource(root: string, name: string): Promise<string> {
   const zip = `${folder}${ZIP_SUFFIX}`;
   const found = await stat(zip).catch(() => null);
   if (!found?.isFile()) return folder;
-  const key = createHash('sha256').update(`${zip}|${found.size}|${found.mtimeMs}`).digest('hex').slice(0, 24);
-  const unpacked = path.join(os.tmpdir(), 'udonarium-axe-templates', key);
+  return unpackRoomZip(zip);
+}
+
+async function unpackRoomZip(zip: string): Promise<string> {
+  const found = await stat(zip);
+  if (found.size > MAX_ZIP_BYTES) throw new RangeError('The template ZIP is too large.');
+  const key = createHash('sha256')
+    .update(`${zip}|${found.size}|${found.mtimeMs}|${found.ctimeMs}|${found.ino}`)
+    .digest('hex')
+    .slice(0, 24);
+  const cache = path.join(os.tmpdir(), 'udonarium-axe-templates');
+  const unpacked = path.join(cache, key);
   if (await isDirectory(unpacked)) return unpacked;
   const files = readZip(await readFile(zip), MAX_ZIP_FILE_BYTES, MAX_ZIP_BYTES);
-  // Written beside and then moved, so a folder that is there is always whole.
-  const writing = `${unpacked}.${process.pid}.part`;
-  await rm(writing, { recursive: true, force: true });
-  await mkdir(writing, { recursive: true });
-  for (const [file, bytes] of files) await writeFile(path.join(writing, file), bytes);
-  await rename(writing, unpacked).catch(async (error: NodeJS.ErrnoException) => {
+  // Each concurrent reader writes into its own directory and publishes only a complete result.
+  await mkdir(cache, { recursive: true });
+  const writing = await mkdtemp(path.join(cache, `${key}.part-`));
+  try {
+    for (const [file, bytes] of files) await writeFile(path.join(writing, file), bytes, { flag: 'wx' });
+    await rename(writing, unpacked);
+  } catch (error) {
     await rm(writing, { recursive: true, force: true });
     if (!(await isDirectory(unpacked))) throw error;
-  });
+  }
   return unpacked;
 }
 
@@ -258,17 +270,27 @@ export class AudioLibrary {
 export async function loadTemplate(
   folders: TemplateFolders,
   library: AudioLibrary,
-  name: string
+  source: RoomZipSource
 ): Promise<LoadedTemplate | FacadeResult> {
-  if (!folders.templates)
-    return failure('NOT_READY', 'No templates folder is set. Start the MCP server with UDONARIUM_TEMPLATE_DIR.');
   let folder: string;
+  let scenarioParent: string | undefined;
+  const name = 'template' in source ? source.template : source.scenarioPath;
   try {
-    folder = await templateSource(folders.templates, name);
+    if ('scenarioPath' in source) {
+      const zip = await resolveRoomZip(folders, source);
+      if (!zip.exists) return failure('NOT_FOUND', `No room ZIP ${zip.relative}.`);
+      folder = await unpackRoomZip(zip.full);
+      scenarioParent = zip.parent;
+    } else {
+      if (!folders.templates)
+        return failure('NOT_READY', 'No templates folder is set. Start the MCP server with UDONARIUM_TEMPLATE_DIR.');
+      folder = await templateSource(folders.templates, source.template);
+    }
   } catch (error) {
-    if (error instanceof RangeError && error.message !== 'Bad template name.')
-      return failure('INVALID_ARGUMENT', `The template zip cannot be read: ${error.message}`);
-    return failure('INVALID_ARGUMENT', 'A template is named by its folder alone.');
+    if (error instanceof RoomZipPathError) return failure(error.code, error.message);
+    if (error instanceof RangeError)
+      return failure('INVALID_ARGUMENT', `The template ZIP cannot be read: ${error.message}`);
+    return failure('INVALID_ARGUMENT', 'The template source could not be read.');
   }
   let room: string | undefined;
   let config: string | undefined;
@@ -281,6 +303,7 @@ export async function loadTemplate(
     return failure('INVALID_ARGUMENT', error instanceof RangeError ? error.message : 'The template cannot be read.');
   }
   if (room === undefined) {
+    if (scenarioParent !== undefined) return failure('NOT_FOUND', `No data.xml in ${name}.`);
     const known = (await listTemplates(folders)).map((template) => template.name);
     return failure('NOT_FOUND', `No template ${name}. Templates: ${known.join(', ') || 'none'}.`);
   }
@@ -304,7 +327,7 @@ export async function loadTemplate(
   }
 
   const heard = new Set(HEARD.flatMap((pattern) => [...room.matchAll(pattern)].map((match) => match[1])));
-  const sounds = await library.entries([folder, ...(folders.audio ?? [])]);
+  const sounds = await library.entries([folder, ...(scenarioParent ? [scenarioParent] : []), ...(folders.audio ?? [])]);
   const audios: TemplateAudio[] = [];
   for (const identifier of heard) {
     const entry = sounds.find((sound) => sound.identifier === identifier);

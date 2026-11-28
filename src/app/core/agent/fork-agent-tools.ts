@@ -12,6 +12,8 @@ export const FORK_BRIDGE_COMMANDS = [
   'table_create',
   'character_create',
   'room_template_load',
+  'room_save',
+  'room_save_chunk',
 ] as const;
 
 /** The name of the tool the bridge hands those commands to the tab by. */

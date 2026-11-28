@@ -95,6 +95,35 @@ window.__automationTest = {
         .map((object) => ({ eventName: 'UPDATE_GAME_OBJECT', data: object.toContext(), sendFrom: peer.peerId })),
     });
   },
+  async seedArchive() {
+    const canvas = new OffscreenCanvas(640, 640);
+    const drawing = canvas.getContext('2d')!;
+    const image = drawing.createImageData(640, 640);
+    const pixels = new Uint8Array(image.data.buffer);
+    const images: string[] = [];
+    for (let index = 0; index < 18; index++) {
+      for (let start = 0; start < pixels.length; start += 65536)
+        crypto.getRandomValues(pixels.subarray(start, start + 65536));
+      for (let alpha = 3; alpha < pixels.length; alpha += 4) pixels[alpha] = 255;
+      drawing.putImageData(image, 0, 0);
+      const png = await canvas.convertToBlob({ type: 'image/png' });
+      // A saved picture keeps its PNG bytes when the filename carries its content hash.
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await png.arrayBuffer()));
+      const identifier = Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const file = new File([png], `${identifier}.png`, { type: png.type });
+      const stored = await ImageStorage.instance.addAsync(file);
+      if (!stored) throw new Error('Test picture was not stored.');
+      const piece = GameCharacter.create(`Archive piece ${index}`, 1, stored.identifier);
+      piece.owner = 'previous-player';
+      piece.location = { name: 'concealed', x: 50 * (index + 1), y: 50 };
+      images.push(stored.identifier);
+    }
+    return images;
+  },
+  pieceNamed(name: string) {
+    const found = ObjectStore.instance.getObjects(GameCharacter).find((piece) => piece.name === name);
+    return found ? { identifier: found.identifier, owner: found.owner, place: found.location.name } : null;
+  },
   position(id: string) {
     return ObjectStore.instance.get<GameCharacter>(id)?.location;
   },
@@ -159,6 +188,8 @@ declare global {
       prepare(role: PeerRole): void;
       seed(): { pieceId: string; hiddenId: string; tabId: string };
       snapshot(): void;
+      seedArchive(): Promise<string[]>;
+      pieceNamed(name: string): { identifier: string; owner: string; place: string } | null;
       position(id: string): unknown;
       messages(id: string): string[];
       imageState(identifier: string): number | null;

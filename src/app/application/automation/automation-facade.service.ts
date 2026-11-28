@@ -35,6 +35,7 @@ import {
   ResourceChange,
 } from '@axe/application/automation/piece-command.service';
 import { RangeCommandService, RangePlace } from '@axe/application/automation/range-command.service';
+import { RoomArchiveCommandService } from '@axe/application/automation/room-archive-command.service';
 import { RoomPrepCommandService } from '@axe/application/automation/room-prep-command.service';
 import { RoomTemplateCommandService } from '@axe/application/automation/room-template-command.service';
 import { SessionCommandService } from '@axe/application/automation/session-command.service';
@@ -113,6 +114,8 @@ const ROOM_PREP_WRITES: readonly AutomationCommand[] = [
   'chat_tab_create',
   'note_create',
   'room_template_load',
+  'room_save',
+  'room_save_chunk',
   'room_mode_set',
   'bgm_play',
   'audio_restore',
@@ -255,7 +258,7 @@ function waitSecondsOf(value: unknown): number {
 function timeoutFor(request: AutomationRequest): number {
   if (request.command === 'table_create') return TABLE_CREATE_TIMEOUT_MS;
   if (
-    ['room_template_load', 'bgm_play', 'audio_restore', 'table_set', 'vn_stage', 'image_place'].includes(
+    ['room_template_load', 'room_save', 'bgm_play', 'audio_restore', 'table_set', 'vn_stage', 'image_place'].includes(
       request.command
     )
   )
@@ -386,6 +389,7 @@ export class AutomationFacadeService {
   private readonly pieceCommands = inject(PieceCommandService);
   private readonly chatWait = inject(ChatWaitService);
   private readonly roomPrep = inject(RoomPrepCommandService);
+  private readonly roomArchive = inject(RoomArchiveCommandService);
   private readonly roomTemplates = inject(RoomTemplateCommandService);
   private readonly sharedFocus = inject(SharedFocusService);
   private readonly exploration = inject(ExplorationCommandService);
@@ -441,6 +445,7 @@ export class AutomationFacadeService {
       this.remembered.clear();
       this.calls = [];
       this.chatWait.reset();
+      this.roomArchive.clear();
     }
   }
 
@@ -1553,6 +1558,12 @@ export class AutomationFacadeService {
         if (booleanOf(a['dryRun'], 'dryRun')) return { title: request.title, dryRun: true };
         return this.roomPrep.createNote(request);
       }
+      case 'room_save':
+        onlyKeys(a, []);
+        return this.roomArchive.start(request.sessionId, guard);
+      case 'room_save_chunk':
+        onlyKeys(a, ['id', 'offset']);
+        return this.roomArchive.chunk(request.sessionId, textArgument(a['id'], 36), numberArgument(a['offset']), guard);
       case 'room_template_load': {
         onlyKeys(a, ['room', 'tables', 'presets', 'config', 'audioTags', 'images', 'audios', 'adopt']);
         return this.roomTemplates.load(

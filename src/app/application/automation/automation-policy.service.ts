@@ -107,7 +107,7 @@ export class AutomationPolicyService {
   }
   /** Only the game master puts things out of sight and brings them back, as in the table's own menus. */
   requireGameMaster(): void {
-    if (!this.role.canSeeHidden()) fail('FORBIDDEN', 'Only the game master can put pieces out of sight.');
+    if (!this.role.canSeeHidden()) fail('FORBIDDEN', 'Only the game master can run this command.');
   }
   /**
    * Whether what a piece carries may be managed across the table, as the buff manager lets anyone at
