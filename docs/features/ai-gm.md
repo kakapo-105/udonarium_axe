@@ -74,6 +74,7 @@ AIの行（`by_ai`）・システムの行・AIの席の人（人のGM）の行�
 
 - モデルはClaude Opus 5.5（初めの値）・Sonnet 5.5・Haiku 5.5。思考は`adaptive`、`output_config.effort`は**考える深さ**を`low`・`medium`・`high`に当てて必ず送る。`max_tokens`は16000
 - 道具は`AGENT_TOOLS`から`wait_for_events`を除いた分（起きたことは番の始めに渡す）と、ブリッジだけの`update_notes`。JSON Schemaをそのまま渡し、`eager_input_streaming`を付ける。入力はタブの`AgentToolRunner`が確かめ、`update_notes`はブリッジが`checkAgentInput`で確かめる
+- AI GMは`room_save`で部屋を保存し、`room_template_load`でテンプレートとして取り込める。保存先の指定は[AI連携の道具一覧](../../website/manual/ai-link-reference.md#gmの道具)を参照。所有物への限定がオフのGMは、取り込んだコマやメモも`adopt`を指定せず操作できる
 - AI GMは`room_mode_set`でココフォリアモードを切り替えられる。モード中も`table_view`で自動の視点に3Dを推奨できる
 - systemは手引き`GM_GUIDE`（`CHAT_SYNTAX_GUIDE`を含む）と、人の指示とメモ。後ろのブロックに1時間のキャッシュの印を付け、会話の末尾はリクエストの上の`cache_control`（自動のキャッシュ、5分）に任せる
 - 番ごとにuserの行を1つ足し、理由とイベントのJSONを1行ずつ書く。GMからの一言と、動いている間に変えた指示とメモは`role: "system"`の行で足す。プレイヤーの発言はsystemの行と別の経路で届く

@@ -49,6 +49,8 @@ Axeのタブ（つないだ席の権限で実行する）
 - **チャットとダイス** — `send_chat`は入力欄と同じ`ChatSendService.send`を通るので、チャットの特殊記法がそのまま効く。ダイスの式なら`diceRolled$`で行ごとの答えを3秒まで待って一緒に返し、間に合わなければ振り直さないよう添え書きを付ける（遅れた答えは`wait_for_events`に届く）。コマとして話す行はそのコマのシートを参照し、リソースも変えるので、`as`に渡せるのは席がシートを開けるコマだけ。`to`にコマの名前を渡すと、そのコマのオーナーの席への秘話になり、ほかの席がオーナーでないコマは断る。手番のコマンドに本文を続けた行は断る（本文は手番が動いたあとに非同期で送られ、AIの印が付かないため）。`roll_dice`は、ダイスボットが振れない式なら送る前に断る。シークレットは、ダイスボットがすでにシークレットと読む式でなければ頭に`S`を付ける
 - **コマとシート** — `move_piece`は`PieceStepService.step`（ドラッグと同じ着地）。`change_resource`は`:HP-5`のような行をそのコマとして送り、値が変わるのを待って前と後を返す（`ResourceEditProcessor`の記録と秘匿にそのまま乗る）。シートの値を読み書きする道具（`change_resource`・`set_sheet_value`）は、その席がシートを開けるコマ（`AgentViews.sheetOpen`）にだけ効き、`add_buff`・`remove_buff`は、バフを隠したコマにはGMの席でだけ効く。`advance_turn`の`next_round`は`TurnOrderService.advanceRound({ ask: false })`で、未行動のコマがいても確認を出さずに進める（画面の前に人がいないため）
 - **GMの道具** — `fire_effect`はエフェクトの対象数の上限（`targetLimit`）までのコマに撃ち、残りを`not_hit`で返す。マス撃ちは`EffectCastService.fireAt`（コマのいない的）。`switch_table`はGMの切り替えと同じく卓のBGMとカットインも出す。`place_range`の`facing`は北から時計回りの角度で、射程の`rotate`は`facing - 90`（`rotate`の0は東向き）
+- **部屋ZIP** — GMの`room_save`は、保存メニューと同じファイルをZIPにする。ブリッジはタブから4 MiBずつBase64で受け取り、全体がそろってから保存先に公開する。上限はZIP本体で128 MiB。モデルには相対パス、バイト数、上書きの有無だけを返す
+- **所有権** — `PieceCommandService.own()`では、GMの席で`automationOwnedOnly`がオフなら、伏せたコマやメモも持ち主を問わず操作できる。PLと限定オンのGMには自身の所有物だけを許す
 - **ココフォリアモード** — GMは`room_mode_set`で部屋設定を切り替え、`table_view`でテーブルの視点を推奨できる。`view_get`はその席でのモードの適用状態と視点を返す
 
 ## 起きたこと

@@ -6,6 +6,9 @@
 
 ### ✨ Features
 
+* **mcp:** save room ZIPs to the template or scenario folder and load scenario ZIPs as templates
+* **mcp:** let GMs edit all pieces and notes when the room ownership limit is off
+
 * **tabletop:** honor explicit 2D and 3D recommendations for automatic views in CCFOLIA mode
 * **mcp:** let the game master toggle CCFOLIA mode for the room with `room_mode_set`
 * **character:** show names and resource bars below pieces in CCFOLIA mode
