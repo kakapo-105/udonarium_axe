@@ -52,6 +52,8 @@ facadeを呼ぶだけで、Node側の処理がないもの。`application/automa
 `switch_list` `switch_set` `ambience_list` `ambience_set` `range_list` `range_set` `view_focus` `table_view`
 `chat_tab_create` `note_create`
 
+移行後に追加した`room_mode_set`も、この経路で部屋のココフォリアモードを切り替える。
+
 `turn_set` / `character_update` / `range_set`は上流の`advance_turn` / `change_resource`・`set_sheet_value` / `place_range`・`remove_range`
 と一部重なるが、フォークのほうができることが多いので残す。
 

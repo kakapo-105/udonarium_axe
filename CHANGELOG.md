@@ -6,6 +6,8 @@
 
 ### ✨ Features
 
+* **tabletop:** honor explicit 2D and 3D recommendations for automatic views in CCFOLIA mode
+* **mcp:** let the game master toggle CCFOLIA mode for the room with `room_mode_set`
 * **character:** show names and resource bars below pieces in CCFOLIA mode
 * **tabletop:** keep the 2D CCFOLIA camera north-up while allowing pan and zoom
 * **tabletop:** add a shared CCFOLIA mode for the view, menus, and character pieces
