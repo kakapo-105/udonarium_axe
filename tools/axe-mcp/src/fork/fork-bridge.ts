@@ -464,7 +464,7 @@ export class ForkBridge {
       if (given['dryRun'] !== true) await this.waitForReading();
       return reply(await this.invoke('chat_send', given, tab));
     }
-    const { lines, linesFile, linesKey, tabId, dryRun, ...rest } = given;
+    const { lines, linesFile, linesKey, tabId, dryRun, to, ...rest } = given;
     if (Object.keys(rest).length > 0 || (fromFile && lines !== undefined))
       return reply(
         failure('INVALID_ARGUMENT', 'Give lines, linesFile, or text with characterId and style: one of them.')
@@ -481,7 +481,11 @@ export class ForkBridge {
     if (dryRun !== true) await this.waitForReading();
     for (const [index, line] of list.entries()) {
       if (index > 0 && dryRun !== true) await this.sleep(lineGapMs(list[index - 1].text, list[index - 1].style));
-      const result = await this.invoke('chat_send', { tabId, ...line, ...(dryRun === true ? { dryRun } : {}) }, tab);
+      const result = await this.invoke(
+        'chat_send',
+        { tabId, ...line, to, ...(dryRun === true ? { dryRun } : {}) },
+        tab
+      );
       if (!result.ok) return answer({ sent, failed: { index, error: result.error }, ...told });
       sent.push(result.data);
     }

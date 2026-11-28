@@ -117,24 +117,27 @@ export class ChatWaitService {
    * The dice bot's answers that came into the tab since `before` was taken, handed over at once so a later wait does not
    * repeat them. Answers arrive a moment after the line is said, so this waits for the first and then for quiet; a line
    * with no dice in it (`text`, under the game system's `commandPattern` when given) is not waited for at all. The
-   * answer to a secret roll comes back too, marked `secret`, being the roller's own.
+   * answer to a secret roll comes back too, marked `secret`, being the roller's own. For a whisper,
+   * only the seat's own rolls addressed to that recipient count.
    */
   async rollsSince(
     tab: ChatTab,
     before: ReadonlySet<string>,
     text: string,
     guard: () => void,
-    commandPattern?: RegExp | null
+    commandPattern?: RegExp | null,
+    whisperTo?: string
   ) {
     if (!isRollLine(text, commandPattern)) return [];
-    // A secret roll is answered to its roller alone; automation said the line, so the answer is its own to read.
     const answers = () =>
       tab.chatMessages.filter(
         (m) =>
           !before.has(m.identifier) &&
           !this.handed.has(m.identifier) &&
           m.isDicebot &&
-          (isPublicMessage(m) || (m.isSecret && m.isSendFromSelf && m.isDisplayable))
+          (whisperTo === undefined
+            ? isPublicMessage(m) || (m.isSecret && m.isSendFromSelf && m.isDisplayable)
+            : m.isSendFromSelf && m.sendTo.includes(whisperTo))
       );
     const started = Date.now();
     let count = 0;

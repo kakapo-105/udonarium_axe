@@ -209,10 +209,11 @@ test.describe('the AI game master', () => {
       await panel.getByTestId('ai-gm-instructions').fill('舞台は港町。口調は穏やかに');
       await panel.getByTestId('ai-gm-instructions').blur();
 
-      // Started, it opens the session at once, speaking for everyone to see, marked as the AI's.
+      // Started, it opens the session at once with a public line.
       await panel.getByTestId('ai-gm-start').click();
       const opened = page.locator('chat-tab chat-message').filter({ hasText: 'ようこそ、冒険者たち' });
-      await expect(opened.getByTestId('chat-message-ai')).toBeAttached({ timeout: 15000 });
+      await expect(opened).toBeAttached({ timeout: 15000 });
+      await expect(opened.getByTestId('chat-message-ai')).toHaveCount(0);
       await expect(panel.getByTestId('ai-gm-aside').first()).toContainText('場面を進めました');
       await expect(state).toHaveAttribute('data-state', 'waiting');
       await expect(panel.getByTestId('ai-gm-spent')).toContainText('$');
@@ -221,7 +222,7 @@ test.describe('the AI game master', () => {
       await panel.getByTestId('ai-gm-direction').fill('ゴブリンを出して');
       await panel.getByTestId('ai-gm-nudge').click();
       const goblin = page.locator('chat-tab chat-message').filter({ hasText: '茂みからゴブリンが現れた！' });
-      await expect(goblin.getByTestId('chat-message-ai')).toBeAttached({ timeout: 15000 });
+      await expect(goblin).toBeAttached({ timeout: 15000 });
       await expect(page.locator('chat-tab chat-message').filter({ hasText: 'ゴブリンを出して' })).toHaveCount(0);
 
       await panel.getByTestId('ai-gm-stop').click();
@@ -302,10 +303,10 @@ test.describe('the AI game master', () => {
       expect(answerOf(await opening)).toMatchObject({ turn: true, instructions: '舞台は港町。口調は穏やかに' });
       await expect(state).toHaveAttribute('data-state', 'thinking');
 
-      // It speaks for everyone to see, marked as the AI's, and keeps its notebook where the panel shows it.
+      // It speaks in public and keeps its notebook where the panel shows it.
       answerOf(await client.callTool({ name: 'send_chat', arguments: { text: 'ようこそ、冒険者たち' } }));
       const opened = page.locator('chat-tab chat-message').filter({ hasText: 'ようこそ、冒険者たち' });
-      await expect(opened.getByTestId('chat-message-ai')).toBeAttached({ timeout: 15000 });
+      await expect(opened).toBeAttached({ timeout: 15000 });
       answerOf(await client.callTool({ name: 'update_notes', arguments: { notes: '一行は港に着いた' } }));
       await expect(panel.getByTestId('ai-gm-notes')).toHaveValue('一行は港に着いた');
 
@@ -374,7 +375,7 @@ test.describe('the AI game master', () => {
 
       await panel.getByTestId('ai-gm-start').click();
       const opened = page.locator('chat-tab chat-message').filter({ hasText: '港へようこそ' });
-      await expect(opened.getByTestId('chat-message-ai')).toBeAttached({ timeout: 15000 });
+      await expect(opened).toBeAttached({ timeout: 15000 });
       await expect(panel.getByTestId('ai-gm-aside').first()).toContainText('場面を進めました');
       await expect(state).toHaveAttribute('data-state', 'waiting');
       // No price was told for the model, so what it used is told in tokens.
@@ -384,7 +385,7 @@ test.describe('the AI game master', () => {
       await panel.getByTestId('ai-gm-direction').fill('船を出して');
       await panel.getByTestId('ai-gm-nudge').click();
       const ship = page.locator('chat-tab chat-message').filter({ hasText: '霧の中から船が現れた！' });
-      await expect(ship.getByTestId('chat-message-ai')).toBeAttached({ timeout: 15000 });
+      await expect(ship).toBeAttached({ timeout: 15000 });
 
       await panel.getByTestId('ai-gm-stop').click();
       await expect(state).toHaveAttribute('data-state', 'asked');

@@ -339,14 +339,14 @@ describe('AutomationFacadeService', () => {
     error(await call('chat_read_recent', { tabId: tab.identifier }), 'NOT_FOUND');
     error(await call('chat_send', { tabId: tab.identifier, text: 'hello' }), 'NOT_FOUND');
   });
-  it('marks a line said for the AI link as the AI’s, and a line said for anyone else as the seat’s', async () => {
+  it('sends unmarked lines through automation both with and without the AI link', async () => {
     const said = async () => {
       const result = await call('chat_send', { tabId: tab.identifier, text: 'hello' });
       const { identifier } = (result as { data: { identifier: string } }).data;
       return store.get<ChatMessage>(identifier);
     };
     expect((await said())?.isByAi).toBe(false);
-    expect((await policy.throughAiLink(said))?.isByAi).toBe(true);
+    expect((await policy.throughAiLink(said))?.isByAi).toBe(false);
     expect(policy.viaAiLink).toBe(false);
   });
   it('respects tab speaking permissions and prevents command scope escalation', async () => {
@@ -363,6 +363,56 @@ describe('AutomationFacadeService', () => {
     expect((await call('chat_send', { tabId: tab.identifier, characterId: piece.identifier, text: ':HP-5' })).ok).toBe(
       true
     );
+  });
+
+  it.each(['name', 'identifier'] as const)('whispers to the owner of a piece addressed by %s', async (key) => {
+    const owner = new PeerCursor();
+    owner.name = 'Player';
+    owner.userId = 'recipient-user';
+    owner.initialize();
+    const recipient = GameCharacter.create('Recipient', 1, '');
+    recipient.owner = owner.userId;
+    recipient.location = { name: 'table', x: 100, y: 50 };
+    const args = { tabId: tab.identifier, text: 'Keep this to yourself.', to: recipient[key] };
+    const result = await call('chat_send', key === 'identifier' ? { ...args, characterId: piece.identifier } : args);
+
+    expect(result.ok).toBe(true);
+    const [message] = tab.chatMessages;
+    expect(message.sendTo).toEqual([owner.userId]);
+    expect(message.isDisplayableTo(owner.userId)).toBe(true);
+    expect(message.isDisplayableTo('another-user')).toBe(false);
+  });
+
+  it.each(['', 'operator', 'absent-user'])('refuses a whisper when the piece owner is %j', async (owner) => {
+    piece.owner = owner;
+    const args = { tabId: tab.identifier, text: 'Keep this to yourself.', to: piece.identifier };
+    for (const dryRun of [true, false]) {
+      const result = await call('chat_send', { ...args, dryRun });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'INVALID_ARGUMENT', message: expect.stringContaining('would reach nobody') },
+      });
+    }
+    expect(tab.chatMessages).toHaveLength(0);
+  });
+
+  it('returns its own dice answer to a whispered roll', async () => {
+    const waiter = TestBed.inject(ChatWaitService);
+    const before = waiter.linesOf(tab);
+    const answer = {
+      from: 'System-BCDice',
+      originFrom: Network.peerContext.userId,
+      tag: 'system',
+      dicebot: JSON.stringify({ system: 'DiceBot', faces: [], outcome: 'success' }),
+    };
+    setTimeout(() => {
+      tab.addMessage({ ...answer, text: 'public dice' });
+      tab.addMessage({ ...answer, originFrom: 'other-user', to: 'recipient-user', text: 'other seat’s dice' });
+      tab.addMessage({ ...answer, to: 'recipient-user', text: 'whispered dice' });
+    }, 100);
+
+    const rolls = await waiter.rollsSince(tab, before, '2d6', () => {}, null, 'recipient-user');
+    expect(rolls).toEqual([expect.objectContaining({ text: 'whispered dice' })]);
   });
   it('changes several resources of the speaking piece in one line, but never with talk mixed in', async () => {
     policy.setScope('edit_resource', true);

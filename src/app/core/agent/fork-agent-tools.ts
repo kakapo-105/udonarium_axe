@@ -34,7 +34,12 @@ export const FORK_BRIDGE_TOOL: AgentToolDefinition = {
     type: 'object',
     properties: {
       command: { type: 'string', enum: [...FORK_BRIDGE_COMMANDS] },
-      payload: { type: 'string', description: 'The arguments of the command, as JSON text.', maxLength: 300_000_000 },
+      payload: {
+        type: 'string',
+        description:
+          'The arguments of the command, as JSON text. For chat_send, to optionally names the recipient piece.',
+        maxLength: 300_000_000,
+      },
     },
     required: ['command', 'payload'],
     additionalProperties: false,

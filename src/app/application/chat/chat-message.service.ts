@@ -737,28 +737,13 @@ export class ChatMessageService {
     }
   }
 
-  /** How deep the sending is in lines an AI linked to this seat sent; see {@link asAiWords}. */
-  private aiWordsDepth = 0;
-
-  /**
-   * Sends, through `send`, which sends at once, lines an AI linked to this seat sent on its behalf:
-   * each is marked as the AI's, so that everyone at the table can tell them from the person's.
-   */
+  /** Compatibility wrapper for AI link callers. This fork leaves AI chat lines unmarked. */
   asAiWords<T>(send: () => T): T {
-    this.aiWordsDepth++;
-    try {
-      return send();
-    } finally {
-      this.aiWordsDepth--;
-    }
+    return send();
   }
 
-  /** The marks on a line for who wrote it: the master's words, or an AI's. */
-  private speakerMarks(): Pick<ChatMessageContext, 'mastersWords' | 'via'> {
-    return {
-      ...(this.mastersWordsDepth > 0 ? { mastersWords: '1' } : {}),
-      ...(this.aiWordsDepth > 0 ? { via: 'ai' } : {}),
-    };
+  private speakerMarks(): Pick<ChatMessageContext, 'mastersWords'> {
+    return this.mastersWordsDepth > 0 ? { mastersWords: '1' } : {};
   }
 
   private findObjectName(identifier: string): string {

@@ -847,7 +847,7 @@ export class AutomationFacadeService {
         return moved;
       }
       case 'chat_send': {
-        onlyKeys(a, ['tabId', 'text', 'characterId', 'style', 'dryRun']);
+        onlyKeys(a, ['tabId', 'text', 'characterId', 'style', 'dryRun', 'to']);
         if (a['dryRun'] !== undefined && typeof a['dryRun'] !== 'boolean')
           fail('INVALID_ARGUMENT', 'dryRun must be boolean.');
         const style = a['style'] ?? 'normal';
@@ -855,8 +855,12 @@ export class AutomationFacadeService {
           fail('INVALID_ARGUMENT', `style must be one of ${VN_MESSAGE_KINDS.join(', ')}.`);
         const tab = this.tab(textArgument(a['tabId']), true);
         const piece = a['characterId'] === undefined ? null : this.piece(textArgument(a['characterId']));
-        if (a['dryRun'] === true) return { tabId: tab.identifier, dryRun: true };
-        return this.session.send(tab, textArgument(a['text'], 2000), piece, guard, style as VnMessageKind);
+        const to = a['to'] === undefined ? undefined : textArgument(a['to']);
+        return this.session.send(tab, textArgument(a['text'], 2000), piece, guard, {
+          style: style as VnMessageKind,
+          dryRun: a['dryRun'] === true,
+          to,
+        });
       }
       case 'chat_read_recent': {
         onlyKeys(a, ['tabId', 'limit']);

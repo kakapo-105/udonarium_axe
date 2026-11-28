@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { fail } from '@axe/application/automation/automation-contract';
 import { AutomationImage, AutomationImageService } from '@axe/application/automation/automation-image.service';
 import { AutomationPolicyService } from '@axe/application/automation/automation-policy.service';
@@ -53,6 +54,7 @@ export class SessionCommandService {
   private readonly plan = inject(MovePlanService);
   private readonly triggers = inject(TriggerFireService);
   private readonly chat = inject(ChatMessageService);
+  private readonly views = inject(AgentViews);
   private readonly policy = inject(AutomationPolicyService);
   private readonly macro = inject(CharacterMacroService);
   private readonly chatWait = inject(ChatWaitService);
@@ -212,44 +214,71 @@ export class SessionCommandService {
     };
   }
 
-  /**
-   * Says a line in a tab, as yourself or a piece. `style` stages it as narration, a place heading or a
-   * scene heading, as picking that kind in the chat input does, so it stands out in the log and in
-   * novel mode.
-   */
-  /** Says a line as the seat says it, marked as the AI's when the AI link asked for it. */
+  /** Runs the upstream AI link wrapper for lines sent through the link. */
   private asSpeaker<T>(say: () => T): T {
     return this.policy.viaAiLink ? this.chat.asAiWords(say) : say();
   }
 
+  /** Resolves a visible piece by id or shown name and finds its owner at another seat. */
+  private whisperRecipient(reference: string): PeerCursor {
+    const wanted = reference.trim();
+    const pieces = this.views.visiblePieces();
+    const byId = pieces.find((piece) => piece.identifier === wanted);
+    const matches = byId ? [byId] : pieces.filter((piece) => this.views.nameOf(piece) === wanted);
+    if (matches.length === 0) fail('NOT_FOUND', `There is no visible piece named ${wanted}.`);
+    if (matches.length > 1) {
+      const ids = matches.slice(0, 10).map((piece) => piece.identifier);
+      fail('INVALID_ARGUMENT', `Several pieces are named ${wanted}: give one of their ids (${ids.join(', ')}).`);
+    }
+    const owner = PeerCursor.findByUserId(matches[0].owner);
+    if (!owner || owner.userId === PeerCursor.myCursor?.userId) {
+      fail(
+        'INVALID_ARGUMENT',
+        `No other seat here owns ${this.views.nameOf(matches[0])}, so a whisper to it would reach nobody.`
+      );
+    }
+    return owner;
+  }
+
+  /** Says a line as the seat or a piece, optionally as a whisper or with a novel mode style. */
   async send(
     tab: ChatTab,
     text: string,
     character: GameCharacter | null,
     guard: () => void,
-    style: VnMessageKind = 'normal'
+    { style, to, dryRun }: { style: VnMessageKind; to?: string; dryRun: boolean }
   ) {
     // Rolled under the system a person's line would be: the piece's, else the room's default.
-    const gameSystem = await DiceBot.loadGameSystemAsync(
-      character ? this.macro.gameTypeFor(character) : this.macro.gameTypeForSelf()
-    );
+    const gameSystem = dryRun
+      ? null
+      : await DiceBot.loadGameSystemAsync(character ? this.macro.gameTypeFor(character) : this.macro.gameTypeForSelf());
     // Loading dice code yields to the UI; permissions may have been withdrawn in the meantime.
     guard();
     if (this.store.get(tab.identifier) !== tab || (character && this.store.get(character.identifier) !== character)) {
       fail('CONFLICT', 'The speaker or chat tab was replaced while preparing the message.');
     }
+    const recipient = to === undefined ? undefined : this.whisperRecipient(to);
+    if (dryRun) return { tabId: tab.identifier, dryRun: true };
+    const sendTo = recipient?.identifier;
     const before = this.chatWait.linesOf(tab);
     const message = this.chatWait.said(() =>
       this.asSpeaker(() => {
         const said = character
-          ? this.macro.send(character, text, { tab, gameSystem, targets: [] })
-          : this.chat.sendMessage(tab, text, gameSystem, PeerCursor.myCursor.identifier);
+          ? this.macro.send(character, text, { tab, gameSystem, targets: [], sendTo })
+          : this.chat.sendMessage(tab, text, gameSystem, PeerCursor.myCursor.identifier, sendTo);
         if (said && style !== 'normal') said.vnEmote = encodeVnEmote({ ...VN_EMOTE_DEFAULT, kind: style });
         return said;
       })
     );
     if (!message) fail('NOT_READY', 'Chat is not ready.');
-    const rolls = await this.chatWait.rollsSince(tab, before, message.text, guard, gameSystem?.COMMAND_PATTERN);
+    const rolls = await this.chatWait.rollsSince(
+      tab,
+      before,
+      message.text,
+      guard,
+      gameSystem?.COMMAND_PATTERN,
+      recipient?.userId
+    );
     return { identifier: message.identifier, tabId: tab.identifier, ...(rolls.length > 0 ? { rolls } : {}) };
   }
 
