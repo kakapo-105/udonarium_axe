@@ -246,10 +246,12 @@ export class GameTableGestureService {
    */
   setTransform(tX: number, tY: number, tZ: number, rX: number, rY: number, rZ: number): void {
     this.stopGlide();
-    if (this.tiltLocked) {
+    const northUp = this.tabletopService.ccfoliaFlatView();
+    if (this.tiltLocked || northUp) {
       rX = -this.viewRotateX;
       rY = -this.viewRotateY;
     }
+    if (northUp) rZ = -this.viewRotateZ;
     this.viewRotateX += rX;
     this.viewRotateY += rY;
     this.viewRotateZ += rZ;

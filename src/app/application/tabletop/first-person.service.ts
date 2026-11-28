@@ -9,6 +9,7 @@ import { PieceLinksService } from '@axe/application/tabletop/piece-links.service
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
+import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { FirstPersonPreferenceService } from '@axe/application/ui/first-person-preference.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -89,6 +90,7 @@ export class FirstPersonService {
     return TableSelecter.instance;
   }
   private readonly preference = inject(FirstPersonPreferenceService);
+  private readonly tabletop = inject(TabletopService);
   private readonly vision = inject(VisionService);
   private readonly moveRange = inject(MoveRangeService);
   private readonly movePlan = inject(MovePlannerService);
@@ -141,6 +143,7 @@ export class FirstPersonService {
   });
 
   readonly target = computed<FirstPersonTarget | null>(() => {
+    if (this.tabletop.ccfoliaFlatView()) return null;
     const table = this.table();
     if (!table) return null;
     return firstPersonTarget(
@@ -457,6 +460,7 @@ export class FirstPersonService {
   }
 
   enterSeat(identifier: string): void {
+    if (this.tabletop.ccfoliaFlatView()) return;
     this.preference.choose(identifier);
   }
 

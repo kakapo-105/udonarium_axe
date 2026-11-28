@@ -197,9 +197,10 @@ export class GameCharacterMenuService {
         onToggleTarget: () => this.pieceTarget.toggle(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
         onShowEveryone: this.rolePermission.isGameMaster() ? () => void this.sharedFocus.showPiece(char) : undefined,
-        onViewFirstPerson: this.firstPerson.canLookOutOf(char)
-          ? () => this.firstPerson.enterSeat(char.identifier)
-          : undefined,
+        onViewFirstPerson:
+          !this.tabletopService.ccfoliaFlatView() && this.firstPerson.canLookOutOf(char)
+            ? () => this.firstPerson.enterSeat(char.identifier)
+            : undefined,
         onMeasureFrom: this.rolePermission.canEditTabletop() ? () => this.ruler.startFrom(char) : undefined,
         onShareFirstPerson:
           this.firstPerson.isGameMaster() &&
@@ -212,7 +213,9 @@ export class GameCharacterMenuService {
             ? () => this.firstPerson.share(null)
             : undefined,
         onFollowFromBehind:
-          this.firstPerson.canLookOutOf(char) && !this.thirdPerson.isFollowing(char.identifier)
+          !this.tabletopService.ccfoliaFlatView() &&
+          this.firstPerson.canLookOutOf(char) &&
+          !this.thirdPerson.isFollowing(char.identifier)
             ? () => this.thirdPerson.follow(char.identifier)
             : undefined,
         onStopFollowing: this.thirdPerson.isFollowing(char.identifier) ? () => this.thirdPerson.stop() : undefined,

@@ -115,6 +115,8 @@ export class TabletopService {
   });
   /** The room mode applies only on screens that do not use the tabletop display preset. */
   readonly ccfoliaModeActive = computed(() => this.ccfoliaModeEnabled() && !usesTabletopModeSettings(this.display()));
+  /** The CCFOLIA board stays north-up while this seat uses the flat view. */
+  readonly ccfoliaFlatView = computed(() => this.ccfoliaModeActive() && this.mode2d());
   /** Perspective is only ever dropped for a table being looked straight down on. */
   readonly orthographicProjection: Signal<boolean> = computed(
     () => this.mode2d() && this.display().orthographicProjection

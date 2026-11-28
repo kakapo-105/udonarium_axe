@@ -26,6 +26,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { Party } from '@axe/domain/party/party';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
@@ -353,6 +354,55 @@ describe('GameTableComponent', () => {
       component.currentTable.name = '机';
       await fixture.whenStable();
       expect(component.gestureService.viewRotateZ).toBe(15);
+    });
+
+    it('holds only the flat CCFOLIA view north-up, while allowing pan and zoom', async () => {
+      const config = Config.instance;
+      const changes = TestBed.inject(ObjectChangeService);
+      const seatView = TestBed.inject(ViewModePreferenceService);
+      const gesture = component.gestureService;
+      const camera = TestBed.inject(TableCameraService);
+      component.currentTable.mode2d = true;
+      await fixture.whenStable();
+      gesture.setTransform(0, 0, 0, 0, 0, 27);
+      expect(gesture.viewRotateZ).toBe(27);
+
+      try {
+        config.ccfoliaMode = true;
+        changes.notifyChanged(config.identifier);
+        await fixture.whenStable();
+        await nextFrame();
+        expect(camera.view).toMatchObject({ rotateX: 0, rotateY: 0, rotateZ: 0 });
+
+        const { positionX, positionY, positionZ } = gesture.tableView();
+        gesture.setTransform(20, 30, -40, 10, 20, 30);
+        expect(gesture.tableView()).toMatchObject({
+          positionX: positionX + 20,
+          positionY: positionY + 30,
+          positionZ: positionZ - 40,
+          rotateX: 0,
+          rotateY: 0,
+          rotateZ: 0,
+        });
+
+        seatView.choose('perspective');
+        await fixture.whenStable();
+        gesture.setTransform(0, 0, 0, 10, 0, 30);
+        expect(gesture.tableView()).toMatchObject({ rotateX: 10, rotateZ: 30 });
+
+        seatView.choose('flat');
+        await fixture.whenStable();
+        expect(gesture.tableView()).toMatchObject({ rotateX: 0, rotateZ: 0 });
+
+        config.ccfoliaMode = false;
+        changes.notifyChanged(config.identifier);
+        await fixture.whenStable();
+        gesture.setTransform(0, 0, 0, 10, 0, 30);
+        expect(gesture.tableView()).toMatchObject({ rotateX: 0, rotateZ: 30 });
+      } finally {
+        config.ccfoliaMode = false;
+        seatView.choose('auto');
+      }
     });
 
     it('enters flat mode where this reader asked for it, whatever the table is showing', async () => {

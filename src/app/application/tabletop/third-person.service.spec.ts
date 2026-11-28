@@ -5,9 +5,11 @@ import { TableCameraService } from '@axe/application/tabletop/table-camera.servi
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { MotionService } from '@axe/application/ui/motion.service';
+import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import type { Matrix3D } from '@axe/core/transform/matrix-3d';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { type TableCameraView, tableEyeMatrix, type TableLayout } from '@axe/domain/tabletop/camera/table-camera';
@@ -103,6 +105,31 @@ describe('ThirdPersonService', () => {
     expect(aim.y).toBeCloseTo(0, 1);
     expect(aim.ahead).toBeCloseTo(4 * GRID, 1);
     expect(aheadOf(view, 5.5 * GRID, 2.5 * GRID, 0.8 * GRID).ahead).toBeGreaterThan(aim.ahead);
+  });
+
+  it('suspends the follow camera in flat CCFOLIA view and resumes it in 3D', () => {
+    const { service, piece } = following();
+    const config = Config.instance;
+    const seatView = TestBed.inject(ViewModePreferenceService);
+    expect(service.view()).not.toBeNull();
+
+    try {
+      config.ccfoliaMode = true;
+      TestBed.inject(ObjectChangeService).notifyChanged(config.identifier);
+      TestBed.tick();
+      expect(service.view()).toBeNull();
+      expect(service.following()).toBe(false);
+      service.follow(pieceAt(1, 1).identifier);
+      expect(localStorage.getItem(STORAGE_KEYS.tableFollow)).toBe(piece.identifier);
+
+      seatView.choose('perspective');
+      TestBed.tick();
+      expect(service.view()).not.toBeNull();
+      expect(service.isFollowing(piece.identifier)).toBe(true);
+    } finally {
+      config.ccfoliaMode = false;
+      seatView.choose('auto');
+    }
   });
 
   it('comes nearer and goes round the piece as it is asked to', () => {

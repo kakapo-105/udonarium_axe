@@ -435,6 +435,7 @@ export class GameTableComponent {
     effect(() => {
       this.tabletopService.mode2d();
       this.tabletopService.orthographicProjection();
+      this.tabletopService.ccfoliaFlatView();
       if (this._initialized) untracked(() => this.syncMode2d());
     });
   }

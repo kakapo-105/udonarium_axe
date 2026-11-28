@@ -4,6 +4,7 @@ import { StandingGroundService } from '@axe/application/tabletop/standing-ground
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -61,6 +62,7 @@ interface Aim {
 export class ThirdPersonService {
   private readonly firstPerson = inject(FirstPersonService);
   private readonly camera = inject(TableCameraService);
+  private readonly tabletop = inject(TabletopService);
   private readonly eyes = inject(TableEyeService);
   private readonly pick = inject(TablePickService);
   private readonly ground = inject(StandingGroundService);
@@ -77,7 +79,7 @@ export class ThirdPersonService {
   readonly piece = computed<GameCharacter | null>(
     () => {
       const identifier = this.followed();
-      if (!identifier || this.firstPerson.showing()) return null;
+      if (!identifier || this.tabletop.ccfoliaFlatView() || this.firstPerson.showing()) return null;
       const piece = this.firstPerson.usablePiece(identifier);
       return piece && this.firstPerson.canLookOutOf(piece) ? piece : null;
     },
@@ -122,6 +124,7 @@ export class ThirdPersonService {
   /** The table's camera, standing back from the piece, or null while no piece is followed. */
   readonly view = computed<TableCameraView | null>(
     () => {
+      if (this.tabletop.ccfoliaFlatView()) return null;
       const shown = this.shown();
       const boom = this.boom();
       this.camera.layoutVersion();
@@ -160,6 +163,7 @@ export class ThirdPersonService {
 
   /** Follows a piece from behind, starting over its shoulder, and remembers it for this browser. */
   follow(identifier: string): void {
+    if (this.tabletop.ccfoliaFlatView()) return;
     this.orbitNow.set(DEFAULT_THIRD_PERSON_ORBIT);
     this.followed.set(identifier);
     writeLocal(STORAGE_KEYS.tableFollow, identifier);

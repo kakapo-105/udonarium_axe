@@ -450,7 +450,11 @@ export class MenuCommandService {
     if (action.act === 'zipLoad' || action.act === 'importCharacter') return !this.canEditTabletop();
     if (action.act === 'startRoomForget') return !this.startRoom.isKept();
     if (action.act === 'firstPersonView') {
-      return this.firstPerson.forced() || (!this.firstPerson.showing() && this.firstPerson.seats().length < 1);
+      return (
+        this.tabletop.ccfoliaFlatView() ||
+        this.firstPerson.forced() ||
+        (!this.firstPerson.showing() && this.firstPerson.seats().length < 1)
+      );
     }
     return false;
   }

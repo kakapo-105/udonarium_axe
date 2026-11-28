@@ -2,10 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
@@ -92,6 +94,29 @@ describe('FirstPersonService', () => {
       pieceAt(5, 5);
 
       expect(service().showing()).toBe(false);
+    });
+
+    it('only uses personal or shared piece views outside the flat CCFOLIA view', () => {
+      const piece = pieceAt(5, 5);
+      const config = Config.instance;
+      const seatView = TestBed.inject(ViewModePreferenceService);
+      config.ccfoliaMode = true;
+      touch(config.identifier);
+
+      try {
+        service().enterSeat(piece.identifier);
+        expect(localStorage.getItem(STORAGE_KEYS.firstPersonPiece)).toBeNull();
+        gameMasterInTheRoom();
+        table.sharedViewPiece = piece.identifier;
+        touch(table.identifier);
+        expect(service().showing()).toBe(false);
+
+        seatView.choose('perspective');
+        expect(service().target()).toEqual({ piece: piece.identifier, shared: true });
+      } finally {
+        config.ccfoliaMode = false;
+        seatView.choose('auto');
+      }
     });
 
     it('looks out of the piece this seat chose, from a little behind the middle of its cell', () => {

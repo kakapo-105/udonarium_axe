@@ -97,16 +97,32 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await openSeatDisplay(page);
   const view = page.getByTestId('seat-view');
   await expect(view).toHaveAttribute('data-label', '視点: 自動（2D）');
+  await closeFabMenu(page);
+
+  const camera = () => page.evaluate(() => window.__axeTable.camera());
+  const rotateByDragging = async () => {
+    const board = (await page.locator('#app-table-layer').boundingBox())!;
+    const spot = await tableMenuSpot(page);
+    const x = board.x + spot.x;
+    const y = board.y + spot.y;
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(x + 80, y - 72, { steps: 8 });
+    await page.mouse.up({ button: 'right' });
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => done())));
+  };
+
+  await expect.poll(camera).toMatchObject({ rotateX: 0, rotateY: 0, rotateZ: 0 });
+  await rotateByDragging();
+  expect(await camera()).toMatchObject({ rotateX: 0, rotateY: 0, rotateZ: 0 });
+
+  await openSeatDisplay(page);
   await view.click();
   await expect(view).toHaveAttribute('data-label', '3D 表示（クリックで 2D）');
   await closeFabMenu(page);
-  const board = (await page.locator('#app-table-layer').boundingBox())!;
-  const spot = await tableMenuSpot(page);
-  await page.mouse.move(board.x + spot.x, board.y + spot.y);
-  await page.mouse.down({ button: 'right' });
-  await page.mouse.move(board.x + spot.x, board.y + spot.y - 72, { steps: 8 });
-  await page.mouse.up({ button: 'right' });
-  await expect.poll(() => page.evaluate(() => window.__axeTable.camera()?.rotateX ?? 0)).toBeGreaterThan(0);
+  await rotateByDragging();
+  await expect.poll(async () => (await camera())?.rotateX ?? 0).toBeGreaterThan(0);
+  expect((await camera())?.rotateZ).toBeLessThan(0);
   await expect(character.locator('[data-part="pedestal"]')).toHaveCount(0);
   await openSeatDisplay(page);
   await view.click();
