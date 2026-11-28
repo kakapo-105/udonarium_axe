@@ -1,5 +1,9 @@
 ## Unreleased
 
+### 🐛 Bug Fixes
+
+* **tabletop:** restore the previous 3D camera angle or use the default tilt when leaving 2D
+
 ### ✨ Features
 
 * **character:** show names and resource bars below pieces in CCFOLIA mode
