@@ -894,7 +894,7 @@
       [class.w-[0.85em]]="!pictureOnly()"
       [class.w-[2.5em]]="pictureOnly()"
       [class.truncate]="pictureOnly()"
-      >{{ gauge.initial }}</span
+      >{{ pictureOnly() ? gauge.name : gauge.initial }}</span
     >
     <span
       class="relative block h-[0.6em] min-w-0 flex-1 overflow-hidden rounded-full bg-black/55 ring-[0.1em] ring-black/40"

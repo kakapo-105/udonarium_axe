@@ -1996,6 +1996,7 @@ describe('GameCharacterComponent', () => {
           const label = root.querySelector('[data-testid="ccfolia-piece-label"]');
           expect(label?.querySelector('[data-testid="piece-name"]')?.textContent).toContain('Scout');
           expect(label?.querySelectorAll('[data-testid="piece-gauge"]')).toHaveLength(2);
+          expect(label?.querySelector('[data-testid="piece-gauge"]')?.textContent).toContain('HP');
           expect(root.querySelector('[data-testid="multi-angle-name-orbit"]')).toBeNull();
           expect(root.querySelector('[data-testid="multi-angle-resource-gauge"]')).toBeNull();
         }
