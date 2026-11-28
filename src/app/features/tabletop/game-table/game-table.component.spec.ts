@@ -29,7 +29,9 @@ import { Party } from '@axe/domain/party/party';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
 import { GridFaceCache } from '@axe/features/tabletop/game-table/grid-face-cache';
@@ -354,6 +356,32 @@ describe('GameTableComponent', () => {
       component.currentTable.name = '机';
       await fixture.whenStable();
       expect(component.gestureService.viewRotateZ).toBe(15);
+
+      component.currentTable.mode2d = false;
+      await fixture.whenStable();
+      await nextFrame();
+      expect(TestBed.inject(TableCameraService).view).toMatchObject({ rotateX: 35, rotateY: 12, rotateZ: 27 });
+    });
+
+    it('keeps the remembered rotation when moving between tables that recommend a flat view', async () => {
+      const gesture = component.gestureService;
+      const table = component.currentTable;
+      const secondTable = new GameTable();
+      secondTable.mode2d = true;
+      secondTable.initialize();
+      gesture.setTransform(0, 0, 0, -15, 0, 17);
+      table.mode2d = true;
+      await fixture.whenStable();
+      gesture.setTransform(0, 0, 0, 0, 0, 15);
+
+      TableSelecter.instance.viewTableIdentifier = secondTable.identifier;
+      await fixture.whenStable();
+      expect(component.currentTable).toBe(secondTable);
+      expect(gesture.tableView()).toMatchObject({ rotateX: 0, rotateZ: 0 });
+
+      secondTable.mode2d = false;
+      await fixture.whenStable();
+      expect(gesture.tableView()).toMatchObject({ rotateX: 35, rotateZ: 27 });
     });
 
     it('holds only the flat CCFOLIA view north-up, while allowing pan and zoom', async () => {
@@ -387,8 +415,9 @@ describe('GameTableComponent', () => {
 
         seatView.choose('perspective');
         await fixture.whenStable();
+        expect(gesture.tableView()).toMatchObject({ rotateX: 50, rotateZ: 10 });
         gesture.setTransform(0, 0, 0, 10, 0, 30);
-        expect(gesture.tableView()).toMatchObject({ rotateX: 10, rotateZ: 30 });
+        expect(gesture.tableView()).toMatchObject({ rotateX: 60, rotateZ: 40 });
 
         seatView.choose('flat');
         await fixture.whenStable();

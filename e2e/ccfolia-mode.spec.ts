@@ -69,7 +69,6 @@ test('centers the name and resource bars below the picture in 2D and 3D', async 
   await openSeatDisplay(page);
   await page.getByTestId('seat-view').click();
   await closeFabMenu(page);
-  await dragToRotate(page);
   await expect.poll(() => page.evaluate(() => window.__axeTable.camera()?.rotateX ?? 0)).toBeGreaterThan(0);
   await expectLabelBelowPicture();
 
@@ -123,9 +122,11 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await view.click();
   await expect(view).toHaveAttribute('data-label', '3D 表示（クリックで 2D）');
   await closeFabMenu(page);
-  await dragToRotate(page);
   await expect.poll(async () => (await camera())?.rotateX ?? 0).toBeGreaterThan(0);
-  expect((await camera())?.rotateZ).toBeLessThan(0);
+  const oblique = (await camera())!;
+  await dragToRotate(page);
+  const rotated = (await camera())!;
+  expect(rotated.rotateZ).toBeLessThan(oblique.rotateZ);
   await expect(character.locator('[data-part="pedestal"]')).toHaveCount(0);
   await openSeatDisplay(page);
   await view.click();
@@ -163,4 +164,5 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await openSeatDisplay(page);
   await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
   await expect(character.locator('[data-part="pedestal"]')).not.toHaveCount(0);
+  await expect.poll(camera).toMatchObject({ rotateX: rotated.rotateX, rotateZ: rotated.rotateZ });
 });

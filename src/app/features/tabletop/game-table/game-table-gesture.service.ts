@@ -14,7 +14,12 @@ import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/se
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { clamp } from '@axe/core/util/clamp';
 import { CAMERA_GLIDE_MS, easeOut } from '@axe/domain/tabletop/camera/camera-glide';
-import { tableCameraAttribute, TableCameraView, type TableLayout } from '@axe/domain/tabletop/camera/table-camera';
+import {
+  DEFAULT_TABLE_CAMERA_VIEW,
+  tableCameraAttribute,
+  TableCameraView,
+  type TableLayout,
+} from '@axe/domain/tabletop/camera/table-camera';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
@@ -100,6 +105,9 @@ export function touchZoomInLimitZ(gridSize: number): number {
 /** How far a slide of the pointer turns the camera that follows a piece round it, in degrees for each pixel. */
 const ORBIT_DEG_PER_PX = 0.25;
 
+/** An almost overhead 3D view leaves standing pieces edge-on. */
+const MIN_RESTORABLE_TILT_DEG = 1;
+
 @Injectable()
 export class GameTableGestureService {
   private readonly contextMenuService = inject(ContextMenuService);
@@ -131,11 +139,16 @@ export class GameTableGestureService {
   viewPositionX = 100;
   viewPositionY = 0;
   viewPositionZ = 0;
-  viewRotateX = 50;
-  viewRotateY = 0;
-  viewRotateZ = 10;
+  viewRotateX = DEFAULT_TABLE_CAMERA_VIEW.rotateX;
+  viewRotateY = DEFAULT_TABLE_CAMERA_VIEW.rotateY;
+  viewRotateZ = DEFAULT_TABLE_CAMERA_VIEW.rotateZ;
 
-  tiltLocked = false;
+  private flatMode: boolean | null = null;
+  private previousRotation: Pick<TableCameraView, 'rotateX' | 'rotateY' | 'rotateZ'> | null = null;
+  get tiltLocked(): boolean {
+    return this.flatMode === true;
+  }
+
   orthographicProjection = false;
   /** A display lying flat under miniatures is touched constantly; the view holds still. */
   viewLocked = false;
@@ -236,6 +249,36 @@ export class GameTableGestureService {
     this.gridOpacity.set(this.getGridShow() ? 1 : 0);
   }
 
+  /** Applies the seat's projection and remembers the table's rotation across flat mode. */
+  setViewMode(flat: boolean, orthographic: boolean, straighten: boolean): void {
+    const wasFlat = this.flatMode;
+    const projectionChanged = this.orthographicProjection !== orthographic;
+    if (flat && wasFlat === false) {
+      const { rotateX, rotateY, rotateZ } = this.tableView();
+      this.previousRotation = { rotateX, rotateY, rotateZ };
+    }
+
+    this.flatMode = flat;
+    this.orthographicProjection = orthographic;
+
+    if (!flat && wasFlat) {
+      const remembered = this.previousRotation;
+      const rotation =
+        remembered && Math.abs(remembered.rotateX) >= MIN_RESTORABLE_TILT_DEG ? remembered : DEFAULT_TABLE_CAMERA_VIEW;
+      this.previousRotation = null;
+      this.setTransform(
+        0,
+        0,
+        0,
+        rotation.rotateX - this.viewRotateX,
+        rotation.rotateY - this.viewRotateY,
+        rotation.rotateZ - this.viewRotateZ
+      );
+    } else if (flat || projectionChanged || wasFlat === null) {
+      this.setTransform(0, 0, 0, 0, 0, straighten ? -this.viewRotateZ : 0);
+    }
+  }
+
   /**
    * Moves the view by the amounts given, and shows the move on the next frame.
    *
@@ -246,12 +289,11 @@ export class GameTableGestureService {
    */
   setTransform(tX: number, tY: number, tZ: number, rX: number, rY: number, rZ: number): void {
     this.stopGlide();
-    const northUp = this.tabletopService.ccfoliaFlatView();
-    if (this.tiltLocked || northUp) {
+    if (this.tiltLocked) {
       rX = -this.viewRotateX;
       rY = -this.viewRotateY;
+      if (this.tabletopService.ccfoliaFlatView()) rZ = -this.viewRotateZ;
     }
-    if (northUp) rZ = -this.viewRotateZ;
     this.viewRotateX += rX;
     this.viewRotateY += rY;
     this.viewRotateZ += rZ;

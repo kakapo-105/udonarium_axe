@@ -7,7 +7,7 @@ import { BackdropFrameService } from '@axe/application/ui/backdrop-frame.service
 import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { orthographicScale } from '@axe/domain/tabletop/camera/table-camera';
+import { DEFAULT_TABLE_CAMERA_VIEW, orthographicScale } from '@axe/domain/tabletop/camera/table-camera';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -48,17 +48,58 @@ describe('GameTableGestureService', () => {
     rootEl = document.createElement('div');
   });
 
-  describe('tiltLocked', () => {
+  describe('flat view', () => {
+    it('restores the rotation across repeated flat updates and keeps the new position and zoom', async () => {
+      service.setViewMode(false, false, false);
+      callSetTransform(-15, 12, 17);
+      service.setViewMode(true, true, true);
+      expect(service.tableView()).toMatchObject({ rotateX: 0, rotateY: 0, rotateZ: 0 });
+
+      service.setTransform(20, 30, -40, 0, 0, 15);
+      expect(service.tableView()).toMatchObject({ rotateZ: 15 });
+      service.setViewMode(true, false, true);
+      service.setViewMode(false, false, false);
+      await nextFrame();
+
+      expect(shown()).toEqual({
+        positionX: DEFAULT_TABLE_CAMERA_VIEW.positionX + 20,
+        positionY: DEFAULT_TABLE_CAMERA_VIEW.positionY + 30,
+        positionZ: DEFAULT_TABLE_CAMERA_VIEW.positionZ - 40,
+        rotateX: 35,
+        rotateY: 12,
+        rotateZ: 27,
+        orthographic: false,
+      });
+      expect(TestBed.inject(UiSignalService).tableViewRotation()).toEqual({ x: 35, y: 12, z: 27 });
+    });
+
+    it('uses the default rotation when the remembered view was almost overhead', () => {
+      service.setViewMode(false, false, false);
+      callSetTransform(-49.5, 12, 17);
+      service.setViewMode(true, false, true);
+      service.setViewMode(false, false, false);
+
+      expect(service.tableView()).toEqual(DEFAULT_TABLE_CAMERA_VIEW);
+    });
+
+    it('uses the default rotation when starting in 2D', () => {
+      service.setViewMode(true, false, true);
+      callSetTransform(0, 0, 30);
+      service.setViewMode(false, false, false);
+
+      expect(service.tableView()).toEqual(DEFAULT_TABLE_CAMERA_VIEW);
+    });
+
     it('adds the tilt while it is unlocked', () => {
       service.viewRotateX = 50;
-      service.tiltLocked = false;
+      service.setViewMode(false, false, false);
       callSetTransform(10, 0, 0);
       expect(service.viewRotateX).toBe(60);
     });
 
     it('ignores the tilt and holds the view flat while it is locked', () => {
       service.viewRotateX = 50;
-      service.tiltLocked = true;
+      service.setViewMode(true, false, false);
       callSetTransform(10, 0, 0);
       expect(service.viewRotateX).toBe(0);
     });
@@ -66,7 +107,7 @@ describe('GameTableGestureService', () => {
     it('snaps the tilt back to nothing when the view is reset while locked', () => {
       service.viewRotateX = 35;
       service.viewRotateY = 12;
-      service.tiltLocked = true;
+      service.setViewMode(true, false, false);
       callSetTransform(0, 0, 0);
       expect(service.viewRotateX).toBe(0);
       expect(service.viewRotateY).toBe(0);
@@ -74,7 +115,7 @@ describe('GameTableGestureService', () => {
 
     it('still turns about the vertical while locked', () => {
       service.viewRotateZ = 10;
-      service.tiltLocked = true;
+      service.setViewMode(true, false, false);
       callSetTransform(0, 0, 30);
       expect(service.viewRotateZ).toBe(40);
     });

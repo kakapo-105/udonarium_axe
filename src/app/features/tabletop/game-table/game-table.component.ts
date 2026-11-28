@@ -353,7 +353,6 @@ export class GameTableComponent {
     this.gestureService.cancelInput();
 
     this.redrawTableGrid();
-    this.gestureService.setTransform(0, 0, 0, 0, 0, 0);
     this.updateCameraLayout();
     this.destroyRef.onDestroy(() => this.tableCamera.forget());
     this.destroyRef.onDestroy(observeSize(root, () => this.updateCameraLayout()));
@@ -628,14 +627,7 @@ export class GameTableComponent {
     const enabled = this.tabletopService.mode2d();
     const enteredMode2d = enabled && this._lastMode2dTableId !== this.currentTable.identifier;
     this._lastMode2dTableId = enabled ? this.currentTable.identifier : null;
-    const orthographicProjection = enabled && this.tabletopService.orthographicProjection();
-    const projectionChanged = this.gestureService.orthographicProjection !== orthographicProjection;
-    this.gestureService.tiltLocked = enabled;
-    this.gestureService.orthographicProjection = orthographicProjection;
-    if (enabled || projectionChanged) {
-      const rotateZ = enteredMode2d ? -this.gestureService.viewRotateZ : 0;
-      this.gestureService.setTransform(0, 0, 0, 0, 0, rotateZ);
-    }
+    this.gestureService.setViewMode(enabled, this.tabletopService.orthographicProjection(), enteredMode2d);
     this.syncViewLock();
     this.snapToRealSize();
   }
