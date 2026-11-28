@@ -153,7 +153,7 @@ describe('AgentGmTools', () => {
     await expect(call('play_sound', { kind: 'bgm', sound: '無音' })).rejects.toThrow('There is no sound named 無音');
   });
 
-  it('says a scenario text marked as the AI’s, as the lines it sends are', async () => {
+  it('says a scenario text without an AI mark', async () => {
     const main = new ChatTab();
     main.name = 'メイン';
     main.initialize();
@@ -166,7 +166,7 @@ describe('AgentGmTools', () => {
     expect(await call('send_scenario_text', { text: '導入' })).toEqual({ sent: '導入' });
     const [line] = [...main.chatMessages];
     expect(line.text).toBe('嵐の夜、宿の扉が開く。');
-    expect(line.isByAi).toBe(true);
+    expect(line.isByAi).toBe(false);
   });
 
   it('shows a cut-in by name', async () => {

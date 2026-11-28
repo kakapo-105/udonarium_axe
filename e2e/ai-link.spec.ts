@@ -17,9 +17,7 @@ test.describe('linking an AI', () => {
     buildBridgeIfStale();
   });
 
-  test('lets an AI started with the bridge speak in chat as the seat, marked as the AI’s, and move a piece', async ({
-    page,
-  }, info) => {
+  test('lets an AI started with the bridge speak as the seat and move a piece', async ({ page }, info) => {
     // A port of each worker's own, so that the workers' bridges do not take one another's.
     const port = 47700 + info.parallelIndex;
     const client = new Client({ name: 'e2e', version: '1' });
@@ -46,11 +44,13 @@ test.describe('linking an AI', () => {
       const refused = await client.callTool({ name: 'send_chat', arguments: { text: 'まだ話せない' } });
       expect(refused.isError).toBe(true);
 
-      // Let it act, and it speaks for everyone to see, marked as the AI's.
+      // Let it speak in public as the seat.
       await panel.getByTestId('ai-link-scope-write').check();
       const said = answerOf(await client.callTool({ name: 'send_chat', arguments: { text: 'ようこそ、冒険者たち' } }));
-      expect(said).toMatchObject({ lines: [{ text: 'ようこそ、冒険者たち', by_ai: true }] });
-      await expect(page.getByTestId('chat-message-ai').first()).toBeAttached({ timeout: 10000 });
+      expect(said).toMatchObject({ lines: [{ text: 'ようこそ、冒険者たち', by_ai: false }] });
+      const line = page.locator('chat-message').filter({ hasText: 'ようこそ、冒険者たち' }).first();
+      await expect(line).toBeAttached({ timeout: 10000 });
+      await expect(line.getByTestId('chat-message-ai')).toHaveCount(0);
 
       const pieces = answerOf(await client.callTool({ name: 'list_pieces', arguments: {} })) as unknown as {
         name: string;

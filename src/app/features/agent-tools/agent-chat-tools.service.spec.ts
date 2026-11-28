@@ -77,17 +77,17 @@ describe('AgentChatTools', () => {
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
   });
 
-  it('says a line as the seat, marked for everyone as the AI’s, and waits for no dice where it rolls none', async () => {
+  it('says an unmarked line as the seat and waits for no dice where it rolls none', async () => {
     const result = await call('send_chat', { text: 'ようこそ、冒険者たち' });
 
     expect(result.note).toBeUndefined();
     expect(result.lines).toEqual([
-      expect.objectContaining({ speaker: 'AI GM', text: 'ようこそ、冒険者たち', by_ai: true }),
+      expect.objectContaining({ speaker: 'AI GM', text: 'ようこそ、冒険者たち', by_ai: false }),
     ]);
     expect(result.dice).toEqual([]);
     const [line] = said();
-    expect(line.isByAi).toBe(true);
-    expect(line.toXml()).toContain('via="ai"');
+    expect(line.isByAi).toBe(false);
+    expect(line.toXml()).not.toContain('via=');
   });
 
   it('marks nothing said outside a call of the AI', () => {

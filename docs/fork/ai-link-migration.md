@@ -92,6 +92,7 @@ facadeを呼ぶだけで、Node側の処理がないもの。`application/automa
 - `core/agent/agent-tools.ts`の`AGENT_TOOLS`に、フォークの定義を連ねる1行
 - `features/agent-tools/agent-tools-setup.service.ts`の`provide`に1行
 - `tools/axe-mcp/src/mcp-server.ts`の道具の呼び出しに、Cの前処理を挟む口
+- `application/chat/chat-message.service.ts`の`speakerMarks()`で、新しい行にはAIの印を付けない。保存済みの行の印は引き続き表示する
 - （必要なら）`core/agent/agent-gm.ts`の番が来る理由に、駒の停止を足す
 
 ## 進め方
@@ -109,5 +110,5 @@ NGの1件（`ambience-area`）は移行の前からのもの（PCの駒がGMの�
 
 - GMの席: `gm.mjs`が開いたタブがブリッジ（ポート47610、Claude Codeの`.mcp.json`）につながる。「GMを任せる」を始めると、
   PLの発言で`wait_for_turn`に番が来る
-- 台本PL（run.mjs）: PLとして入る2つ目のタブが、自分のブリッジ（ポート47611）につながる。PLの発言は**入力欄に打つ**。
-  AIの印が付いた行（`by_ai`）は、どの席のものでも上流のAI GMを起こさないため
+- 台本PL（run.mjs）: PLとして入る2つ目のタブが、自分のブリッジ（ポート47611）につながる。PLの発言は入力欄に打つ。
+  フォークではAI連携から送った発言も、別の席の発言としてAI GMに番を渡すきっかけになる
