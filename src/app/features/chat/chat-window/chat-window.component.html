@@ -128,6 +128,18 @@
               }}</span>
             }
           </button>
+          <button
+            type="button"
+            class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5"
+            [class.text-ui-accent!]="dockedPaletteOpen()"
+            [title]="dockedPaletteLabel() | transloco"
+            [attr.aria-label]="dockedPaletteLabel() | transloco"
+            [attr.aria-expanded]="dockedPaletteOpen()"
+            data-testid="chat-palette-dock-toggle"
+            (click)="toggleDockedPalette()"
+          >
+            <i class="material-icons align-middle text-[12px]!" aria-hidden="true">menu_book</i>
+          </button>
           @if (mayCallVoteOrAlarm()) {
             <button
               type="button"
@@ -222,20 +234,7 @@
       (autoCompleteSwitch)="stepSuggestion($event)"
       (autoCompleteDo)="takeSuggestion($event)"
       (chat)="sendChat($event)"
-    >
-      <button
-        type="button"
-        chat-input-tool
-        class="text-ui-titlebar-muted hover:bg-ui-hover hover:text-ui-titlebar-text m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent"
-        [class.text-ui-accent!]="dockedPaletteOpen()"
-        [title]="dockedPaletteLabel() | transloco"
-        [attr.aria-label]="dockedPaletteLabel() | transloco"
-        [attr.aria-expanded]="dockedPaletteOpen()"
-        (click)="toggleDockedPalette()"
-      >
-        <i class="material-icons text-[15px]!" aria-hidden="true">menu_book</i>
-      </button>
-    </chat-input>
+    ></chat-input>
     @if (dockedPaletteOpen()) {
       <div
         class="border-ui-border-panel max-h-[min(8rem,20dvh)] overflow-y-auto overscroll-contain border-t border-solid px-1.5 py-1"
