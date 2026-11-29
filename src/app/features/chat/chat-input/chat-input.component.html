@@ -344,6 +344,7 @@
             @if (!narrow() || compactDisplay()) {
               <ng-container [ngTemplateOutlet]="lineTools" />
             }
+            <ng-content select="[chat-input-tool]" />
           </div>
         </div>
         <div

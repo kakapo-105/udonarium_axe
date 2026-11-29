@@ -128,17 +128,6 @@
               }}</span>
             }
           </button>
-          <button
-            type="button"
-            class="text-ui-titlebar-muted hover:bg-ui-hover hover:text-ui-titlebar-text m-0 flex size-7 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent"
-            [class.text-ui-accent!]="dockedPaletteOpen()"
-            [title]="dockedPaletteLabel() | transloco"
-            [attr.aria-label]="dockedPaletteLabel() | transloco"
-            [attr.aria-expanded]="dockedPaletteOpen()"
-            (click)="toggleDockedPalette()"
-          >
-            <i class="material-icons text-[15px]!" aria-hidden="true">menu_book</i>
-          </button>
           @if (mayCallVoteOrAlarm()) {
             <button
               type="button"
@@ -233,7 +222,20 @@
       (autoCompleteSwitch)="stepSuggestion($event)"
       (autoCompleteDo)="takeSuggestion($event)"
       (chat)="sendChat($event)"
-    ></chat-input>
+    >
+      <button
+        type="button"
+        chat-input-tool
+        class="text-ui-titlebar-muted hover:bg-ui-hover hover:text-ui-titlebar-text m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent"
+        [class.text-ui-accent!]="dockedPaletteOpen()"
+        [title]="dockedPaletteLabel() | transloco"
+        [attr.aria-label]="dockedPaletteLabel() | transloco"
+        [attr.aria-expanded]="dockedPaletteOpen()"
+        (click)="toggleDockedPalette()"
+      >
+        <i class="material-icons text-[15px]!" aria-hidden="true">menu_book</i>
+      </button>
+    </chat-input>
     @if (dockedPaletteOpen()) {
       <div
         class="border-ui-border-panel max-h-[min(8rem,20dvh)] overflow-y-auto overscroll-contain border-t border-solid px-1.5 py-1"
