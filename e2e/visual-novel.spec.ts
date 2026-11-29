@@ -91,6 +91,8 @@ test.describe('visual novel mode', () => {
   });
 
   test('shows only the text of a line with an emote, in both the chat and the VN view', async ({ page }) => {
+    await becomeGm(page);
+    await selectVnSpeaker(page, 'モンスターA');
     await page.locator('visual-novel-overlay button[title="演出"]').click();
     await page.locator('visual-novel-emote-panel button', { hasText: '叫び' }).click();
     await page.locator('visual-novel-emote-panel button', { hasText: 'ゆれ' }).click();
@@ -155,6 +157,8 @@ test.describe('visual novel mode', () => {
   });
 
   test('edits a line from the log (rewriting its text and effects)', async ({ page }) => {
+    await becomeGm(page);
+    await selectVnSpeaker(page, 'モンスターA');
     const input = vnMessageInput(page);
     await input.fill('もとの発言');
     await input.press('Enter');

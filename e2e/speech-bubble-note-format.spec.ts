@@ -1,6 +1,7 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
 import {
+  becomeGm,
   chatInput,
   expectChatText,
   openTableContextMenu,
@@ -38,6 +39,7 @@ async function speakAs(page: Page, name: string, line: string) {
 test.describe('speech bubbles over a character’s lines', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
+    await becomeGm(page);
     await expect(pieceOf(page, 'キャラクターA')).toBeAttached({ timeout: 10000 });
   });
 

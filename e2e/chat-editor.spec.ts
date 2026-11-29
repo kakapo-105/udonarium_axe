@@ -216,6 +216,7 @@ test.describe('the chat editor', () => {
   });
 
   test('draws every chip in a line at one height, on one middle', async ({ page }) => {
+    await becomeGm(page);
     const from = page.locator('chat-window .chat-select--from');
     const search = from.locator('input[role="combobox"]');
     await search.fill('キャラクターC');
@@ -564,6 +565,7 @@ test.describe('the plain box', () => {
 test.describe('the editor arriving after typing has begun', () => {
   test('marks what was typed into the box before the editor came, once it comes', async ({ page }) => {
     await waitAppReady(page);
+    await becomeGm(page);
     const from = page.locator('chat-window .chat-select--from');
     const search = from.locator('input[role="combobox"]');
     await search.fill('キャラクターC');
