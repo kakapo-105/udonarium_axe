@@ -441,6 +441,15 @@ export class GameCharacter extends OwnedTabletopObject {
     return isPartOf({ id: this.identifier, ridingOn: this.ridingOn, rideSeat: this.rideSeat });
   }
 
+  /** The body this part stands with, even when both are out of sight. */
+  bodyAlong(): GameCharacter | null {
+    if (!this.isWrittenAsPart) return null;
+    const body = ObjectStore.instance.get(this.ridingOn);
+    return body instanceof GameCharacter && !body.isWrittenAsPart && body.location.name === this.location.name
+      ? body
+      : null;
+  }
+
   /**
    * The pieces written down as parts of this one that stand in the same place as it, the table, an
    * inventory, the graveyard or out of sight: those that go with it as one piece. None for a part.

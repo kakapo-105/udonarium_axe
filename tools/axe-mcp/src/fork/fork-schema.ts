@@ -14,6 +14,8 @@ export function checkForkInput(schema: Readonly<Record<string, unknown>>, value:
     return [`${at} must be one of ${enumerated.join(', ')}`];
   }
   switch (schema['type']) {
+    case 'null':
+      return value === null ? [] : [at + ' must be null'];
     case 'string':
       return checkString(schema, value, at);
     case 'number':

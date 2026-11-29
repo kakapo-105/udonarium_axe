@@ -20,7 +20,7 @@ export type FetchBytes = (url: URL) => Promise<{ ok: boolean; status: number; ty
 export type ImageRef = { identifier: string; url: URL };
 /** A picture as the browser takes it: its SHA-256, type and bytes in base64. */
 export type PieceImage = { identifier: string; type: string; data: string };
-export type PieceSheets = { ok: true; pieces: unknown[]; images: ImageRef[]; warnings: string[] };
+export type PieceSheets = { ok: true; pieces: unknown[]; groups?: unknown; images: ImageRef[]; warnings: string[] };
 
 /**
  * The origins pieces may be fetched from, read from a comma-separated list such as
@@ -164,7 +164,13 @@ export async function fetchPieceSheets(
     return failure('INVALID_ARGUMENT', `The piece source must give 1 to ${MAX_PIECES} pieces.`);
   const images = imageRefsOf(answer, origins);
   if (!Array.isArray(images)) return images;
-  return { ok: true, pieces, images, warnings: answer.warnings };
+  return {
+    ok: true,
+    pieces,
+    ...(record['split'] === true ? { groups: record['groups'] } : {}),
+    images,
+    warnings: answer.warnings,
+  };
 }
 
 /** A board template: a table's size, the picture it wears, and what the model needs to use it. */

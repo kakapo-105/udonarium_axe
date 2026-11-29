@@ -416,7 +416,7 @@ export const FORK_BRIDGE_TOOLS: readonly ForkBridgeToolDefinition[] = [
     name: 'character_create',
     title: 'Put new characters',
     description:
-      'Put 1 to 20 new pieces on the table in a row from x, y (the top-left cell, grid by default), owned by you, from sheets: this tool\'s own <character> XML (as its save data holds) or the ccfolia clipboard form ({"kind":"character","data":{...}}). Give them inline as pieces, or as sourceUrl on an allowed piece source (such as the rulebook server\'s /api/udonarium?name=...&count=3), which is fetched here, with the pictures it names, so neither ever passes through the conversation; a picture that cannot be fetched is reported in sourceWarnings and the piece is built without it. disclosure gm leaves the piece and its name on the table but keeps its sheet and numbers to the game master; it is the default for a game master. concealed: true (game master only) makes them out of sight instead, drawn on no table and listed to no player, until piece_reveal brings them out where they were put; this is how monsters are set out before a session. Pieces are shared by every table, so a piece left on the table shows on whichever table is in view. dicebot sets the palette\'s dice bot, a BCDice game system id (SwordWorld2.5 for Sword World 2.5, whose power-table lines need it; Cthulhu for Call of Cthulhu 6th edition, whose CCB lines need it; Cthulhu7th for the 7th edition, whose CC lines need it); a ccfolia sheet names none. imageFile dresses every piece in a picture from the image folder instead of its own, such as an NPC portrait made for the scene (novel mode shows the speaking piece\'s picture). imageHeight gives the pieces\' picture a height of its own in pixels, so a portrait taller than it is wide (2:3) stands on its base at its own shape instead of being squeezed into a square. Nothing is built if any sheet cannot be read or the row will not fit.',
+      'Put 1 to 20 new pieces on the table in a row from x, y (the top-left cell, grid by default), owned by you, from sheets: this tool\'s own <character> XML (as its save data holds) or the ccfolia clipboard form ({"kind":"character","data":{...}}). Give them inline as pieces, or as sourceUrl on an allowed piece source (such as the rulebook server\'s /api/udonarium?name=...&count=3), which is fetched here, with the pictures it names, so neither ever passes through the conversation; a picture that cannot be fetched is reported in sourceWarnings and the piece is built without it. asParts: true creates one body from the first sheet and centres the rest on it as attached parts, including when concealed. The body entry has parts and each part entry has body, with identifier and name. With asParts: true and a split source response, groups gives the body and part indexes for each creature (for example, /api/udonarium?name=...&parts=1&count=2). Each body takes its own place in the row. dryRun reports the zero-based bodyIndex on each planned part. disclosure gm leaves the piece and its name on the table but keeps its sheet and numbers to the game master; it is the default for a game master. concealed: true (game master only) makes them out of sight instead, drawn on no table and listed to no player, until piece_reveal brings them out where they were put; this is how monsters are set out before a session. Pieces are shared by every table, so a piece left on the table shows on whichever table is in view. dicebot sets the palette\'s dice bot, a BCDice game system id (SwordWorld2.5 for Sword World 2.5, whose power-table lines need it; Cthulhu for Call of Cthulhu 6th edition, whose CCB lines need it; Cthulhu7th for the 7th edition, whose CC lines need it); a ccfolia sheet names none. imageFile dresses every piece in a picture from the image folder instead of its own, such as an NPC portrait made for the scene (novel mode shows the speaking piece\'s picture). imageHeight gives the pieces\' picture a height of its own in pixels, so a portrait taller than it is wide (2:3) stands on its base at its own shape instead of being squeezed into a square. Nothing is built if any sheet cannot be read or the row or body will not fit.',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -466,6 +466,11 @@ export const FORK_BRIDGE_TOOLS: readonly ForkBridgeToolDefinition[] = [
         concealed: {
           type: 'boolean',
         },
+        asParts: {
+          type: 'boolean',
+          description:
+            'Attach the remaining pieces to the first sheet, or follow the groups from a split source response.',
+        },
         dicebot: {
           type: 'string',
           minLength: 1,
@@ -486,6 +491,23 @@ export const FORK_BRIDGE_TOOLS: readonly ForkBridgeToolDefinition[] = [
         },
       },
       required: ['x', 'y'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'piece_part_set',
+    title: 'Attach or detach a character part',
+    description:
+      'Attach an existing character identified by identifier to bodyIdentifier, or detach it with bodyIdentifier omitted or null. To attach, both pieces must stand together on the table or both be concealed, with the part centred on or standing on the body. A part cannot have parts of its own or already be attached, riding, or held. Returns identifier, name, and body ({identifier, name} when attached, null when detached). dryRun checks the change without making it. Game master only. The room ownership limit applies to both pieces.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        identifier: { type: 'string', minLength: 1, maxLength: 256 },
+        bodyIdentifier: { anyOf: [{ type: 'string', minLength: 1, maxLength: 256 }, { type: 'null' }] },
+        dryRun: { type: 'boolean' },
+      },
+      required: ['identifier'],
       additionalProperties: false,
     },
   },

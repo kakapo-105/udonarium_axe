@@ -4,6 +4,11 @@ import { AutomationImage, AutomationImageService } from '@axe/application/automa
 import { AutomationPolicyService } from '@axe/application/automation/automation-policy.service';
 import { SheetReader } from '@axe/application/automation/sheet-reader';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import {
+  piecePartReference,
+  PiecePartsService,
+  visiblePartRelations,
+} from '@axe/application/tabletop/piece-parts.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -50,6 +55,28 @@ export interface PieceAnchor {
   unit: 'grid' | 'px';
 }
 
+/** Maps each part's sheet index to its body, validating the source's groups before any piece is built. */
+function partBodies(count: number, groups: unknown): Map<number, number> {
+  if (groups === undefined) return new Map(Array.from({ length: count - 1 }, (_, index) => [index + 1, 0]));
+  if (!Array.isArray(groups) || groups.length > count)
+    fail('INVALID_ARGUMENT', 'groups must be a list of body and parts indexes into pieces.');
+  const used = new Set<number>();
+  const take = (index: unknown): number => {
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= count || used.has(index))
+      fail('INVALID_ARGUMENT', 'Each group index must name a different sheet in pieces.');
+    used.add(index);
+    return index;
+  };
+  const bodies = new Map<number, number>();
+  for (const group of groups) {
+    if (!group || typeof group !== 'object' || !Array.isArray(group.parts) || group.parts.length >= count)
+      fail('INVALID_ARGUMENT', 'Each group must give a body index and a list of parts indexes.');
+    const body = take(group.body);
+    for (const part of group.parts) bodies.set(take(part), body);
+  }
+  return bodies;
+}
+
 /**
  * Puts pieces on the table from sheet JSON, puts them out of sight and back, changes who may read
  * them and takes them off again, for automation acting as the one running the table.
@@ -69,30 +96,35 @@ export class PieceCommandService {
   private readonly serializer = inject(ObjectSerializer);
   private readonly images = inject(AutomationImageService);
   private readonly policy = inject(AutomationPolicyService);
+  private readonly parts = inject(PiecePartsService);
 
-  /**
-   * Where each of `sizes` would stand: in a row from the anchor, one after another, each as wide as
-   * it is. Fails when the row would run off the table.
-   */
-  placesFor(sizes: readonly number[], anchor: PieceAnchor): { x: number; y: number }[] {
+  /** Places bodies and standalone pieces in a row, then centres each part on its body. */
+  private placesFor(sizes: readonly number[], anchor: PieceAnchor, bodies: ReadonlyMap<number, number>) {
     const table = this.tables.viewTable;
     if (!table || !Number.isFinite(table.gridSize) || table.gridSize <= 0) fail('NOT_READY', 'No usable table.');
     const scale = anchor.unit === 'grid' ? table.gridSize : 1;
     let x = anchor.x * scale;
     const y = anchor.y * scale;
-    return sizes.map((size) => {
+    const places = new Array<{ x: number; y: number }>(sizes.length);
+    for (const [index, size] of sizes.entries()) {
+      if (bodies.has(index)) continue;
       const width = Math.max(1, size) * table.gridSize;
       if (x < 0 || y < 0 || x + width > table.width * table.gridSize || y + width > table.height * table.gridSize)
         fail('INVALID_ARGUMENT', 'The pieces would not fit on the table from there.');
-      const place = { x, y };
+      places[index] = { x, y };
       x += width;
-      return place;
-    });
+    }
+    for (const [part, body] of bodies) {
+      const offset = ((Math.max(0, sizes[body]) - Math.max(0, sizes[part])) * table.gridSize) / 2;
+      places[part] = { x: places[body].x + offset, y: places[body].y + offset };
+    }
+    return places;
   }
 
   /**
    * Builds a piece from each of `sheets` and stands them in a row from the anchor, owned by you and
-   * disclosed as asked, or keeps them out of sight there until they are revealed.
+   * disclosed as asked, or keeps them out of sight there until they are revealed. If requested,
+   * parts are attached at their body's centre according to the source groups, or all to the first sheet.
    *
    * A sheet is either a piece of this tool's own, as the `<character>` XML its save data holds, or
    * JSON from another tool. The pictures the pieces wear come in `images`, each checked against its
@@ -106,6 +138,8 @@ export class PieceCommandService {
     options: {
       disclosure: DisclosureMode;
       concealed: boolean;
+      asParts?: boolean;
+      groups?: unknown;
       dicebot?: string;
       images?: readonly AutomationImage[];
       /** A picture every piece wears instead of its sheet's own, by its SHA-256, as an NPC drawn for the scene. */
@@ -116,18 +150,25 @@ export class PieceCommandService {
     dryRun: boolean,
     guard: () => void
   ) {
+    const bodies = options.asParts ? partBodies(sheets.length, options.groups) : new Map<number, number>();
     const read: Sheet[] = [];
     for (const sheet of sheets) read.push(await this.readSheet(sheet, read.length + 1, options.dicebot));
+    const asParts = bodies.size > 0;
     const places = this.placesFor(
       read.map((sheet) => sheet.size),
-      anchor
+      anchor,
+      bodies
     );
     const pictures = await this.images.check(options.images ?? []);
     // Reading label maps and pictures yields to the UI; permissions may have been withdrawn in the meantime.
     guard();
     if (dryRun) {
       return {
-        pieces: read.map((sheet, index) => ({ name: sheet.name, ...places[index] })),
+        pieces: read.map((sheet, index) => ({
+          name: sheet.name,
+          ...places[index],
+          ...(bodies.has(index) ? { bodyIndex: bodies.get(index) } : {}),
+        })),
         unit: 'px',
         concealed: options.concealed,
         dryRun: true,
@@ -138,20 +179,33 @@ export class PieceCommandService {
     // Built and placed in one batch, so the room first hears of each piece where it stands, or that
     // it is out of sight.
     const place = options.concealed ? CONCEALED_LOCATION : 'table';
-    const built = GameObject.batch(() =>
-      read.map((sheet, index) => {
+    const built = GameObject.batch(() => {
+      const pieces = read.map((sheet, index) => {
         const character = this.build(sheet, options.dicebot);
         if (options.image) {
           const picture = character.imageDataElement?.getFirstElementByName('imageIdentifier');
           if (picture) picture.value = options.image;
         }
         if (options.imageHeight !== undefined) this.standPicture(character, options.imageHeight);
+        if (asParts) {
+          // A sheet brought in for this body cannot carry its former room's links.
+          character.ridingOn = '';
+          character.rideSeat = '';
+          character.grabbedBy = '';
+          character.heldFast = '';
+        }
         character.disclosureMode = options.disclosure;
         character.location = { ...character.location, name: place, ...places[index], surface: 'floor' };
         character.update();
         return character;
-      })
-    );
+      });
+      for (const [part, body] of bodies) {
+        if (this.parts.attach(pieces[part], pieces[body])) continue;
+        for (const piece of pieces) if (this.store.get(piece.identifier)) piece.destroy();
+        fail('INVALID_ARGUMENT', `Piece ${part + 1} could not be attached to body ${body + 1}.`);
+      }
+      return pieces;
+    });
     return {
       pieces: built.map((character) => ({
         identifier: character.identifier,
@@ -159,6 +213,13 @@ export class PieceCommandService {
         x: character.location.x,
         y: character.location.y,
         size: character.size,
+        ...(asParts
+          ? visiblePartRelations(
+              character,
+              () => true,
+              (piece) => piece.name
+            )
+          : {}),
       })),
       unit: 'px',
       concealed: options.concealed,
@@ -237,8 +298,8 @@ export class PieceCommandService {
         fail('INVALID_ARGUMENT', `Piece ${number} is not a <character> element.`);
       const common = (name: string) =>
         element.querySelector(`data[name="character"] > data[name="common"] > data[name="${name}"]`)?.textContent ?? '';
-      const size = Number(common('size'));
-      return { kind: 'xml', element, name: common('name').trim(), size: size >= 1 ? size : 1 };
+      const size = Number(common('size') || '1');
+      return { kind: 'xml', element, name: common('name').trim(), size: Number.isFinite(size) ? size : 1 };
     }
     const imported = await this.importer.readSheet(sheet);
     if (!imported) fail('INVALID_ARGUMENT', `Piece ${number} is not a sheet that can be read.`);
@@ -268,6 +329,50 @@ export class PieceCommandService {
     const owned = piece instanceof GameCharacter || piece instanceof TextNote;
     if (!owned || !places.includes(piece.location.name) || !this.policy.canEditOwnedThing(piece.owner))
       fail('NOT_FOUND', 'No editable piece or note there has that identifier.');
+    return piece;
+  }
+
+  /** Checks every object whose location the operation will change. */
+  relocationGroup(identifiers: readonly string[], places?: readonly string[]): OwnedThing[] {
+    const picked = identifiers.map((identifier) => this.own(identifier, places));
+    const group = new Set(picked);
+    for (const piece of picked) {
+      if (!(piece instanceof GameCharacter)) continue;
+      const body = piece.bodyAlong();
+      if (body && !group.has(body)) fail('INVALID_ARGUMENT', 'Select the body, or detach this part first.');
+      for (const part of piece.partsAlong()) group.add(this.own(part.identifier, places));
+    }
+    return [...group];
+  }
+
+  /** Makes or removes one part link, with the same rules as the tabletop menu. */
+  setPart(identifier: string, bodyIdentifier: string | null, dryRun: boolean) {
+    const part = this.ownCharacter(identifier);
+    const body = bodyIdentifier === null ? null : this.ownCharacter(bodyIdentifier);
+    if (body === null) {
+      const previousBody = part.bodyAlong();
+      if (previousBody) this.own(previousBody.identifier);
+      if (!this.parts.canDetach(part)) fail('INVALID_ARGUMENT', 'This character is not attached as a part.');
+      if (!dryRun) this.parts.detach(part);
+    } else {
+      const linked = dryRun ? this.parts.canAttach(part, body) : this.parts.attach(part, body);
+      if (!linked) {
+        fail(
+          'INVALID_ARGUMENT',
+          'This character cannot become a part of that body. The part must stand on the body and be free of other links.'
+        );
+      }
+    }
+    return {
+      ...piecePartReference(part),
+      body: body ? piecePartReference(body) : null,
+      ...(dryRun ? { dryRun: true } : {}),
+    };
+  }
+
+  private ownCharacter(identifier: string): GameCharacter {
+    const piece = this.own(identifier);
+    if (!(piece instanceof GameCharacter)) fail('INVALID_ARGUMENT', 'Only characters can be bodies or parts.');
     return piece;
   }
 

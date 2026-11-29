@@ -52,6 +52,7 @@ import { PersonalVolumeService } from '@axe/application/media/personal-volume.se
 import { PERSONAL_VOLUME_KINDS } from '@axe/application/media/personal-volumes';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { visiblePartRelations } from '@axe/application/tabletop/piece-parts.service';
 import { SharedFocusService } from '@axe/application/tabletop/shared-focus.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -546,7 +547,7 @@ export class AutomationFacadeService {
     }
     if (request.command === 'piece_move') {
       this.policy.require('move_piece');
-      this.policy.canControl(this.piece(textArgument(args['identifier'])));
+      this.policy.canMove(this.piece(textArgument(args['identifier'])));
     }
     if (request.command === 'chat_send') {
       this.policy.require('send_chat');
@@ -602,14 +603,16 @@ export class AutomationFacadeService {
       this.policy.require('create_piece');
       this.policy.requireGameMaster();
       const from = request.command === 'piece_reveal' ? CONCEALED_LOCATION : 'table';
-      for (const identifier of textsOf(args['identifiers'], 'identifiers', MAX_CREATED_PIECES))
-        this.pieceCommands.own(identifier, [from]);
+      this.pieceCommands.relocationGroup(textsOf(args['identifiers'], 'identifiers', MAX_CREATED_PIECES), [from]);
+    }
+    if (request.command === 'piece_part_set') {
+      this.policy.require('create_piece');
+      this.policy.requireGameMaster();
     }
     if (request.command === 'piece_stealth') {
       this.policy.require('create_piece');
       this.policy.requireGameMaster();
-      for (const identifier of textsOf(args['identifiers'], 'identifiers', MAX_CREATED_PIECES))
-        this.pieceCommands.own(identifier, ['table']);
+      this.pieceCommands.relocationGroup(textsOf(args['identifiers'], 'identifiers', MAX_CREATED_PIECES), ['table']);
     }
     if (request.command === 'character_update') {
       // A piece's sheet is rewritten, as making it again would: whoever may make pieces and control this one.
@@ -639,8 +642,7 @@ export class AutomationFacadeService {
     if (request.command === 'piece_remove') {
       this.policy.require('create_piece');
       this.policy.canCreatePieces();
-      for (const identifier of textsOf(args['identifiers'], 'identifiers', MAX_CREATED_PIECES))
-        this.pieceCommands.own(identifier);
+      this.pieceCommands.relocationGroup(textsOf(args['identifiers'], 'identifiers', MAX_CREATED_PIECES));
     }
   }
 
@@ -920,7 +922,12 @@ export class AutomationFacadeService {
         onlyKeys(a, ['identifier', 'paths']);
         const piece = this.readable(textArgument(a['identifier']));
         const paths = a['paths'] === undefined ? undefined : textsOf(a['paths'], 'paths', MAX_SHEET_PATHS);
-        return { identifier: piece.identifier, name: this.describe(piece).name, ...characterSheetView(piece, paths) };
+        return {
+          identifier: piece.identifier,
+          name: this.visibleName(piece),
+          ...this.partRelations(piece),
+          ...characterSheetView(piece, paths),
+        };
       }
       case 'palette_get': {
         onlyKeys(a, ['identifier']);
@@ -1022,6 +1029,8 @@ export class AutomationFacadeService {
           'unit',
           'disclosure',
           'concealed',
+          'asParts',
+          'groups',
           'dicebot',
           'images',
           'image',
@@ -1048,6 +1057,8 @@ export class AutomationFacadeService {
           {
             disclosure,
             concealed: booleanOf(a['concealed'], 'concealed'),
+            asParts: booleanOf(a['asParts'], 'asParts'),
+            groups: a['groups'],
             dicebot: a['dicebot'] === undefined ? undefined : textArgument(a['dicebot'], 64).trim(),
             images: a['images'] === undefined ? undefined : automationImagesOf(a['images']),
             image,
@@ -1100,11 +1111,17 @@ export class AutomationFacadeService {
           return { locked, identifiers: pieces.map((piece) => piece.identifier), dryRun: true };
         return this.pieceCommands.lock(pieces, locked);
       }
+      case 'piece_part_set': {
+        onlyKeys(a, ['identifier', 'bodyIdentifier', 'dryRun']);
+        return this.pieceCommands.setPart(
+          textArgument(a['identifier']),
+          a['bodyIdentifier'] == null ? null : textArgument(a['bodyIdentifier']),
+          booleanOf(a['dryRun'], 'dryRun')
+        );
+      }
       case 'piece_remove': {
         onlyKeys(a, ['identifiers', 'dryRun']);
-        const pieces = textsOf(a['identifiers'], 'identifiers', MAX_CREATED_PIECES).map((identifier) =>
-          this.pieceCommands.own(identifier)
-        );
+        const pieces = this.pieceCommands.relocationGroup(textsOf(a['identifiers'], 'identifiers', MAX_CREATED_PIECES));
         if (booleanOf(a['dryRun'], 'dryRun')) return { removed: pieces.map((piece) => piece.identifier), dryRun: true };
         return this.pieceCommands.remove(pieces);
       }
@@ -1112,8 +1129,9 @@ export class AutomationFacadeService {
       case 'piece_conceal': {
         onlyKeys(a, ['identifiers', 'dryRun']);
         const revealing = request.command === 'piece_reveal';
-        const pieces = textsOf(a['identifiers'], 'identifiers', MAX_CREATED_PIECES).map((identifier) =>
-          this.pieceCommands.own(identifier, [revealing ? CONCEALED_LOCATION : 'table'])
+        const pieces = this.pieceCommands.relocationGroup(
+          textsOf(a['identifiers'], 'identifiers', MAX_CREATED_PIECES),
+          [revealing ? CONCEALED_LOCATION : 'table']
         );
         if (booleanOf(a['dryRun'], 'dryRun'))
           return { [revealing ? 'revealed' : 'concealed']: pieces.map((piece) => piece.identifier), dryRun: true };
@@ -1149,14 +1167,15 @@ export class AutomationFacadeService {
       case 'piece_stealth': {
         onlyKeys(a, ['identifiers', 'stealth', 'dryRun']);
         const on = booleanOf(a['stealth'], 'stealth');
-        const pieces = textsOf(a['identifiers'], 'identifiers', MAX_CREATED_PIECES).map((identifier) =>
-          this.pieceCommands.own(identifier, ['table'])
+        const pieces = this.pieceCommands.relocationGroup(
+          textsOf(a['identifiers'], 'identifiers', MAX_CREATED_PIECES),
+          ['table']
         );
         const characters = pieces.filter((piece): piece is GameCharacter => piece instanceof GameCharacter);
         if (characters.length < pieces.length) fail('INVALID_ARGUMENT', 'Only a character can go into stealth.');
         const identifiers = characters.map((piece) => piece.identifier);
         if (booleanOf(a['dryRun'], 'dryRun')) return { stealth: on, identifiers, dryRun: true };
-        for (const character of characters) this.stealth.set(character, on);
+        for (const character of characters) if (!character.bodyAlong()) this.stealth.set(character, on);
         return { stealth: on, identifiers };
       }
       case 'game_clock_set': {
@@ -1709,12 +1728,25 @@ export class AutomationFacadeService {
       unit: 'grid',
     };
   }
+  private visibleName(piece: GameCharacter): string {
+    return piece.hideName && !PeerCursor.isMyselfGameMaster ? '' : piece.name.slice(0, 256);
+  }
+
+  private partRelations(piece: GameCharacter) {
+    return visiblePartRelations(
+      piece,
+      (related) => this.policy.canSeeOnBoard(related) || this.policy.canSeeConcealed(related),
+      (related) => this.visibleName(related)
+    );
+  }
+
   private describe(piece: GameCharacter) {
     const gridSize = this.tables.viewTable!.gridSize;
     return {
       identifier: piece.identifier,
       kind: 'character',
-      name: piece.hideName && !PeerCursor.isMyselfGameMaster ? '' : piece.name.slice(0, 256),
+      name: this.visibleName(piece),
+      ...this.partRelations(piece),
       x: piece.location.x,
       y: piece.location.y,
       unit: 'px',

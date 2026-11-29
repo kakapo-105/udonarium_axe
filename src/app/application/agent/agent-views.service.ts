@@ -4,6 +4,7 @@ import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { PiecePartReference, visiblePartRelations } from '@axe/application/tabletop/piece-parts.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
@@ -50,6 +51,8 @@ export interface AgentPiece {
   readonly targeted: boolean;
   readonly resources: readonly AgentResource[];
   readonly buffs: readonly AgentBuff[];
+  readonly body?: PiecePartReference;
+  readonly parts?: readonly PiecePartReference[];
   /** For a game master's seat: whether the players do not see it. */
   readonly hidden?: true;
 }
@@ -181,6 +184,11 @@ export class AgentViews {
     return {
       id: piece.identifier,
       name: this.nameOf(piece),
+      ...visiblePartRelations(
+        piece,
+        (related) => related.isVisibleOnTable && this.sees(related),
+        (related) => this.nameOf(related)
+      ),
       square: piece.location.name === 'table' ? this.squareOf(piece) : null,
       altitude: piece.altitude,
       size: piece.size,
