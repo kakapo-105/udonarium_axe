@@ -114,6 +114,7 @@ test.describe('the number to beat', () => {
       'この目標値を固定する'
     );
     await expect(found).toHaveText(/15.*固定/);
+    await seat('GM');
     await box.press('Enter');
     await expect(answerTo(page, '2D6>=15')).toHaveCount(1, { timeout: 15000 });
   });

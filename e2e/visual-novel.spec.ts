@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import {
+  becomeGm,
   chatInput,
   closeFabMenu,
   openPanel,
@@ -127,6 +128,7 @@ test.describe('visual novel mode', () => {
     const slotBtn = page.locator('visual-novel-overlay button[title="立ち位置スロット"]');
     const columns = page.locator('visual-novel-overlay .pointer-events-auto.absolute.inset-x-0 > button');
 
+    await becomeGm(page);
     await selectVnSpeaker(page, 'モンスターA');
     await slotBtn.click();
     await columns.nth(1).click();
@@ -204,6 +206,7 @@ test.describe('visual novel mode', () => {
     await slider.fill('2');
     await expect(page.locator('visual-novel-overlay [title="再生速度"]')).toContainText('×2');
 
+    await becomeGm(page);
     await selectVnSpeaker(page, 'モンスターA');
     const sheetButton = page.locator('visual-novel-overlay button[title="キャラクターシート参照"]');
     await sheetButton.click();

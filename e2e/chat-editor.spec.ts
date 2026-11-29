@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import {
+  becomeGm,
   chatInput,
   chatInputText,
   chatTabPill,
@@ -330,6 +331,7 @@ test.describe('the chat editor', () => {
   test('puts a reference to the target in as a chip from the reference button, taking in the closing brace already written when a name is picked', async ({
     page,
   }) => {
+    await becomeGm(page);
     await page.locator('chat-window ng-select[name="send-from"]').click();
     await page.locator('ng-dropdown-panel .ng-option', { hasText: 'キャラクターA' }).click();
     const input = chatInput(page);

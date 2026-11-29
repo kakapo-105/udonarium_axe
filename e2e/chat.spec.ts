@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { chatInput, chatInputText, chatTabPill, sendMenuEvent, waitAppReady } from './helpers';
+import { becomeGm, chatInput, chatInputText, chatTabPill, sendMenuEvent, waitAppReady } from './helpers';
 
 test.describe('the stream chat widget', () => {
   test.beforeEach(async ({ page }) => {
@@ -97,6 +97,7 @@ test.describe('the character a chat line is sent as', () => {
   test('keeps the slider of a speaker with several portraits on the line of the buttons where there is room', async ({
     page,
   }) => {
+    await becomeGm(page);
     await page.getByTestId('panel-undock').click();
     // The floating chat window covers the piece.
     await sendMenuEvent(page.locator('game-character').first());

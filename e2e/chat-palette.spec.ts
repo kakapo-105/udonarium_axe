@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-import { chatInput, createCharacter, expectChatText, sendMenuEvent, waitAppReady } from './helpers';
+import { becomeGm, chatInput, createCharacter, expectChatText, sendMenuEvent, waitAppReady } from './helpers';
 
 async function openChatPalette(page: import('@playwright/test').Page) {
   await waitAppReady(page);
+  await becomeGm(page);
   await createCharacter(page);
   // The piece stands under the chat window the room opens with, where no click reaches it.
   await sendMenuEvent(page.locator('game-character').first());
