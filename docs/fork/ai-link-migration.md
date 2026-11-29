@@ -41,7 +41,7 @@ sw25-ai-gmの使い方と照らし合わせ、5個は上流の道具に置き換
 
 残す5個はBと同じ形でタブに足した。
 
-### B. ブラウザ側の道具として移す（34）
+### B. ブラウザ側の道具として移す（35）
 
 facadeを呼ぶだけで、Node側の処理がないもの。`application/automation`のサービスはそのまま使い、
 `features/agent-tools`の流儀でハンドラを足し、定義を`AGENT_TOOLS`に連ねる。
@@ -50,12 +50,14 @@ facadeを呼ぶだけで、Node側の処理がないもの。`application/automa
 `buff_sweep` `turn_set` `character_update` `piece_disclose` `piece_rename` `piece_lock` `piece_reveal` `piece_conceal`
 `piece_stealth` `chat_check` `game_clock_set` `table_list` `fog_reveal` `terrain_list` `door_set` `light_place`
 `switch_list` `switch_set` `ambience_list` `ambience_set` `range_list` `range_set` `view_focus` `table_view`
-`chat_tab_create` `note_create`
+`chat_tab_create` `note_create` `piece_part_set`
 
 移行後に追加した`room_mode_set`も、この経路で部屋のココフォリアモードを切り替える。
 
 `turn_set` / `character_update` / `range_set`は上流の`advance_turn` / `change_resource`・`set_sheet_value` / `place_range`・`remove_range`
 と一部重なるが、フォークのほうができることが多いので残す。
+
+`piece_part_set`はGM専用。部位の`identifier`と本体の`bodyIdentifier`を指定して連結し、`bodyIdentifier`を省略するか`null`にすると解除する。
 
 ### C. ブリッジ（Node）側の前処理が要る（10）
 
@@ -71,6 +73,9 @@ facadeを呼ぶだけで、Node側の処理がないもの。`application/automa
 | `table_create`                              | 盤のテンプレート（ルールブックサーバー）、背景画像                   |
 | `character_create`                          | キャラクターシート（ルールブックサーバー`UDONARIUM_PIECE_SOURCES`）  |
 | `room_template_list` / `room_template_load` | 部屋のテンプレートzip（`UDONARIUM_TEMPLATE_DIR`）                    |
+
+`character_create`に`asParts: true`を指定すると、先頭のコマを本体にして残りを部位にする。ルールブックサーバーの`/api/udonarium?name=...&parts=1&count=2`のように、取得元が`split: true`と`groups`を返す場合は、グループごとに本体と部位を作る。
+`character_create`、`scene_list`、`list_pieces`、`character_sheet_get`は本体に`parts`、部位に`body`を付け、名前とIDを返す。
 
 ### D. このままでは移せない（1）
 
