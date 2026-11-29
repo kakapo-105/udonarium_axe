@@ -4296,6 +4296,9 @@
       },
       "window": {
         "scrollNewCount": "{{count}} new messages",
+        "showPalette": "Show chat palette",
+        "hidePalette": "Hide chat palette",
+        "paletteEmpty": "This speaker has no chat palette commands.",
         "scrollLatest": "Scroll to latest",
         "tabScrollLeft": "Scroll left",
         "tabScrollRight": "Scroll right",

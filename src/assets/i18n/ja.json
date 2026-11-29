@@ -4296,6 +4296,9 @@
       },
       "window": {
         "scrollNewCount": "{{count}}件の新着メッセージ",
+        "showPalette": "チャットパレットを表示",
+        "hidePalette": "チャットパレットを隠す",
+        "paletteEmpty": "この話者のチャットパレットには送信できる行がありません。",
         "scrollLatest": "最新メッセージへ移動",
         "tabScrollLeft": "左にスクロール",
         "tabScrollRight": "右にスクロール",

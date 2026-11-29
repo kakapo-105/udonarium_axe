@@ -23,6 +23,7 @@ import { ScenarioTextService } from '@axe/application/chat/scenario-text.service
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -31,12 +32,14 @@ import { sheetPanelBox } from '@axe/application/ui/sheet-panel';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
 import { delay } from '@axe/core/util/delay';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { keptTabOf, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { paletteLineAsChat, paletteRowsOf } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ScenarioText, scenarioTextsMatching } from '@axe/domain/scenario-text/scenario-text';
 import { ChatBookmarkService } from '@axe/features/chat/chat-bookmark.service';
@@ -195,6 +198,40 @@ export class ChatWindowComponent {
 
   private readonly logScroll = viewChild.required<ElementRef<HTMLDivElement>>('logScroll');
   private readonly chatInput = viewChild(ChatInputComponent);
+  private readonly disclosure = inject(DisclosureService);
+  protected readonly dockedPaletteOpen = this.chatPrefs.showDockedPalette;
+  protected readonly dockedPaletteLabel = computed(() =>
+    this.dockedPaletteOpen() ? 'feature.chat.window.hidePalette' : 'feature.chat.window.showPalette'
+  );
+
+  private readonly paletteSpeaker = computed(() => {
+    this.objectChange.trackMyCursor();
+    this.objectChange.versionOf(this._sendFrom())();
+    const character = this.objectStore.get(this._sendFrom());
+    return character instanceof GameCharacter && this.disclosure.canView(character) ? character : null;
+  });
+
+  protected readonly dockedPaletteLines = computed(() => {
+    const palette = this.paletteSpeaker()?.chatPalette;
+    if (!palette) return [];
+    this.objectChange.versionOf(palette.identifier)();
+    return paletteRowsOf(palette.getPalette()).filter((row) => row.kind === 'command');
+  });
+
+  protected toggleDockedPalette(): void {
+    this.chatPrefs.setShowDockedPalette(!this.dockedPaletteOpen());
+  }
+
+  protected pickDockedPaletteLine(line: string, send = false): void {
+    const input = this.chatInput();
+    const speaker = this.paletteSpeaker();
+    if (!input || !speaker || !this.canSpeakCurrentTab()) return;
+    input.text = paletteLineAsChat(line);
+    if (send) {
+      const tab = this.chatTab();
+      input.sendChat(null, (value) => this.chatSend.sendPalette(tab, speaker, value));
+    }
+  }
   private readonly suggestionList = viewChild<ElementRef<HTMLSelectElement>>('suggestionBox');
   private readonly scenarioTexts = inject(ScenarioTextService);
 

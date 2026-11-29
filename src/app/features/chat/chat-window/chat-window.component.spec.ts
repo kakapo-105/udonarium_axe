@@ -15,6 +15,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
+import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
@@ -32,7 +33,7 @@ describe('ChatWindowComponent', () => {
   let objectChange: ObjectChangeService;
 
   beforeEach(async () => {
-    PeerCursor.createMyCursor();
+    PeerCursor.createMyCursor().userId = 'test-speaker';
     await TestBed.configureTestingModule({
       imports: [ChatWindowComponent, PanelDragTestHostComponent],
       providers: [...TEST_PROVIDERS],
@@ -69,6 +70,46 @@ describe('ChatWindowComponent', () => {
 
     expect(speaker.identifier()).toBe(character.identifier);
     character.destroy();
+  });
+
+  it('copies and sends a docked palette command using the speaking character’s variables', async () => {
+    const tab = ChatTabList.instance.addChatTab('Palette');
+    const character = GameCharacter.create('Speaker', 1, '');
+    character.owner = PeerCursor.myUserId;
+    character.chatPalette!.setPalette('//bonus=2\nBonus: {bonus}');
+    const dice = vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as never);
+
+    try {
+      component.chatTabidentifier = tab.identifier;
+      fixture.detectChanges();
+      component.sendFrom = character.identifier;
+      fixture.detectChanges();
+
+      const root: HTMLElement = fixture.nativeElement;
+      root.querySelector<HTMLButtonElement>('button[aria-expanded][title="チャットパレットを表示"]')!.click();
+      fixture.detectChanges();
+      const line = root.querySelector<HTMLButtonElement>('button[title="Bonus: {bonus}"]')!;
+      const input = fixture.debugElement.query(By.directive(ChatInputComponent))
+        .componentInstance as ChatInputComponent;
+
+      line.click();
+      expect(input.text).toBe('Bonus: {bonus}');
+      expect(tab.chatMessages).toHaveLength(0);
+
+      line.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(dice).toHaveBeenCalledWith(expect.any(String), 'Bonus: {bonus}');
+      expect(input.text).toBe('');
+      await Promise.resolve();
+      expect(tab.chatMessages[0]?.text).toBe('Bonus: 2');
+
+      root.querySelector<HTMLButtonElement>('button[aria-expanded][title="チャットパレットを隠す"]')!.click();
+      fixture.detectChanges();
+      expect(root.querySelector('button[title="Bonus: {bonus}"]')).toBeNull();
+    } finally {
+      dice.mockRestore();
+      character.destroy();
+      tab.destroy();
+    }
   });
 
   it('offers a guest on a room server no vote or alarm, which the server would take back', () => {

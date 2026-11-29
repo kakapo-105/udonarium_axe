@@ -4296,6 +4296,9 @@
       },
       "window": {
         "scrollNewCount": "새 메시지 {{count}}건",
+        "showPalette": "채팅 팔레트 표시",
+        "hidePalette": "채팅 팔레트 숨기기",
+        "paletteEmpty": "이 화자의 채팅 팔레트에 보낼 명령이 없습니다.",
         "scrollLatest": "최신 메시지로 이동",
         "tabScrollLeft": "왼쪽으로 스크롤",
         "tabScrollRight": "오른쪽으로 스크롤",

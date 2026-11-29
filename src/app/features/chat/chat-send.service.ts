@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
@@ -25,6 +26,31 @@ export class ChatSendService {
   private readonly chatTickerSelection = inject(ChatTickerSelectionService);
   private readonly turnCommands = inject(TurnChatCommandService);
   private readonly t = inject(TRANSLATE_FN);
+
+  private readonly characterMacro = inject(CharacterMacroService);
+
+  /** Sends what an input has submitted from a character's palette. */
+  sendPalette(tab: ChatTab | null, character: GameCharacter, value: ChatOutgoing): void {
+    if (!tab || !character.chatPalette) return;
+    if (this.chatMessageService.sendLoneStamp(tab, value)) return;
+
+    const sent = this.characterMacro.send(character, value.text, {
+      tab: tab,
+      gameSystem: value.gameSystem,
+      sendFrom: value.sendFrom,
+      sendTo: value.sendTo,
+      portraitIndex: value.portraitIndex,
+      color: value.messColor,
+      replyTo: value.replyTo,
+      quoteOf: value.quoteOf,
+      bubbles: { light: value.messBubbleLight ?? '', dark: value.messBubbleDark ?? '' },
+      stamp: value.stamp,
+      targetNumber: value.targetNumber,
+    });
+    // The palette carries the same input as the chat window, ticker switch and all, so a line
+    // sent from it goes to the ticker on the same terms.
+    if (sent && value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
+  }
 
   /** Who the line is spoken as. Speaking as yourself rather than as a piece leaves nothing to read. */
   private speakingCharacterOf(sendFrom: string): GameCharacter | null {

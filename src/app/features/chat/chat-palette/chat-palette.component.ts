@@ -16,7 +16,6 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
-import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
@@ -62,8 +61,8 @@ import { ChatSyntaxSourceService } from '@axe/features/chat/chat-input/chat-synt
 import { PaletteSearchResult, searchPaletteRows } from '@axe/features/chat/chat-palette/chat-palette-search';
 import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
 import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-editor-mount';
+import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
-import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -108,8 +107,7 @@ export class ChatPaletteComponent {
   private readonly panelService = inject(PanelService);
   private readonly objectStore = inject(ObjectStore);
   private readonly disclosure = inject(DisclosureService);
-  private readonly characterMacro = inject(CharacterMacroService);
-  private readonly chatTickerSelection = inject(ChatTickerSelectionService);
+  private readonly chatSend = inject(ChatSendService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly language = inject(LanguageService);
   private readonly destroyRef = inject(DestroyRef);
@@ -552,24 +550,7 @@ export class ChatPaletteComponent {
   sendChat(value: ChatOutgoing) {
     const character = this.character();
     if (!this.chatTab || !character || !this.palette) return;
-    if (this.chatMessageService.sendLoneStamp(this.chatTab, value)) return;
-
-    const sent = this.characterMacro.send(character, value.text, {
-      tab: this.chatTab,
-      gameSystem: value.gameSystem,
-      sendFrom: value.sendFrom,
-      sendTo: value.sendTo,
-      portraitIndex: value.portraitIndex,
-      color: value.messColor,
-      replyTo: value.replyTo,
-      quoteOf: value.quoteOf,
-      bubbles: { light: value.messBubbleLight ?? '', dark: value.messBubbleDark ?? '' },
-      stamp: value.stamp,
-      targetNumber: value.targetNumber,
-    });
-    // The palette carries the same input as the chat window, ticker switch and all, so a line
-    // sent from it goes to the ticker on the same terms.
-    if (sent && value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
+    this.chatSend.sendPalette(this.chatTab, character, value);
   }
 
   /**

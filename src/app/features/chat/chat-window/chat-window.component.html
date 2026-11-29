@@ -128,6 +128,17 @@
               }}</span>
             }
           </button>
+          <button
+            type="button"
+            class="text-ui-titlebar-muted hover:bg-ui-hover hover:text-ui-titlebar-text m-0 flex size-7 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent"
+            [class.text-ui-accent!]="dockedPaletteOpen()"
+            [title]="dockedPaletteLabel() | transloco"
+            [attr.aria-label]="dockedPaletteLabel() | transloco"
+            [attr.aria-expanded]="dockedPaletteOpen()"
+            (click)="toggleDockedPalette()"
+          >
+            <i class="material-icons text-[15px]!" aria-hidden="true">menu_book</i>
+          </button>
           @if (mayCallVoteOrAlarm()) {
             <button
               type="button"
@@ -223,6 +234,26 @@
       (autoCompleteDo)="takeSuggestion($event)"
       (chat)="sendChat($event)"
     ></chat-input>
+    @if (dockedPaletteOpen()) {
+      <div
+        class="border-ui-border-panel max-h-[min(8rem,20dvh)] overflow-y-auto overscroll-contain border-t border-solid px-1.5 py-1"
+      >
+        @for (row of dockedPaletteLines(); track row.lineIndex) {
+          <button
+            type="button"
+            class="text-ui-text hover:bg-ui-hover rounded-ui block w-full cursor-pointer truncate border-0 bg-transparent px-2 py-1 text-left text-xs disabled:opacity-50"
+            [title]="row.text"
+            [disabled]="!canSpeakCurrentTab()"
+            (click)="pickDockedPaletteLine(row.text)"
+            (dblclick)="pickDockedPaletteLine(row.text, true)"
+          >
+            {{ row.text }}
+          </button>
+        } @empty {
+          <p class="text-ui-dim m-0 px-2 py-1 text-xs">{{ 'feature.chat.window.paletteEmpty' | transloco }}</p>
+        }
+      </div>
+    }
   </div>
 </div>
 

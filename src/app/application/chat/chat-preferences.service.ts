@@ -67,6 +67,7 @@ interface StoredChatPreferences {
   showVnEmoteBadge?: boolean;
   /** Whether a chat window's title says how many lines the tab holds. Off unless asked for. */
   showMessageCount?: boolean;
+  showDockedPalette?: boolean;
   /** Whether lines are typed into the editor that draws them as they will look, or into a plain box. */
   richInput?: boolean;
   compactDisplay?: boolean;
@@ -129,6 +130,7 @@ export class ChatPreferencesService {
    * against another - can ask for it, and it stays on this browser.
    */
   readonly showMessageCount = computed(() => this.stored().showMessageCount === true);
+  readonly showDockedPalette = computed(() => this.stored().showDockedPalette === true);
   readonly compactDisplay = computed(() => this.stored().compactDisplay ?? true);
 
   /**
@@ -184,6 +186,10 @@ export class ChatPreferencesService {
   /** Turns the line count beside a chat window's title on or off for this reader. */
   setShowMessageCount(v: boolean): void {
     this.patch({ showMessageCount: v });
+  }
+
+  setShowDockedPalette(v: boolean): void {
+    this.patch({ showDockedPalette: v });
   }
 
   /** Has lines typed into the editor that draws them as they will look, or into a plain box. */
@@ -308,6 +314,7 @@ function readStored(): StoredChatPreferences {
     const stored: StoredChatPreferences = {};
     if (typeof source['fontSize'] === 'number') stored.fontSize = clampFontSize(source['fontSize']);
     if (source['showVnEmoteBadge'] === true) stored.showVnEmoteBadge = true;
+    if (source['showDockedPalette'] === true) stored.showDockedPalette = true;
     if (source['showMessageCount'] === true) stored.showMessageCount = true;
     if (typeof source['compactDisplay'] === 'boolean') stored.compactDisplay = source['compactDisplay'];
     if (typeof source['richInput'] === 'boolean') stored.richInput = source['richInput'];

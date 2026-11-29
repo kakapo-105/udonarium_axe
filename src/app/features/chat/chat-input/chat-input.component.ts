@@ -1052,7 +1052,7 @@ export class ChatInputComponent {
    * cleared at once. The box itself is emptied as well, since an Enter that comes before what was
    * typed has been drawn leaves the binding holding the empty draft from before, with nothing to change.
    */
-  sendChat(event: Event | null) {
+  sendChat(event: Event | null, submit?: (value: ChatOutgoing) => void) {
     if (event) event.preventDefault();
 
     if (!this.canSpeak()) return;
@@ -1060,7 +1060,7 @@ export class ChatInputComponent {
     if (event && (event as KeyboardEvent).key !== 'Enter') return;
     if (event && (event as KeyboardEvent).isComposing) return;
 
-    if (this.autoCompleteIndex() >= 0) {
+    if (!submit && this.autoCompleteIndex() >= 0) {
       this.autoCompleteDo.emit(this.autoCompleteIndex());
       return;
     }
@@ -1072,10 +1072,10 @@ export class ChatInputComponent {
       this.textField()?.setText('', undefined, false);
       this.previousWritingLength = 0;
       this.kickCalcFitHeight();
-      this.sendStamp(lone);
+      this.sendStamp(lone, submit);
       return;
     }
-    this.sendDraft();
+    this.sendDraft(submit);
   }
 
   /**
@@ -1094,7 +1094,7 @@ export class ChatInputComponent {
    * Sends what the box holds, with the number to beat the reader picked for it where they picked
    * one, and clears the box, the reply, the quote and the pick.
    */
-  private sendDraft(): void {
+  private sendDraft(submit = (value: ChatOutgoing) => this.chat.emit(value)): void {
     if (!this.sendFrom.length) this.sendFrom = this.myPeer.identifier;
 
     this.chatHistory.push(this.text);
@@ -1113,7 +1113,7 @@ export class ChatInputComponent {
     };
     this.chosenTargetNumber.set('');
     DiceBot.gameSystemForLineAsync(this.gameType, draft.text)
-      .then((gameSystem) => this.chat.emit(composeChatOutgoing({ ...draft, gameSystem })))
+      .then((gameSystem) => submit(composeChatOutgoing({ ...draft, gameSystem })))
       .catch((reason: unknown) => Logger.error('[ChatInput] 発言を送れませんでした', reason));
     this.text = '';
     this.textField()?.setText('', undefined, false);
@@ -1151,12 +1151,12 @@ export class ChatInputComponent {
    * Sends a stamp as a line of its own, from whoever the box speaks as and to whoever it speaks to,
    * in its colour, as a line made of one stamp alone goes out.
    */
-  sendStamp(stampId: string): void {
+  sendStamp(stampId: string, submit = (value: ChatOutgoing) => this.chat.emit(value)): void {
     if (!this.canSpeak() || !this.stampRules.allows('line', stampId)) return;
     const words = stampWords(stampId, this.t, (imageIdentifier) => this.stampPacks.nameOf(imageIdentifier));
     if (words.length < 1) return;
     if (!this.sendFrom.length) this.sendFrom = this.myPeer.identifier;
-    this.chat.emit(
+    submit(
       composeStampOutgoing(
         {
           sendFrom: this.sendFrom,
