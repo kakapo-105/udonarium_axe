@@ -135,7 +135,6 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
   ],
 })
 export class VisualNovelOverlayComponent {
-  protected readonly min = Math.min;
   protected readonly dockInsets = inject(PanelDockService).insets;
   protected readonly hasDock = computed(() => this.dockInsets().left > 0 || this.dockInsets().right > 0);
   protected readonly isCompact = inject(ViewportService).isCompact;
@@ -321,6 +320,9 @@ export class VisualNovelOverlayComponent {
   readonly speechVisible = this.stage.speechVisible;
   readonly speechLayout = this.stage.speechLayout;
   readonly bubbleAnchor = this.stage.bubbleAnchor;
+  protected readonly portraitHeight = this.stage.portraitHeight;
+  protected readonly speakingPortraitScale = this.stage.speakingPortraitScale;
+  protected readonly portraitBottom = this.stage.portraitBottom;
   readonly bubbleTextSizeClass = this.stage.bubbleTextSizeClass;
   readonly narrationTextSizeClass = this.stage.narrationTextSizeClass;
   readonly speakClass = this.stage.speakClass;

@@ -191,25 +191,22 @@
 <div class="pointer-events-none absolute inset-x-0 top-[10dvh] bottom-0 overflow-hidden">
   @for (chara of stageCharacters(); track chara.id) {
     <div
-      class="absolute bottom-0 -translate-x-1/2 transition-[left,scale,filter] duration-300"
+      class="absolute -translate-x-1/2 transition-[left,scale,filter] duration-300"
       [class]="
         chara.isActive
-          ? classes('z-10 scale-105 brightness-100 saturate-100', portraitEmoteClass())
+          ? classes('z-10 brightness-100 saturate-100', portraitEmoteClass())
           : 'scale-100 brightness-[0.55] saturate-[0.85]'
       "
       [class.animate-vn-leave]="chara.isLeaving && isLeavingLine()"
       [style.left.%]="chara.left"
+      [style.bottom.dvh]="portraitBottom"
+      [style.scale]="chara.isActive ? speakingPortraitScale : null"
     >
       <div [class]="portraitAnimationClass()">
         <img
           class="w-auto max-w-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-          [class]="
-            classes(
-              isCompact() ? 'h-[46dvh]' : 'h-[56dvh]',
-              chara.isActive ? speakClass() : '',
-              chara.isFlipped ? '-scale-x-100' : ''
-            )
-          "
+          [style.height.dvh]="portraitHeight()"
+          [class]="classes(chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')"
           [src]="chara.url | safe: 'resourceUrl'"
           [alt]="chara.name"
         />
@@ -243,9 +240,10 @@
 
 @if (bubbleAnchor(); as anchor) {
   <div
-    class="pointer-events-auto absolute z-30 -translate-x-1/2 cursor-pointer transition-[left,bottom] duration-300 select-none"
-    [style.maxWidth.%]="hasDock() ? 2 * min(anchor.left, 100 - anchor.left) : null"
+    class="vn-balloon pointer-events-auto absolute z-30 w-max max-w-[min(26rem,78cqw)] cursor-pointer transition-[left,bottom,translate] duration-300 select-none"
+    [style.--vn-speaker-x]="anchor.left + 'cqw'"
     [style.left.%]="anchor.left"
+    [style.--vn-balloon-bottom]="anchor.bottom"
     [style.bottom]="anchor.bottom"
     [class]="bubbleAnimationClass()"
     [class.animate-vn-leave]="isLeavingLine()"
@@ -254,7 +252,7 @@
   >
     @for (message of currentMessageList(); track message.identifier) {
       <div
-        class="relative w-max max-w-[min(100%,26rem,78cqw)] min-w-32 wrap-break-word text-gray-900"
+        class="relative w-full min-w-[min(8rem,78cqw)] wrap-break-word text-gray-900"
         [class]="classes(bubbleBoxClass(), bubbleEnterClass(), bubbleTextSizeClass())"
       >
         @if (isShoutShape()) {
@@ -267,7 +265,7 @@
             >{{ mark.char }}</span
           >
         }
-        <span class="relative z-10 block">
+        <span class="relative z-10 block max-h-[max(20dvh,calc(100dvh-var(--vn-balloon-bottom)-3rem))] overflow-y-auto">
           @if (speakerName().length > 0) {
             <span class="block text-[11px] font-bold text-gray-500">{{ speakerName() }}</span>
           }

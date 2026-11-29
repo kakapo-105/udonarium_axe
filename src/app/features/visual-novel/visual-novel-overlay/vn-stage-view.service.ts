@@ -5,8 +5,8 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { clamp } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -327,11 +327,22 @@ export class VnStageViewService {
     return layout;
   });
 
+  private readonly isCompact = inject(ViewportService).isCompact;
+  readonly portraitHeight = computed(() => (this.isCompact() ? 46 : 56));
+  readonly speakingPortraitScale = 1.05;
+  readonly portraitBottom = 0;
+
   readonly bubbleAnchor = computed(() => {
     if (this.speechLayout() !== 'bubble') return null;
     const active = this.activeStageCharacter();
     if (!active) return null;
-    return { left: clamp(active.left, 17, 83), bottom: '58vh' };
+    // The image scales about its centre, so only half the increase is above its original top.
+    const heightFactor = (1 + this.speakingPortraitScale) / 2;
+    const tailHeight = this.currentEmote().shape === 'thought' ? 26 : 12;
+    return {
+      left: active.left,
+      bottom: `calc(${this.portraitHeight()}dvh * ${heightFactor} + ${this.portraitBottom}dvh + ${tailHeight}px)`,
+    };
   });
 
   readonly bubbleTextSizeClass = computed(() => {

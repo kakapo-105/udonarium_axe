@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
@@ -10,6 +11,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -426,7 +428,21 @@ describe('VisualNovelOverlayComponent', () => {
     createComponent();
     const anchor = component.bubbleAnchor();
     expect(anchor?.left).toBeCloseTo(leftOfSlot(4), 3);
-    expect(anchor?.bottom).toBe('58vh');
+    expect(anchor?.bottom).toBe('calc(56dvh * 1.025 + 0dvh + 12px)');
+  });
+
+  it('anchors the compact balloon to the speaking portrait even in an edge slot', () => {
+    const isCompact = signal(true);
+    Object.assign(TestBed.inject(ViewportService), { isCompact });
+    addMessage('hello', 'Alice', addImage(), 0);
+    createComponent();
+
+    expect(component.bubbleAnchor()).toEqual({
+      left: leftOfSlot(0),
+      bottom: 'calc(46dvh * 1.025 + 0dvh + 12px)',
+    });
+    isCompact.set(false);
+    expect(component.bubbleAnchor()?.bottom).toBe('calc(56dvh * 1.025 + 0dvh + 12px)');
   });
 
   it('shows a line in the window at the foot of the screen when its speaker is not on stage', () => {

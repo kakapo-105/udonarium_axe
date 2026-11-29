@@ -130,11 +130,18 @@
 
 /* The shapes of visual-novel speech bubbles. They use pseudo-elements and clip-path, so they are defined
    globally. They match the background colour of .vn-bubble-base (rgba(255,255,255,0.92)). */
+/* Centre over the speaker until the balloon reaches a stage edge. The tail uses the
+   inverse of that shift, so its tip stays at the speaker's position. */
+.vn-balloon {
+  translate: clamp(calc(8px - var(--vn-speaker-x)), -50%, calc(100cqw - 8px - var(--vn-speaker-x) - 100%));
+  --vn-tail-x: clamp(calc(100% - 100cqw + 8px + var(--vn-speaker-x)), 50%, calc(var(--vn-speaker-x) - 8px));
+}
+
 .vn-bubble-normal::after {
   content: '';
   position: absolute;
   top: 100%;
-  left: 50%;
+  left: var(--vn-tail-x, 50%);
   transform: translateX(-50%);
   border: solid transparent;
   border-width: 12px 10px 0;
@@ -149,7 +156,8 @@
   content: '';
   position: absolute;
   bottom: -14px;
-  left: 32%;
+  left: var(--vn-tail-x, 32%);
+  transform: translateX(-50%);
   width: 14px;
   height: 14px;
   border-radius: 9999px;
@@ -160,7 +168,8 @@
   content: '';
   position: absolute;
   bottom: -26px;
-  left: 27%;
+  left: var(--vn-tail-x, 27%);
+  transform: translateX(-50%);
   width: 8px;
   height: 8px;
   border-radius: 9999px;
