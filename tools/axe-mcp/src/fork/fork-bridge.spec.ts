@@ -294,6 +294,63 @@ describe('ForkBridge', () => {
     expect(calls.map((call) => call.args['pieces'])).toEqual([['<character/>'], [{ name: 'ゴブリン' }]]);
   });
 
+  it('offers multipart creation and forwards the ordered sheets with the concealment option', async () => {
+    const args = { x: 1, y: 1, pieces: [{ name: 'Body' }, { name: 'Wing' }], asParts: true, concealed: true };
+    answerOf(await bridge.call('character_create', args, tab));
+    expect(calls[0]).toMatchObject({ command: 'character_create', args });
+    expect(textOf(await bridge.call('character_create', { ...args, asParts: 'yes' }, tab))).toMatch(/^invalid_input:/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('forwards split source groups only when requested, alongside the picture override and placement options', async () => {
+    const sourceUrl = 'https://rules.test/api/udonarium?name=Dragon&parts=1&count=2';
+    const pieces = ['<character/>', '<character/>', '<character/>', '<character/>'];
+    const groups = [
+      { body: 0, parts: [1] },
+      { body: 2, parts: [3] },
+    ];
+    let split = true;
+    const fetchText = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: JSON.stringify({ pieces, groups, split, warnings: ['example warning'] }),
+    }));
+    bridge = new ForkBridge({
+      templates: { images: path.join(root, 'images'), audio: [] },
+      pieceSources: ['https://rules.test'],
+      fetchText,
+    });
+    const args = { x: 2, y: 3, concealed: true, disclosure: 'gm', sourceUrl, imageFile: 'tavern.png' };
+    const result = answerOf(await bridge.call('character_create', { ...args, asParts: true }, tab));
+    expect(fetchText).toHaveBeenCalledWith(new URL(sourceUrl));
+    const image = createHash('sha256').update('not really a picture').digest('hex');
+    expect(calls[0]).toMatchObject({
+      command: 'character_create',
+      args: { pieces, groups, image, asParts: true, concealed: true, disclosure: 'gm', x: 2, y: 3 },
+    });
+    expect(result.sourceWarnings).toEqual(['example warning']);
+    answerOf(await bridge.call('character_create', args, tab));
+    expect(calls[1].args).not.toHaveProperty('groups');
+    split = false;
+    answerOf(await bridge.call('character_create', { ...args, asParts: true }, tab));
+    expect(calls[2].args).not.toHaveProperty('groups');
+  });
+
+  it('forwards an attachment, a null body or an omitted body, and refuses a non-string body id', async () => {
+    for (const args of [
+      { identifier: 'wing', bodyIdentifier: 'dragon' },
+      { identifier: 'wing', bodyIdentifier: null },
+      { identifier: 'wing' },
+    ]) {
+      answerOf(await bridge.call('piece_part_set', args, tab));
+      expect(calls.at(-1)).toMatchObject({ command: 'piece_part_set', args });
+    }
+    expect(textOf(await bridge.call('piece_part_set', { identifier: 'wing', bodyIdentifier: 42 }, tab))).toMatch(
+      /^invalid_input:/
+    );
+    expect(calls).toHaveLength(3);
+  });
+
   it('tells a refusal of the tab as the link tells its own', async () => {
     answerWith = () => ({ ok: false, error: { code: 'not_allowed', message: "Only the game master's seat." } });
     const result = await bridge.call('self_set', { name: 'GM', imageFile: 'tavern.png' }, tab);

@@ -81,6 +81,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     description:
       'List the pieces on the table in view that this seat can see: id, name, square (col, row), altitude, size, ' +
       'owner, whether it is an NPC, its resources (current and maximum), its buffs and whether it is targeted. ' +
+      'Bodies have parts and each part has body, with identifier and name. ' +
       'A game master also sees the pieces hidden from players, marked as hidden.',
     input: input({
       name: { type: 'string', description: 'Only the pieces whose name holds this text.' },
@@ -92,7 +93,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     access: 'read',
     description:
       "Read one piece in full: its sheet as a tree of named values, its buffs, and its chat palette (the piece's " +
-      'own dice commands and lines, which are worth using when it acts).',
+      'own dice commands and lines, which are worth using when it acts). Includes body and parts when present.',
     input: input({ piece: PIECE }, ['piece']),
   },
   {

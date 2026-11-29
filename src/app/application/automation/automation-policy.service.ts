@@ -121,6 +121,13 @@ export class AutomationPolicyService {
   canCreatePieces(): void {
     if (!this.role.canEditTabletop()) fail('FORBIDDEN', 'Guests cannot put pieces on the table.');
   }
+  /** A move that changes a body's position also controls the parts it carries. */
+  canMove(piece: GameCharacter): void {
+    this.canControl(piece);
+    if (piece.bodyAlong()) fail('INVALID_ARGUMENT', 'Move the body, or detach this part first.');
+    for (const part of piece.partsAlong()) this.canControl(part);
+  }
+
   canControl(piece: GameCharacter): void {
     if (!this.role.canEditTabletop()) fail('FORBIDDEN', 'Guests cannot control pieces.');
     if (!this.canSee(piece)) fail('NOT_FOUND', 'Visible piece not found.');

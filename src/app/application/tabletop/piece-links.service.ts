@@ -250,6 +250,16 @@ export class PieceLinksService {
     return [...carried];
   }
 
+  /** Moves the parts standing with a body to its centre and surface. */
+  carryParts(body: GameCharacter, cellPx?: number): void {
+    for (const part of body.partsAlong()) {
+      this.standAt(part, body, cellPx);
+      part.location = { ...part.location, surface: body.location.surface };
+      part.posZ = body.posZ;
+      part.update();
+    }
+  }
+
   /**
    * Puts a piece's middle on another's, whatever the two sizes, by the cells of the table in view, or
    * `cellPx` across where given.

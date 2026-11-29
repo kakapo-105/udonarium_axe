@@ -67,6 +67,7 @@ export class AgentPieceTools {
     create_piece: (args) => this.create(args),
     remove_piece: (args) => {
       const piece = this.read.piece(textArg(args, 'piece'));
+      if (piece.bodyAlong()) throw new AgentToolError('invalid_input', 'Remove the body, or detach this part first.');
       const name = this.views.nameOf(piece);
       piece.setLocation('common');
       return { removed: { id: piece.identifier, name } };
@@ -74,6 +75,7 @@ export class AgentPieceTools {
   };
 
   private async move(piece: GameCharacter, args: Readonly<Record<string, unknown>>): Promise<unknown> {
+    if (piece.bodyAlong()) throw new AgentToolError('invalid_input', 'Move the body, or detach this part first.');
     const table = this.tabletop.currentTable;
     const cell = this.cellAt(args);
     if (typeof args['altitude'] === 'number') piece.altitude = args['altitude'];

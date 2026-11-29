@@ -6,9 +6,35 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
 import { pieceCentreOf, pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { writtenSeat } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+
+/** The name and identifier the AI can use to address a piece in a relation. */
+export interface PiecePartReference {
+  readonly identifier: string;
+  readonly name: string;
+}
+
+export function piecePartReference(piece: GameCharacter, name = piece.name): PiecePartReference {
+  return { identifier: piece.identifier, name: name.slice(0, 256) };
+}
+
+/** Relationships as a reader may see them, including while both pieces are concealed. */
+export function visiblePartRelations(
+  piece: GameCharacter,
+  canSee: (piece: GameCharacter) => boolean,
+  nameOf: (piece: GameCharacter) => string
+): { body?: PiecePartReference; parts?: readonly PiecePartReference[] } {
+  const body = piece.bodyAlong();
+  if (body && canSee(body)) return { body: piecePartReference(body, nameOf(body)) };
+  const parts = piece
+    .partsAlong()
+    .filter(canSee)
+    .map((part) => piecePartReference(part, nameOf(part)));
+  return parts.length > 0 ? { parts } : {};
+}
 
 /** How a part is drawn on its body, as its look is written down; all empty for none. */
 export interface PartLookWritten {
@@ -62,15 +88,39 @@ export class PiecePartsService {
    * None for one who may not change the table.
    */
   bodiesFor(piece: GameCharacter): GameCharacter[] {
-    if (!this.rolePermission.canEditTabletop() || !piece.isVisibleOnTable || this.bodyOf(piece)) return [];
-    if (this.links.mountOf(piece) || this.partsOf(piece).length > 0 || this.isRidden(piece)) return [];
-    // One held on to, or holding on to another, goes where the hold takes it, not where a body goes.
-    if (this.links.holderOf(piece) || this.links.captivesOf(piece).length > 0) return [];
-    return this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
-      .filter((body) => body !== piece && body.isVisibleOnTable && !this.bodyOf(body))
-      .filter((body) => body.ridingOn !== piece.identifier && this.standsOn(piece, body))
-      .filter((body) => this.vision.isTokenVisible(body) && !this.names.isKept(body));
+    if (!piece.isVisibleOnTable || !this.canBecomePart(piece)) return [];
+    return this.objectStore.getObjects<GameCharacter>(GameCharacter).filter((body) => this.canBeBody(piece, body));
+  }
+
+  /** Whether the link can be made without changing either piece first. */
+  canAttach(part: GameCharacter, body: GameCharacter): boolean {
+    return this.canBecomePart(part) && this.canBeBody(part, body);
+  }
+
+  private canBecomePart(piece: GameCharacter): boolean {
+    if (!this.rolePermission.canEditTabletop() || piece.isWrittenAsPart) return false;
+    if (piece.partsAlong().length > 0 || this.isRidden(piece)) return false;
+    // Concealment suspends the bonds on the table without clearing their written links.
+    if (piece.location.name === CONCEALED_LOCATION) {
+      return (
+        piece.ridingOn === '' &&
+        piece.grabbedBy === '' &&
+        !this.objectStore
+          .getObjects(GameCharacter)
+          .some(
+            (each) => each !== piece && each.location.name === CONCEALED_LOCATION && each.grabbedBy === piece.identifier
+          )
+      );
+    }
+    // A held piece goes with its holder. A holder cannot become a part either.
+    return !this.links.mountOf(piece) && !this.links.holderOf(piece) && this.links.captivesOf(piece).length === 0;
+  }
+
+  private canBeBody(part: GameCharacter, body: GameCharacter): boolean {
+    if (body === part || body.isWrittenAsPart || body.ridingOn === part.identifier) return false;
+    if (part.location.name !== body.location.name || !this.standsOn(part, body)) return false;
+    if (body.location.name === CONCEALED_LOCATION) return this.rolePermission.canSeeHidden();
+    return body.isVisibleOnTable && this.vision.isTokenVisible(body) && !this.names.isKept(body);
   }
 
   /**
@@ -79,7 +129,7 @@ export class PiecePartsService {
    * faces, is let go of: it was worked out on that body's picture and model, not this one's.
    */
   attach(part: GameCharacter, body: GameCharacter): boolean {
-    if (!this.bodiesFor(part).includes(body)) return false;
+    if (!this.canAttach(part, body)) return false;
     GameObject.batch(() => {
       part.ridingOn = body.identifier;
       part.rideSeat = writtenSeat('part');
@@ -112,9 +162,18 @@ export class PiecePartsService {
     return true;
   }
 
-  /** Takes a part off its body, leaving it standing where the body stands. Answers whether it was a part. */
+  /** Whether a part can be detached where it is, even if its old body has gone away. */
+  canDetach(part: GameCharacter): boolean {
+    return (
+      this.rolePermission.canEditTabletop() &&
+      part.isWrittenAsPart &&
+      (part.isVisibleOnTable || (part.location.name === CONCEALED_LOCATION && this.rolePermission.canSeeHidden()))
+    );
+  }
+
+  /** Takes a part off its body, leaving it where it stands. Answers whether it was a part. */
   detach(part: GameCharacter): boolean {
-    if (!this.rolePermission.canEditTabletop() || !this.bodyOf(part)) return false;
+    if (!this.canDetach(part)) return false;
     GameObject.batch(() => {
       part.ridingOn = '';
       part.rideSeat = '';
@@ -126,7 +185,7 @@ export class PiecePartsService {
   private isRidden(piece: GameCharacter): boolean {
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .some((one) => one !== piece && one.isVisibleOnTable && one.ridingOn === piece.identifier);
+      .some((one) => one !== piece && one.location.name === piece.location.name && one.ridingOn === piece.identifier);
   }
 
   /** Whether a piece's middle stands on another's base. */

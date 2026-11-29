@@ -1130,6 +1130,219 @@ describe('AutomationFacadeService', () => {
       expect(made.disclosureMode).toBe('all');
     });
 
+    it('creates one concealed body with its sheets centred at the same cell, then moves and removes it whole', async () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      facade.health();
+      policy.enable();
+      policy.setScope('move_piece', true);
+      grant();
+      const args = {
+        pieces: [
+          { ...goblin('Dragon'), data: { ...goblin('Dragon').data, width: 2, height: 2 } },
+          goblin('Head'),
+          goblin('Wing'),
+        ],
+        asParts: true,
+        concealed: true,
+        x: 18,
+        y: 18,
+      };
+      expect(await call('character_create', { ...args, dryRun: true })).toMatchObject({
+        ok: true,
+        data: {
+          pieces: [
+            { name: 'Dragon', x: 900, y: 900 },
+            { name: 'Head', x: 925, y: 925, bodyIndex: 0 },
+            { name: 'Wing', x: 925, y: 925, bodyIndex: 0 },
+          ],
+        },
+      });
+      const all = created(await call('character_create', args));
+      const [body, head, wing] = all.map(({ identifier, name }) => ({ identifier, name }));
+      const identifiers = [body.identifier];
+      expect(all).toMatchObject([
+        { ...body, parts: [head, wing] },
+        { ...head, body },
+        { ...wing, body },
+      ]);
+      expect(await call('scene_list', { place: 'concealed' })).toMatchObject({
+        ok: true,
+        data: { objects: expect.arrayContaining([expect.objectContaining({ ...body, parts: [head, wing] })]) },
+      });
+      expect(await call('piece_reveal', { identifiers })).toMatchObject({
+        ok: true,
+        data: { revealed: all.map(({ identifier, x, y }) => ({ identifier, x, y })) },
+      });
+      expect(await call('object_get', { identifier: head.identifier })).toMatchObject({
+        ok: true,
+        data: { ...head, body, place: 'table' },
+      });
+      expect(await call('character_sheet_get', { identifier: head.identifier })).toMatchObject({
+        ok: true,
+        data: { ...head, body },
+      });
+      const headPiece = store.get<GameCharacter>(head.identifier)!;
+      const bodyPiece = store.get<GameCharacter>(body.identifier)!;
+      vi.mocked(DiceBot.loadGameSystemAsync).mockRestore();
+      policy.setScope('send_chat', true);
+      policy.setScope('edit_resource', true);
+      policy.setScope('use_palette', true);
+      expect(
+        await call('chat_send', { tabId: tab.identifier, characterId: head.identifier, text: ':HP-5' })
+      ).toMatchObject({ ok: true });
+      await vi.waitFor(() => expect(headPiece.status.getValue('HP', 'now')).toBe(11));
+      bodyPiece.chatPalette!.setPalette('t:HP-3');
+      expect(
+        await call('palette_send', {
+          characterId: body.identifier,
+          tabId: tab.identifier,
+          lineIndex: 0,
+          targetIds: [head.identifier],
+        })
+      ).toMatchObject({ ok: true });
+      expect(tab.chatMessages.at(-1)?.text).toBe('t:HP-3 [Head]');
+      await vi.waitFor(() => expect(headPiece.status.getValue('HP', 'now')).toBe(8));
+      expect(bodyPiece.status.getValue('HP', 'now')).toBe(16);
+
+      expect(await call('piece_rename', { identifier: body.identifier, name: 'Great Dragon' })).toMatchObject({
+        ok: true,
+      });
+      expect(await call('object_get', { identifier: head.identifier })).toMatchObject({
+        ok: true,
+        data: { ...head, body: { ...body, name: 'Great Dragon' } },
+      });
+      for (const stealth of [true, false]) {
+        expect(await call('piece_stealth', { identifiers, stealth })).toMatchObject({
+          ok: true,
+          data: { identifiers: all.map(({ identifier }) => identifier), stealth },
+        });
+        expect(all.map(({ identifier }) => store.get<GameCharacter>(identifier)?.stealth)).toEqual(
+          Array(3).fill(stealth ? '1' : '')
+        );
+      }
+      Config.instance.moveStrict = false;
+      expect(await call('piece_move', { identifier: body.identifier, x: 4, y: 5 })).toMatchObject({ ok: true });
+      expect(all.map(({ identifier }) => store.get<GameCharacter>(identifier)?.location)).toMatchObject([
+        { name: 'table', x: 200, y: 250 },
+        { name: 'table', x: 225, y: 275 },
+        { name: 'table', x: 225, y: 275 },
+      ]);
+      expect(await call('piece_conceal', { identifiers })).toMatchObject({
+        ok: true,
+        data: { concealed: all.map(({ identifier }) => identifier) },
+      });
+      expect(await call('piece_remove', { identifiers })).toMatchObject({
+        ok: true,
+        data: { removed: all.map(({ identifier }) => identifier) },
+      });
+      expect(all.map(({ identifier }) => store.get<GameCharacter>(identifier)?.location.name)).toEqual([
+        'graveyard',
+        'graveyard',
+        'graveyard',
+      ]);
+    });
+
+    it('lays out source groups in a row by body without reordering the returned sheets', async () => {
+      grant();
+      const args = {
+        pieces: [goblin('Head'), goblin('Dragon A'), goblin('Dragon B'), goblin('Wing'), goblin('Tail')],
+        groups: [
+          { body: 1, parts: [0] },
+          { body: 2, parts: [3, 4] },
+        ],
+        asParts: true,
+        disclosure: 'all',
+        unit: 'px',
+        x: 900,
+        y: 950,
+      };
+      expect(await call('character_create', { ...args, dryRun: true })).toMatchObject({
+        ok: true,
+        data: {
+          pieces: [
+            { name: 'Head', x: 900, y: 950, bodyIndex: 1 },
+            { name: 'Dragon A', x: 900, y: 950 },
+            { name: 'Dragon B', x: 950, y: 950 },
+            { name: 'Wing', x: 950, y: 950, bodyIndex: 2 },
+            { name: 'Tail', x: 950, y: 950, bodyIndex: 2 },
+          ],
+        },
+      });
+      const [head, first, second, wing, tail] = created(await call('character_create', args));
+      const ref = ({ identifier, name }: { identifier: string; name: string }) => ({ identifier, name });
+      expect([head, first, second, wing, tail]).toMatchObject([
+        { body: ref(first) },
+        { parts: [ref(head)] },
+        { parts: [ref(wing), ref(tail)] },
+        { body: ref(second) },
+        { body: ref(second) },
+      ]);
+      expect(store.get<GameCharacter>(tail.identifier)?.disclosureMode).toBe('all');
+    });
+
+    it('refuses overlapping, nested and out-of-range group indexes before creating anything', async () => {
+      grant();
+      const args = { pieces: [goblin('Body'), goblin('First'), goblin('Second')], asParts: true, x: 2, y: 3 };
+      for (const groups of [
+        [{ body: 0, parts: [1, 1] }],
+        [
+          { body: 0, parts: [1] },
+          { body: 1, parts: [2] },
+        ],
+        [{ body: 0, parts: [3] }],
+        [{ body: 0, parts: ['1'] }],
+        null,
+      ]) {
+        error(await call('character_create', { ...args, groups }), 'INVALID_ARGUMENT');
+      }
+      expect(store.getObjects(GameCharacter)).toEqual([piece]);
+    });
+
+    it('checks the master role, the room ownership limit, and the attach rules before changing any links', async () => {
+      grant();
+      const [part] = created(await call('character_create', { pieces: [goblin('Part')], x: 4, y: 5 }));
+      const args = { identifier: part.identifier, bodyIdentifier: piece.identifier };
+      error(await call('piece_part_set', args), 'FORBIDDEN');
+
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      facade.health();
+      policy.enable();
+      grant();
+      Config.instance.automationOwnedOnly = true;
+      const character = store.get<GameCharacter>(part.identifier)!;
+      error(await call('piece_part_set', args), 'INVALID_ARGUMENT');
+      character.location = { ...piece.location };
+      piece.owner = 'player';
+      error(await call('piece_part_set', args), 'NOT_FOUND');
+      Config.instance.automationOwnedOnly = false;
+
+      expect(await call('piece_part_set', { ...args, dryRun: true })).toMatchObject({
+        ok: true,
+        data: { body: { identifier: piece.identifier }, dryRun: true },
+      });
+      expect(character.ridingOn).toBe('');
+      expect(await call('piece_part_set', args)).toMatchObject({ ok: true });
+      expect(character.ridingOn).toBe(piece.identifier);
+      error(
+        await call('piece_part_set', { identifier: piece.identifier, bodyIdentifier: part.identifier }),
+        'INVALID_ARGUMENT'
+      );
+
+      Config.instance.automationOwnedOnly = true;
+      piece.owner = 'operator';
+      character.owner = 'player';
+      error(await call('piece_conceal', { identifiers: [piece.identifier] }), 'NOT_FOUND');
+      error(await call('piece_stealth', { identifiers: [piece.identifier], stealth: true }), 'NOT_FOUND');
+      expect(piece.location.name).toBe('table');
+      expect(piece.stealth).toBe('');
+      character.owner = 'operator';
+      expect(await call('piece_part_set', { identifier: part.identifier, bodyIdentifier: null })).toMatchObject({
+        ok: true,
+        data: { body: null },
+      });
+      expect(character.isWrittenAsPart).toBe(false);
+    });
+
     it('dresses every piece in the picture asked for, as an NPC drawn for the scene', async () => {
       grant();
       const bytes = new Uint8Array([0x52, 0x49, 0x46, 0x46, 3]);

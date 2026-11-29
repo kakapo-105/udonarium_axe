@@ -7,6 +7,7 @@ import { CharacterMacroService } from '@axe/application/chat/character-macro.ser
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
 import { Network } from '@axe/core/network/network';
@@ -50,6 +51,7 @@ export class SessionCommandService {
   }
   private readonly localMode = inject(LocalModePreferenceService);
   private readonly range = inject(MoveRangeService);
+  private readonly links = inject(PieceLinksService);
   private readonly plan = inject(MovePlanService);
   private readonly triggers = inject(TriggerFireService);
   private readonly chat = inject(ChatMessageService);
@@ -199,6 +201,7 @@ export class SessionCommandService {
       GameObject.batch(() => {
         piece.location = { ...piece.location, x: next.x, y: next.y, surface: 'floor' };
         piece.posZ = 0;
+        this.links.carryParts(piece);
       });
       this.triggers.putDown(piece);
     }

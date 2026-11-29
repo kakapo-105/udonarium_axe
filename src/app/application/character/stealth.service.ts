@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { GameObject } from '@axe/core/sync/game-object';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
@@ -17,12 +18,15 @@ export class StealthService {
   mayToggle(character: GameCharacter): boolean {
     if (this.rolePermission.isGameMaster()) return true;
     if (!this.rolePermission.canEditTabletop()) return false;
-    return character.owner !== '' && character.owner === PeerCursor.myUserId;
+    const owner = PeerCursor.myUserId;
+    return !!owner && character.owner === owner && character.partsAlong().every((part) => part.owner === owner);
   }
 
   /** Puts the piece into stealth or takes it out, for a seat that may. */
   set(character: GameCharacter, stealth: boolean): void {
     if (!this.mayToggle(character)) return;
-    character.stealth = stealth ? '1' : '';
+    GameObject.batch(() => {
+      for (const piece of [character, ...character.partsAlong()]) piece.stealth = stealth ? '1' : '';
+    });
   }
 }

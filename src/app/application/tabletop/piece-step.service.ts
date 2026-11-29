@@ -1,5 +1,7 @@
 import { inject, Injectable } from '@angular/core';
+import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
+import { GameObject } from '@axe/core/sync/game-object';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { cellCenterOf, CellGrid, cellIndexAt, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -37,6 +39,7 @@ interface Arrival {
 @Injectable({ providedIn: 'root' })
 export class PieceStepService {
   private readonly triggerFire = inject(TriggerFireService);
+  private readonly links = inject(PieceLinksService);
 
   /**
    * Steps onto a cell of a grid. On a grid of squares keeping its pieces to their cells, the piece
@@ -119,10 +122,7 @@ export class PieceStepService {
     // the hop as well, every screen but this one saw the piece arrive, go back and cross
     // again, since the hop begins by winding it back to where it set out from.
     if (landing === standingZ) {
-      character.location.x = to.x;
-      character.location.y = to.y;
-      character.posZ = to.z;
-      character.update();
+      this.stand(character, to, table.gridSize);
       await new Promise((rest) => setTimeout(rest, MOVE_STEP_MS));
     } else {
       await this.hop(character, from, to, table.gridSize);
@@ -143,15 +143,27 @@ export class PieceStepService {
     const lift = hopLiftFor(from.z, to.z, gridSize);
     for (let frame = 1; frame <= HOP_FRAMES; frame++) {
       const along = frame / HOP_FRAMES;
-      character.location.x = from.x + (to.x - from.x) * along;
-      character.location.y = from.y + (to.y - from.y) * along;
-      character.posZ = hopHeightAt(along, from.z, to.z, lift);
-      character.update();
+      this.stand(
+        character,
+        {
+          x: from.x + (to.x - from.x) * along,
+          y: from.y + (to.y - from.y) * along,
+          z: hopHeightAt(along, from.z, to.z, lift),
+        },
+        gridSize
+      );
       await new Promise((rest) => setTimeout(rest, HOP_FRAME_MS));
     }
-    character.location.x = to.x;
-    character.location.y = to.y;
-    character.posZ = to.z;
-    character.update();
+    this.stand(character, to, gridSize);
+  }
+
+  private stand(character: GameCharacter, at: StepPoint, gridSize: number): void {
+    GameObject.batch(() => {
+      character.location.x = at.x;
+      character.location.y = at.y;
+      character.posZ = at.z;
+      character.update();
+      this.links.carryParts(character, gridSize);
+    });
   }
 }

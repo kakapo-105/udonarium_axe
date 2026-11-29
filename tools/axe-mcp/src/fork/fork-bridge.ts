@@ -357,6 +357,7 @@ export class ForkBridge {
         const pictures = await fetchPieceImages(fetched.images, options.fetchBytes ?? fetchBytesOverHttp);
         warnings = [...fetched.warnings, ...pictures.warnings];
         rest['pieces'] = fetched.pieces;
+        if (rest['asParts'] === true && fetched.groups !== undefined) rest['groups'] = fetched.groups;
         if (pictures.images.length > 0) rest['images'] = pictures.images;
       }
       if (imageFile !== undefined) {

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AgentEventLog } from '@axe/application/agent/agent-event-log.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
+import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
@@ -15,6 +16,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { AgentChatTools } from '@axe/features/agent-tools/agent-chat-tools.service';
 import { AgentPieceTools } from '@axe/features/agent-tools/agent-piece-tools.service';
+import { AgentReadTools } from '@axe/features/agent-tools/agent-read-tools.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 const GRID = 50;
@@ -79,6 +81,25 @@ describe('AgentPieceTools', () => {
     await expect(call('move_piece', { piece: 'ゴブリン', col: 11, row: 1 })).rejects.toThrow(
       'Square 11, 1 is off the table, which is 10 by 8 squares.'
     );
+  });
+
+  it('lists attached parts by name, moves them with the body and removes the whole group', async () => {
+    const dragon = pieceAt('Dragon', 1, 1);
+    const wing = pieceAt('Wing', 1, 1);
+    expect(TestBed.inject(PiecePartsService).attach(wing, dragon)).toBe(true);
+    const read = TestBed.inject(AgentReadTools).handlers;
+    expect(await read['list_pieces']({ name: 'Dragon' }, { signal })).toMatchObject([
+      { parts: [{ identifier: wing.identifier, name: 'Wing' }] },
+    ]);
+    expect(await read['get_piece']({ piece: 'Wing' }, { signal })).toMatchObject({
+      body: { identifier: dragon.identifier, name: 'Dragon' },
+    });
+
+    await expect(call('move_piece', { piece: 'Wing', col: 4, row: 3 })).rejects.toThrow(/Move the body/);
+    await call('move_piece', { piece: 'Dragon', col: 4, row: 3 });
+    expect(views.squareOf(wing)).toEqual({ col: 4, row: 3 });
+    await call('remove_piece', { piece: 'Dragon' });
+    expect([dragon.location.name, wing.location.name]).toEqual(['common', 'common']);
   });
 
   it('changes a resource by saying it in chat as the piece, and tells the value before and after', async () => {
