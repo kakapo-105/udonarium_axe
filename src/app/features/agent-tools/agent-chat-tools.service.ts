@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import type { AgentHandler } from '@axe/application/agent/agent-tool-runner.service';
 import { type AgentChatLine, AgentViews } from '@axe/application/agent/agent-views.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import { diceRolled$ } from '@axe/core/event/domain-events';
@@ -43,6 +44,7 @@ export class AgentChatTools {
   private readonly read = inject(AgentReadTools);
   private readonly views = inject(AgentViews);
   private readonly chat = inject(ChatMessageService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly chatSend = inject(ChatSendService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
@@ -125,6 +127,9 @@ export class AgentChatTools {
   private speakerOf(as: string): string {
     if (as === '' || as.toLowerCase() === 'self') return PeerCursor.myCursor?.identifier ?? '';
     const piece = this.read.piece(as);
+    if (!this.speakers.canSpeakAs(piece)) {
+      throw new AgentToolError('not_allowed', 'This seat can speak only as its own pieces.');
+    }
     if (!this.views.sheetOpen(piece)) {
       throw new AgentToolError(
         'not_allowed',

@@ -1037,6 +1037,7 @@ describe('ChatWindowComponent', () => {
 
       character = new GameCharacter();
       character.initialize();
+      character.owner = PeerCursor.myUserId;
       character.createDataElements();
       const detail = DataElement.create('detail', '');
       const status = DataElement.create('ステータス', '');

@@ -20,7 +20,11 @@ describe('CharacterMacroService', () => {
   let tab: ChatTab;
 
   function character(name: string): GameCharacter {
-    return GameCharacter.create(name, 1, '');
+    const piece = GameCharacter.create(name, 1, '');
+    const me = PeerCursor.myCursor ?? PeerCursor.createMyCursor();
+    if (!me.userId) me.userId = 'test-speaker';
+    piece.owner = me.userId;
+    return piece;
   }
 
   function markOnTable(target: GameCharacter): GameCharacter {
@@ -239,7 +243,7 @@ describe('CharacterMacroService', () => {
     const rounds: number[] = [];
 
     beforeEach(() => {
-      PeerCursor.createMyCursor();
+      PeerCursor.createMyCursor().userId = 'test-speaker';
       PeerCursor.myCursor.role = PeerRole.GameMaster;
       rounds.length = 0;
       TestBed.inject(TurnOrderService).reset();

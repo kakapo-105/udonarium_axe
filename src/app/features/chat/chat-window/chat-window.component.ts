@@ -206,9 +206,14 @@ export class ChatWindowComponent {
 
   private readonly paletteSpeaker = computed(() => {
     this.objectChange.trackMyCursor();
-    this.objectChange.versionOf(this._sendFrom())();
-    const character = this.objectStore.get(this._sendFrom());
-    return character instanceof GameCharacter && this.disclosure.canView(character) ? character : null;
+    const sender = this.chatInput()?.sendFrom ?? this.sendFrom;
+    this.objectChange.versionOf(sender)();
+    const character = this.objectStore.get(sender);
+    return character instanceof GameCharacter &&
+      this.chatSpeaker.canSpeakAs(character) &&
+      this.disclosure.canView(character)
+      ? character
+      : null;
   });
 
   protected readonly dockedPaletteLines = computed(() => {

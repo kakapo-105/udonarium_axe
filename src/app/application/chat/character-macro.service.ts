@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -55,6 +56,7 @@ function chosenSystem(gameType: string | undefined | null): string {
 export class CharacterMacroService {
   private readonly objectStore = inject(ObjectStore);
   private readonly chatMessageService = inject(ChatMessageService);
+  private readonly chatSpeaker = inject(ChatSpeakerService);
   private readonly activeChatTab = inject(ActiveChatTabService);
   private readonly turnCommands = inject(TurnChatCommandService);
   private readonly t = inject(TRANSLATE_FN);
@@ -78,7 +80,11 @@ export class CharacterMacroService {
   send(character: GameCharacter, line: string, options: MacroSendOptions = {}): ChatMessage | null {
     const tab = this.resolveTab(options.tab);
     if (!tab) return null;
-    return this.turnCommands.say(line, options.sendFrom ?? character.identifier, tab, (text, last) =>
+    const sender = options.sendFrom ?? character.identifier;
+    if (!options.mastersWords && (!this.chatSpeaker.canSpeakAs(character) || !this.chatSpeaker.allowsSender(sender))) {
+      return null;
+    }
+    return this.turnCommands.say(line, sender, tab, (text, last) =>
       this.sayLine(
         character,
         text,
@@ -89,7 +95,7 @@ export class CharacterMacroService {
   }
 
   /** Says one line as a piece into a tab, as {@link send} tells. */
-  private sayLine(character: GameCharacter, line: string, tab: ChatTab, options: MacroSendOptions): ChatMessage {
+  private sayLine(character: GameCharacter, line: string, tab: ChatTab, options: MacroSendOptions): ChatMessage | null {
     const targets = options.targets ?? this.markedCharacters();
     const message = buildMacroMessage(character, line, targets, this.t('feature.chat.palette.noTarget'));
     const bubbles = this.resolveBubblesOption(character, options);

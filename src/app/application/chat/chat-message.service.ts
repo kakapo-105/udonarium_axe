@@ -8,6 +8,7 @@ import {
   resolveMessageColor,
   resolvePortraitIndex,
 } from '@axe/application/chat/chat-message-helpers';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { MyDiceService } from '@axe/application/dice/my-dice.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -57,6 +58,7 @@ export type VerbatimSpeaker =
 
 @Injectable({ providedIn: 'root' })
 export class ChatMessageService {
+  private readonly chatSpeaker = inject(ChatSpeakerService);
   private readonly objectStore = inject(ObjectStore);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly imageStorage = inject(ImageStorage);
@@ -251,9 +253,10 @@ export class ChatMessageService {
   sendSystemMessageAsLastSpeaker(text: string, chatTabIdentifier?: string) {
     const sysTab = this.resolveChatTab(chatTabIdentifier) ?? this.chatTabList.systemMessageTab!;
     if (PeerCursor.isMyselfKeptOffTable && !sysTab?.guestCanSpeak) return;
-    const sendFrom = PeerCursor.myCursor.lastControlSendFrom
+    let sendFrom = PeerCursor.myCursor.lastControlSendFrom
       ? PeerCursor.myCursor.lastControlSendFrom
       : PeerCursor.myCursor.identifier;
+    if (!this.chatSpeaker.allowsSender(sendFrom)) sendFrom = PeerCursor.myCursor.identifier;
     let imgIndex = PeerCursor.myCursor.lastControlImageIndex;
     const imageIdentifier = this.findImageIdentifier(sendFrom, imgIndex);
     if (imageIdentifier !== PeerCursor.myCursor.lastControlImageIdentifier) imgIndex = 0;
@@ -302,7 +305,7 @@ export class ChatMessageService {
   ): ChatMessage | null {
     const stamp = stampOf(stampId);
     if (!stamp || !this.stampRules.allows('line', stampId)) return null;
-    if (!canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (!canRoleSpeakTab(chatTab, PeerCursor.myRole) || !this.chatSpeaker.allowsSender(sendFrom)) return null;
 
     const imgIndex = resolvePortraitIndex(portraitIndex);
     const chatMessage: ChatMessageContext = {
@@ -361,7 +364,8 @@ export class ChatMessageService {
     vnEmote?: string,
     stamp?: OutgoingStamp,
     targetNumber?: number
-  ): ChatMessage {
+  ): ChatMessage | null {
+    if (this.mastersWordsDepth === 0 && !this.chatSpeaker.allowsSender(sendFrom)) return null;
     const speaker = this.objectStore.get(sendFrom);
     const toBeat =
       targetNumber != null

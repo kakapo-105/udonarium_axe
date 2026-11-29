@@ -30,7 +30,7 @@ describe('ChatPaletteComponent', () => {
   const createdChars: GameCharacter[] = [];
 
   beforeEach(async () => {
-    PeerCursor.createMyCursor();
+    PeerCursor.createMyCursor().userId = 'test-speaker';
     TestBed.configureTestingModule({
       imports: [ChatPaletteComponent, PanelDragTestHostComponent],
       providers: [...TEST_PROVIDERS],
@@ -53,6 +53,7 @@ describe('ChatPaletteComponent', () => {
 
   function createChar(name: string): GameCharacter {
     const char = GameCharacter.create(name, 1, '');
+    char.owner = PeerCursor.myUserId;
     createdChars.push(char);
     return char;
   }
@@ -64,6 +65,7 @@ describe('ChatPaletteComponent', () => {
   it('titles itself by the name the reader is shown, so a hidden name stays hidden', () => {
     vi.spyOn(TestBed.inject(RolePermissionService), 'canSeeHidden').mockReturnValue(false);
     const villain = createChar('黒幕');
+    villain.owner = 'someone-else';
     villain.hideName = true;
     component.character.set(villain);
 
@@ -77,6 +79,7 @@ describe('ChatPaletteComponent', () => {
   it('names the piece anew in its title once its name is hidden while the palette is open', async () => {
     vi.spyOn(TestBed.inject(RolePermissionService), 'canSeeHidden').mockReturnValue(false);
     const villain = createChar('黒幕');
+    villain.owner = 'someone-else';
     component.character.set(villain);
     TestBed.tick();
     const panel = TestBed.inject(PanelService);
@@ -888,7 +891,7 @@ describe('ChatPaletteComponent handing its text area over to the editor', () => 
   let char: GameCharacter;
 
   beforeEach(() => {
-    PeerCursor.createMyCursor();
+    PeerCursor.createMyCursor().userId = 'test-speaker';
     mounted = vi.fn(() => ({
       parent: null,
       refresh: vi.fn(),
@@ -906,6 +909,7 @@ describe('ChatPaletteComponent handing its text area over to the editor', () => 
       providers: [...TEST_PROVIDERS, { provide: CHAT_EDITOR_LOADER, useValue: loader }],
     });
     char = GameCharacter.create('術者', 1, '');
+    char.owner = PeerCursor.myUserId;
     char.chatPalette!.setPalette('2d6 攻撃\n1d100 調べる');
   });
 

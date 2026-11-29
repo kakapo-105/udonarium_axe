@@ -297,15 +297,34 @@ describe('ChatMessageService', () => {
     tab.initialize();
     ObjectStore.instance.add(tab);
     const villain = GameCharacter.create('黒幕', 1, '');
+    PeerCursor.myCursor.userId = 'test-speaker';
+    villain.owner = PeerCursor.myUserId;
     villain.hideName = true;
     try {
-      const message = service.sendMessage(tab, 'ふふふ', null, villain.identifier);
+      const message = service.sendMessage(tab, 'ふふふ', null, villain.identifier)!;
 
       expect(message.name).toBe('？？？');
     } finally {
       villain.destroy();
       tab.destroy();
     }
+  });
+
+  it('refuses a player’s line from an unowned or foreign piece and lets the game master speak', () => {
+    const service = TestBed.inject(ChatMessageService);
+    const cursor = PeerCursor.createMyCursor();
+    cursor.userId = 'player';
+    const tab = new ChatTab();
+    tab.initialize();
+    const piece = GameCharacter.create('Guard', 1, '');
+
+    expect(service.sendMessage(tab, 'Hello', null, piece.identifier)).toBeNull();
+    piece.owner = 'another-player';
+    expect(service.sendMessage(tab, 'Hello', null, piece.identifier)).toBeNull();
+    expect(tab.chatMessages).toHaveLength(0);
+
+    cursor.role = PeerRole.GameMaster;
+    expect(service.sendMessage(tab, 'Hello', null, piece.identifier)?.sendFrom).toBe(piece.identifier);
   });
 
   it('marks the lines sent as a game master’s words as such, and no line sent after', () => {
@@ -349,7 +368,7 @@ describe('ChatMessageService', () => {
         none,
         none,
         stamp
-      );
+      )!;
     }
 
     it('puts the stamp under the words, with the words standing in for it on a last line', () => {
@@ -394,7 +413,7 @@ describe('ChatMessageService', () => {
       tab.initialize();
       ObjectStore.instance.add(tab);
       const none = undefined;
-      return service.sendMessage(tab, text, null, PeerCursor.myCursor.identifier, none, none, none, none, attached);
+      return service.sendMessage(tab, text, null, PeerCursor.myCursor.identifier, none, none, none, none, attached)!;
     }
 
     it('sends them as they were written, a picture from the room going among the attachments once', () => {
@@ -537,7 +556,7 @@ describe('ChatMessageService', () => {
       chatTab.initialize();
       ObjectStore.instance.add(chatTab);
 
-      const message = service.sendMessage(chatTab, 'では、判定を', null, PeerCursor.myCursor.identifier);
+      const message = service.sendMessage(chatTab, 'では、判定を', null, PeerCursor.myCursor.identifier)!;
 
       expect(message.senderRole).toBe(PeerRole.GameMaster);
     });
@@ -549,7 +568,7 @@ describe('ChatMessageService', () => {
       chatTab.initialize();
       ObjectStore.instance.add(chatTab);
 
-      const message = service.sendMessage(chatTab, 'ないしょ', null, PeerCursor.myCursor.identifier, 'cursor-away');
+      const message = service.sendMessage(chatTab, 'ないしょ', null, PeerCursor.myCursor.identifier, 'cursor-away')!;
 
       expect(message.to).toBe('cursor-away');
     });
@@ -565,12 +584,12 @@ describe('ChatMessageService', () => {
       before.userId = 'user-bob';
       ObjectStore.instance.remove(before);
 
-      const away = service.sendMessage(chatTab, 'ないしょ', null, PeerCursor.myCursor.identifier, 'bob-before');
+      const away = service.sendMessage(chatTab, 'ないしょ', null, PeerCursor.myCursor.identifier, 'bob-before')!;
       const after = new PeerCursor('bob-after');
       after.initialize();
       after.userId = 'user-bob';
       after.name = 'ボブ';
-      const back = service.sendMessage(chatTab, 'ないしょ', null, PeerCursor.myCursor.identifier, 'bob-before');
+      const back = service.sendMessage(chatTab, 'ないしょ', null, PeerCursor.myCursor.identifier, 'bob-before')!;
 
       expect([away.to, back.to]).toEqual(['user-bob', 'user-bob']);
       expect(back.name.endsWith(' > ボブ')).toBe(true);
@@ -586,7 +605,7 @@ describe('ChatMessageService', () => {
       const chatTab = new ChatTab();
       chatTab.initialize();
       ObjectStore.instance.add(chatTab);
-      return service.sendMessage(chatTab, '2d6', null, PeerCursor.myCursor.identifier);
+      return service.sendMessage(chatTab, '2d6', null, PeerCursor.myCursor.identifier)!;
     }
 
     afterEach(() => localStorage.removeItem('my-dice'));
@@ -707,7 +726,7 @@ describe('ChatMessageService', () => {
 
       const message = service.sendMessage(chatTab, '2d6+7>={目標値} 抵抗', null, hero.identifier, undefined, 0, '', [
         { text: '2d6+7>={目標値} 抵抗', object: null },
-      ]);
+      ])!;
       off();
 
       expect(message.text).toBe('2d6+7>=14 抵抗');
@@ -735,7 +754,7 @@ describe('ChatMessageService', () => {
         undefined,
         undefined,
         11
-      );
+      )!;
       off();
 
       expect(message.text).toBe('2d6+7>=11 抵抗');
@@ -749,7 +768,7 @@ describe('ChatMessageService', () => {
       const atOnce = service.sendMessage(chatTab, '2d6+8 [ヒロ、ミナ]', null, hero.identifier, undefined, 0, '', [
         { text: '2d6+8', object: hero, together: ['ヒロ', 'ミナ'] },
         { text: '2d6+8', object: other, together: ['ヒロ', 'ミナ'] },
-      ]);
+      ])!;
       const inTurn = service.sendMessage(
         chatTab,
         '2d6+8 [ヒロ]\n2d6+8 [ミナ]',
@@ -762,7 +781,7 @@ describe('ChatMessageService', () => {
           { text: '2d6+8', object: hero },
           { text: '2d6+8', object: other },
         ]
-      );
+      )!;
 
       expect(JSON.parse(atOnce.aimedTogether)).toEqual([hero.identifier, other.identifier]);
       expect(inTurn.aimedTogether ?? '').toBe('');
@@ -796,10 +815,10 @@ describe('ChatMessageService', () => {
       });
       chatTab.addMessage({ from: 'me', sendFrom: other.identifier, name: 'ミナ', text: '2d6', timestamp: 1099 });
 
-      const said = service.sendMessage(chatTab, '2d6>={目標値}', null, other.identifier);
+      const said = service.sendMessage(chatTab, '2d6>={目標値}', null, other.identifier)!;
       expect(said.text).toBe('2d6>={目標値}');
       expect(said.answersTargetNumber).toBe('');
-      expect(service.sendMessage(chatTab, '2d6+7 攻撃', null, hero.identifier).answersTargetNumber).toBe('');
+      expect(service.sendMessage(chatTab, '2d6+7 攻撃', null, hero.identifier)!.answersTargetNumber).toBe('');
     });
   });
 
@@ -920,14 +939,15 @@ describe('ChatMessageService', () => {
       setPortraitNameOf(image.children[1], '笑顔');
       setPortraitNameOf(image.children[2], '怒り2');
 
-      PeerCursor.createMyCursor();
+      PeerCursor.createMyCursor().userId = 'test-speaker';
+      character.owner = PeerCursor.myUserId;
       chatTab = new ChatTab();
       chatTab.initialize();
       ObjectStore.instance.add(chatTab);
     });
 
     function speak(text: string) {
-      return service.sendMessage(chatTab, text, null, character.identifier);
+      return service.sendMessage(chatTab, text, null, character.identifier)!;
     }
 
     it('takes the command off a line sent with a stamp before the stamp\u2019s words go under it', () => {
@@ -948,7 +968,7 @@ describe('ChatMessageService', () => {
         none,
         none,
         stamp
-      );
+      )!;
 
       expect(message.text).toBe('やった \n［にこにこ］');
       expect(message.imageIdentifier).toBe('img-1');

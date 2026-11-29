@@ -364,6 +364,23 @@ describe('AutomationFacadeService', () => {
       true
     );
   });
+  it('lets a game master speak as any visible piece while resource writes still obey ownership', async () => {
+    piece.owner = 'another';
+    Config.instance.automationOwnedOnly = true;
+    const args = { tabId: tab.identifier, characterId: piece.identifier, text: 'Hello' };
+    error(await call('chat_send', args), 'FORBIDDEN');
+
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    facade.health();
+    policy.enable();
+    policy.setScope('send_chat', true);
+    policy.setScope('edit_resource', true);
+
+    expect(await call('chat_send', args)).toMatchObject({ ok: true });
+    expect(tab.chatMessages[0]?.sendFrom).toBe(piece.identifier);
+    error(await call('chat_send', { ...args, text: ':HP-1' }), 'FORBIDDEN');
+  });
+
   it('changes several resources of the speaking piece in one line, but never with talk mixed in', async () => {
     policy.setScope('edit_resource', true);
     // The amounts are worked out by the dice bot, so the real one is loaded here.

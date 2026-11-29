@@ -22,6 +22,7 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { stampLabel, stampWords } from '@axe/application/chat/stamp-words';
@@ -375,7 +376,7 @@ export class ChatInputComponent {
 
   private readonly lintSession = inject(ChatLintService).watch({
     text: computed(() => this._text()),
-    sendFrom: computed(() => this._sendFrom()),
+    sendFrom: computed(() => this.sendFrom),
     gameType: computed(() => this.rolledGameType()),
     path: () => this.lintPath(),
     tabIdentifier: computed(() => this.chatTabidentifier()),
@@ -398,7 +399,7 @@ export class ChatInputComponent {
   protected readonly targetNumberBar = computed(() => {
     const number = this.lintSession.targetNumber();
     if (!number || !this.canSpeak()) return null;
-    const speaker = this.objectStore.get(this._sendFrom());
+    const speaker = this.objectStore.get(this.sendFrom);
     this.objectChange.trackMyCursor();
     const tab = this.objectStore.get(this.chatTabidentifier());
     const mayPin = tab instanceof ChatTab && mayPinTargetNumber(tab, PeerCursor.myRole);
@@ -578,12 +579,21 @@ export class ChatInputComponent {
   readonly sendFromInput = input('', { alias: 'sendFrom' });
   readonly sendFromChange = output<string>();
   private readonly _sendFrom = linkedSignal(() => this.sendFromInput());
+  private readonly chatSpeaker = inject(ChatSpeakerService);
+  private readonly resolvedSendFrom = computed(() => {
+    const chosen = this._sendFrom();
+    const self = this.myPeer?.identifier ?? '';
+    if (!this.onlyCharacters() && chosen === self) return self;
+    const characters = this.gameCharacters();
+    if (characters.some((character) => character.identifier === chosen)) return chosen;
+    return this.onlyCharacters() ? (characters[0]?.identifier ?? '') : self;
+  });
   /**
    * The identifier of who is speaking, a character or this seat's own cursor; setting it reports
    * through `sendFromChange`.
    */
   get sendFrom(): string {
-    return this._sendFrom();
+    return this.resolvedSendFrom();
   }
   set sendFrom(sendFrom: string) {
     this._sendFrom.set(sendFrom);
@@ -684,17 +694,12 @@ export class ChatInputComponent {
     afterNextRender(() => this.toolbarWanted.set(true));
     this.destroyRef.onDestroy(() => this.closePanel());
     this.objectChange.onObjectChangedForAlias(
-      [GameCharacter.aliasName],
+      [GameCharacter.aliasName, PeerCursor.aliasName],
       (event) => {
-        if (event.identifier !== this.sendFrom) return;
-        const gameCharacter = this.objectStore.get<GameCharacter>(event.identifier);
-        if (gameCharacter && !allowsChat(gameCharacter, this.myPeer.peerId, this.onlyCharacters())) {
-          if (0 < this.gameCharacters().length && this.onlyCharacters()) {
-            this.sendFrom = this.gameCharacters()[0].identifier;
-          } else {
-            this.sendFrom = this.myPeer.identifier;
-          }
-        }
+        const requested = this._sendFrom();
+        if (event.identifier !== requested && event.identifier !== this.myPeer?.identifier) return;
+        const resolved = this.sendFrom;
+        if (requested && resolved !== requested) this.sendFrom = resolved;
       },
       this.destroyRef
     );
@@ -831,8 +836,8 @@ export class ChatInputComponent {
 
   readonly portraitChoices = computed<PortraitChoice[]>(() => {
     this.objectChange.fileVersion();
-    this.objectChange.versionOf(this._sendFrom())();
-    const object = this.objectStore.get(this._sendFrom());
+    this.objectChange.versionOf(this.sendFrom)();
+    const object = this.objectStore.get(this.sendFrom);
     if (!(object instanceof GameCharacter)) return [];
     const children = (object.imageDataElement?.children ?? []) as DataElement[];
     return children.map((element, index) => ({
@@ -854,7 +859,7 @@ export class ChatInputComponent {
   }
 
   /** The colours the lines go out in, for whoever is speaking. */
-  protected readonly colors: ChatInputColors = new ChatInputColors({ sendFrom: () => this._sendFrom() });
+  protected readonly colors: ChatInputColors = new ChatInputColors({ sendFrom: () => this.sendFrom });
 
   /** Which of the three colour slots the next line is sent in. */
   readonly colorSelectNo = this.colors.selected.asReadonly();
@@ -948,11 +953,12 @@ export class ChatInputComponent {
     for (const c of all) this.objectChange.versionOf(c.identifier)();
     this.objectChange.trackMyCursor();
     const ignoreNonTalk = this.onlyCharacters();
-    const chosen = this.sendFrom;
+    const chosen = this._sendFrom();
     // The one chosen stays listed, so the select does not go blank where it is kept from view since.
     return all.filter(
       (character) =>
-        allowsChat(character, this.myPeer.peerId, ignoreNonTalk) &&
+        this.chatSpeaker.canSpeakAs(character) &&
+        allowsChat(character, this.myPeer?.peerId ?? '', ignoreNonTalk) &&
         (character.identifier === chosen ||
           (this.vision.mayBeListed(character) &&
             !this.names.isKept(character) &&
@@ -1095,7 +1101,10 @@ export class ChatInputComponent {
    * one, and clears the box, the reply, the quote and the pick.
    */
   private sendDraft(submit = (value: ChatOutgoing) => this.chat.emit(value)): void {
-    if (!this.sendFrom.length) this.sendFrom = this.myPeer.identifier;
+    if (!this.sendFrom.length) {
+      if (this.onlyCharacters()) return;
+      this.sendFrom = this.myPeer.identifier;
+    }
 
     this.chatHistory.push(this.text);
 
@@ -1155,7 +1164,10 @@ export class ChatInputComponent {
     if (!this.canSpeak() || !this.stampRules.allows('line', stampId)) return;
     const words = stampWords(stampId, this.t, (imageIdentifier) => this.stampPacks.nameOf(imageIdentifier));
     if (words.length < 1) return;
-    if (!this.sendFrom.length) this.sendFrom = this.myPeer.identifier;
+    if (!this.sendFrom.length) {
+      if (this.onlyCharacters()) return;
+      this.sendFrom = this.myPeer.identifier;
+    }
     submit(
       composeStampOutgoing(
         {

@@ -1,7 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -27,15 +29,23 @@ export class ChatSendService {
   private readonly turnCommands = inject(TurnChatCommandService);
   private readonly t = inject(TRANSLATE_FN);
 
+  private readonly chatSpeaker = inject(ChatSpeakerService);
   private readonly characterMacro = inject(CharacterMacroService);
+  private readonly disclosure = inject(DisclosureService);
 
   /** Sends what an input has submitted from a character's palette. */
   sendPalette(tab: ChatTab | null, character: GameCharacter, value: ChatOutgoing): void {
-    if (!tab || !character.chatPalette) return;
+    if (!tab || !canRoleSpeakTab(tab, PeerCursor.myRole) || !character.chatPalette) return;
+    if (
+      value.sendFrom !== character.identifier ||
+      !this.chatSpeaker.canSpeakAs(character) ||
+      !this.disclosure.canView(character)
+    )
+      return;
     if (this.chatMessageService.sendLoneStamp(tab, value)) return;
 
     const sent = this.characterMacro.send(character, value.text, {
-      tab: tab,
+      tab,
       gameSystem: value.gameSystem,
       sendFrom: value.sendFrom,
       sendTo: value.sendTo,
@@ -87,7 +97,7 @@ export class ChatSendService {
    * quotes, and the ticker go with the last of them said.
    */
   send(tab: ChatTab | null, value: ChatOutgoing): void {
-    if (!tab) return;
+    if (!tab || !this.chatSpeaker.allowsSender(value.sendFrom)) return;
     if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return;
     if (this.chatMessageService.sendLoneStamp(tab, value)) return;
     this.turnCommands.say(value.text, value.sendFrom, tab, (text, last) =>
@@ -149,6 +159,6 @@ export class ChatSendService {
       value.stamp,
       value.targetNumber
     );
-    if (value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
+    if (sent && value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
   }
 }

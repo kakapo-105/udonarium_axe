@@ -551,8 +551,12 @@ export class AutomationFacadeService {
     if (request.command === 'chat_send') {
       this.policy.require('send_chat');
       this.tab(textArgument(args['tabId']), true);
-      if (args['characterId'] !== undefined) this.policy.canControl(this.piece(textArgument(args['characterId'])));
-      this.validateChat(textArgument(args['text'], 2000), args['characterId'] !== undefined);
+      const speaker = args['characterId'] === undefined ? null : this.piece(textArgument(args['characterId']));
+      const editsResources = this.validateChat(textArgument(args['text'], 2000), speaker !== null);
+      if (speaker) {
+        if (!this.speaker.canSpeakAs(speaker)) fail('FORBIDDEN', 'This seat can speak only as its own pieces.');
+        if (editsResources || !PeerCursor.isMyselfGameMaster) this.policy.canControl(speaker);
+      }
     }
     if (request.command === 'palette_send') {
       // A palette line is said in full, references, targets and all, as a player clicking it would.
@@ -644,7 +648,7 @@ export class AutomationFacadeService {
     }
   }
 
-  private validateChat(text: string, asCharacter: boolean): void {
+  private validateChat(text: string, asCharacter: boolean): boolean {
     // References can expand to private data or more commands. Targeting/effect/portrait
     // macros have side effects outside the MVP's explicitly named speaker. Each is refused only
     // in the form chat reads as such, so a feat's name in 《》 or an @ in a sentence can be said.
@@ -673,7 +677,9 @@ export class AutomationFacadeService {
           `Resource chat supports only :name+amount or :name-amount commands (up to ${MAX_RESOURCE_COMMANDS}, separated by spaces, nothing else on the line); the amount may use numbers, dice, [rolls], if() and $n.`
         );
       }
+      return true;
     }
+    return false;
   }
 
   private async dispatch(request: AutomationRequest, guard: () => void): Promise<unknown> {

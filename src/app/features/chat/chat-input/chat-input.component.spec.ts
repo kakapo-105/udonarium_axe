@@ -47,7 +47,7 @@ describe('ChatInputComponent', () => {
   const gameSystem = { ID: 'DiceBot' } as unknown as Awaited<ReturnType<typeof DiceBot.loadGameSystemAsync>>;
 
   beforeEach(async () => {
-    PeerCursor.createMyCursor();
+    PeerCursor.createMyCursor().userId = 'test-speaker';
     await TestBed.configureTestingModule({
       imports: [ChatInputComponent],
       providers: [...TEST_PROVIDERS],
@@ -70,6 +70,7 @@ describe('ChatInputComponent', () => {
 
   function speaker(name: string): GameCharacter {
     const character = GameCharacter.create(name, 1, '');
+    character.owner = PeerCursor.myUserId;
     character.chatColorCode = ['#111111', '#222222', '#333333'];
     character.chatBubbleLight = ['#aaaaaa', '#bbbbbb', '#cccccc'];
     character.chatBubbleDark = ['#444444', '#555555', '#666666'];
@@ -273,6 +274,30 @@ describe('ChatInputComponent', () => {
   });
 
   describe('the characters on offer', () => {
+    it('falls back to the seat or the first owned piece once the chosen character changes owner', () => {
+      const first = speaker('First');
+      const picked = speaker('Picked');
+      const unowned = speaker('Unowned');
+      unowned.owner = '';
+      try {
+        component.sendFrom = picked.identifier;
+        expect(component.gameCharacters()).toContain(picked);
+        expect(component.gameCharacters()).not.toContain(unowned);
+
+        picked.owner = 'other-player';
+        TestBed.inject(ObjectChangeService).notifyChanged(picked.identifier);
+        expect(component.gameCharacters()).not.toContain(picked);
+        expect(component.sendFrom).toBe(PeerCursor.myCursor.identifier);
+
+        fixture.componentRef.setInput('onlyCharacters', true);
+        expect(component.sendFrom).toBe(first.identifier);
+      } finally {
+        first.destroy();
+        picked.destroy();
+        unowned.destroy();
+      }
+    });
+
     it('leaves out of a chat palette’s list a piece whose contents this seat may not view, as the chat keeps it', () => {
       const open = speaker('勇者');
       const kept = speaker('秘密の魔物');
@@ -1118,7 +1143,7 @@ describe('ChatInputComponent fetching the editor', () => {
   let loader: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    PeerCursor.createMyCursor();
+    PeerCursor.createMyCursor().userId = 'test-speaker';
     loader = vi.fn(() => new Promise<ChatEditorModule | null>(() => undefined));
     TestBed.configureTestingModule({
       imports: [ChatInputComponent],

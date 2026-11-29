@@ -23,6 +23,7 @@ describe('ChatSendService', () => {
 
   function piece(name: string, palette = ''): GameCharacter {
     const character = GameCharacter.create(name, 1, '');
+    character.owner = PeerCursor.myUserId;
     character.chatPalette?.setPalette(palette);
     made.push(character);
     return character;
@@ -56,7 +57,7 @@ describe('ChatSendService', () => {
   }
 
   beforeEach(() => {
-    PeerCursor.createMyCursor();
+    PeerCursor.createMyCursor().userId = 'test-speaker';
     PeerCursor.myCursor.role = PeerRole.GameMaster;
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     service = TestBed.inject(ChatSendService);

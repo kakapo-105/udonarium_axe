@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteHandle, ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { SystemAvatarKind } from '@axe/application/chat/system-avatar.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -138,6 +139,7 @@ export class VisualNovelOverlayComponent {
   protected readonly dockInsets = inject(PanelDockService).insets;
   protected readonly hasDock = computed(() => this.dockInsets().left > 0 || this.dockInsets().right > 0);
   protected readonly isCompact = inject(ViewportService).isCompact;
+  private readonly chatSpeaker = inject(ChatSpeakerService);
   private readonly rolePermission = inject(RolePermissionService);
   protected readonly keyboardInset = inject(KeyboardInsetService).inset;
   protected readonly isControlsOpen = signal(false);
@@ -248,7 +250,8 @@ export class VisualNovelOverlayComponent {
     source: () => ({ listed: this.listedCharacters(), isGameMaster: this.isGameMaster() }),
     computation: ({ listed, isGameMaster }, previous) => {
       const current = previous?.value ?? '';
-      if (this.objectStore.get(current) instanceof GameCharacter) return current;
+      const character = this.objectStore.get(current);
+      if (character instanceof GameCharacter && this.isSpeakable(character)) return current;
       if (isGameMaster && current.length > 0 && current === PeerCursor.myCursor?.identifier) return current;
       return listed[0]?.identifier ?? '';
     },
@@ -261,7 +264,14 @@ export class VisualNovelOverlayComponent {
     return this._sendFrom();
   }
   set sendFrom(identifier: string) {
-    this._sendFrom.set(identifier);
+    const character = this.objectStore.get(identifier);
+    if (
+      character instanceof GameCharacter
+        ? this.isSpeakable(character)
+        : this.isGameMaster() && identifier === PeerCursor.myCursor?.identifier
+    ) {
+      this._sendFrom.set(identifier);
+    }
   }
 
   /**
@@ -376,12 +386,15 @@ export class VisualNovelOverlayComponent {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     for (const character of all) this.objectChange.versionOf(character.identifier)();
-    const myPeerId = PeerCursor.myCursor?.peerId ?? '';
     return all.filter(
       (character) =>
-        allowsChat(character, myPeerId) &&
+        this.isSpeakable(character) &&
         (character.identifier === chosen || (this.vision.mayBeListed(character) && !this.names.isKept(character)))
     );
+  }
+
+  private isSpeakable(character: GameCharacter): boolean {
+    return this.chatSpeaker.canSpeakAs(character) && allowsChat(character, PeerCursor.myCursor?.peerId ?? '');
   }
 
   /**
@@ -393,11 +406,10 @@ export class VisualNovelOverlayComponent {
    * window and coming back.
    */
   readonly speakerOptions = computed<{ identifier: string; name: string }[]>(() => {
-    const characters = this.gameCharacters();
-    const current = this.objectStore.get(this._sendFrom());
-    const cast =
-      current instanceof GameCharacter && !characters.includes(current) ? [current, ...characters] : characters;
-    const options = cast.map((character) => ({ identifier: character.identifier, name: this.names.shown(character) }));
+    const options = this.gameCharacters().map((character) => ({
+      identifier: character.identifier,
+      name: this.names.shown(character),
+    }));
     const cursor = PeerCursor.myCursor;
     if (this.isGameMaster() && cursor) {
       options.unshift({ identifier: cursor.identifier, name: cursor.name + this.t('feature.chat.input.you') });
@@ -818,7 +830,7 @@ export class VisualNovelOverlayComponent {
   private readonly paletteHandle: ChatPaletteHandle = {
     setCharacterById: (identifier: string) => {
       const object = this.objectStore.get(identifier);
-      if (object instanceof GameCharacter) this._sendFrom.set(identifier);
+      if (object instanceof GameCharacter) this.sendFrom = identifier;
     },
   };
 
@@ -973,6 +985,7 @@ export class VisualNovelOverlayComponent {
     const text = this.text().trim();
     if (!tab || text.length < 1 || !this.canSpeak()) return;
     let sendFrom = this._sendFrom();
+    if (!this.chatSpeaker.allowsSender(sendFrom)) return;
     if (!this.objectStore.get(sendFrom)) {
       sendFrom = this.gameCharacters()[0]?.identifier ?? PeerCursor.myCursor?.identifier ?? '';
       this._sendFrom.set(sendFrom);

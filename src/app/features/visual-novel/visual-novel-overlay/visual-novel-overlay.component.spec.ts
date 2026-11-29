@@ -60,6 +60,7 @@ describe('VisualNovelOverlayComponent', () => {
     if (!character) {
       character = new GameCharacter(`vn-char-${nextCharacterId++}`);
       character.initialize();
+      character.owner = PeerCursor.myUserId;
       charactersByName.set(name, character);
     }
     return character;
@@ -102,7 +103,7 @@ describe('VisualNovelOverlayComponent', () => {
   }
 
   beforeEach(async () => {
-    PeerCursor.createMyCursor();
+    PeerCursor.createMyCursor().userId = 'test-speaker';
     TestBed.configureTestingModule({
       imports: [VisualNovelOverlayComponent],
       providers: [...TEST_PROVIDERS],
@@ -1372,6 +1373,7 @@ describe('VisualNovelOverlayComponent', () => {
 
   it('records the flip on a line sent while it is flipped', async () => {
     const character = GameCharacter.create('反転テスト', 1, addImage());
+    character.owner = PeerCursor.myUserId;
     createComponent();
     component.sendFrom = character.identifier;
     const chatMessageService = TestBed.inject(ChatMessageService);
@@ -1393,6 +1395,7 @@ describe('VisualNovelOverlayComponent', () => {
 
   it('makes the flip row again under a name of its own once it was deleted, as a room server keeps that one deleted', () => {
     const character = GameCharacter.create('反転の作り直し', 1, addImage());
+    character.owner = PeerCursor.myUserId;
     createComponent();
     component.sendFrom = character.identifier;
 
@@ -1409,6 +1412,7 @@ describe('VisualNovelOverlayComponent', () => {
 
   it('reads the palette of the chosen character and puts a clicked row into the box', () => {
     const character = GameCharacter.create('パレットテスト', 1, addImage());
+    character.owner = PeerCursor.myUserId;
     createComponent();
     component.sendFrom = character.identifier;
     fixture.detectChanges();
@@ -1421,6 +1425,7 @@ describe('VisualNovelOverlayComponent', () => {
 
   it('evaluates the references on a palette row as it sends', async () => {
     const character = GameCharacter.create('評価テスト', 1, addImage());
+    character.owner = PeerCursor.myUserId;
     createComponent();
     component.sendFrom = character.identifier;
     const palette = character.chatPalette;
@@ -1440,6 +1445,7 @@ describe('VisualNovelOverlayComponent', () => {
 
   it('follows the character chosen in the non-player tool', () => {
     const npc = GameCharacter.create('NPCテスト', 1, addImage());
+    npc.owner = PeerCursor.myUserId;
     createComponent();
     const registry = TestBed.inject(ChatPaletteRegistryService);
     expect(registry.active()).not.toBeNull();
