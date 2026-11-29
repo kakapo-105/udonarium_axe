@@ -265,7 +265,9 @@
             >{{ mark.char }}</span
           >
         }
-        <span class="relative z-10 block max-h-[max(20dvh,calc(100dvh-var(--vn-balloon-bottom)-3rem))] overflow-y-auto">
+        <span
+          class="vn-bubble-scroll relative z-10 block max-h-[max(20dvh,calc(100dvh-var(--vn-balloon-bottom)-3rem))] overflow-y-auto overscroll-contain"
+        >
           @if (speakerName().length > 0) {
             <span class="block text-[11px] font-bold text-gray-500">{{ speakerName() }}</span>
           }

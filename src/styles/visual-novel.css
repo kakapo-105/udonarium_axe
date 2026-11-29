@@ -133,8 +133,21 @@
 /* Centre over the speaker until the balloon reaches a stage edge. The tail uses the
    inverse of that shift, so its tip stays at the speaker's position. */
 .vn-balloon {
-  translate: clamp(calc(8px - var(--vn-speaker-x)), -50%, calc(100cqw - 8px - var(--vn-speaker-x) - 100%));
-  --vn-tail-x: clamp(calc(100% - 100cqw + 8px + var(--vn-speaker-x)), 50%, calc(var(--vn-speaker-x) - 8px));
+  --vn-balloon-margin: min(8px, 10cqw);
+  translate: clamp(
+    calc(var(--vn-balloon-margin) - var(--vn-speaker-x)),
+    -50%,
+    calc(100cqw - var(--vn-balloon-margin) - var(--vn-speaker-x) - 100%)
+  );
+  --vn-tail-x: clamp(
+    calc(100% - 100cqw + var(--vn-balloon-margin) + var(--vn-speaker-x)),
+    50%,
+    calc(var(--vn-speaker-x) - var(--vn-balloon-margin))
+  );
+}
+
+.vn-balloon:has(.vn-bubble-shout-bg) {
+  --vn-balloon-margin: min(2.25rem, 10cqw);
 }
 
 .vn-bubble-normal::after {

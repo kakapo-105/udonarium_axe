@@ -897,8 +897,15 @@ export class VisualNovelOverlayComponent {
    * every 160ms.
    */
   onMessageWheel(event: WheelEvent): void {
-    event.preventDefault();
     event.stopPropagation();
+    const scroll = event.target instanceof Element ? event.target.closest('.vn-bubble-scroll') : null;
+    if (
+      scroll &&
+      (event.deltaY < 0 ? scroll.scrollTop > 0 : scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1)
+    ) {
+      return;
+    }
+    event.preventDefault();
     const now = performance.now();
     if (now - this.lastWheelTime < WHEEL_THROTTLE_MS) return;
     this.lastWheelTime = now;
