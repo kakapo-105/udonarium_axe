@@ -31,6 +31,20 @@ export function fabDrawerSide(button: FabButtonBox, view: FabWindowSize): FabDra
   };
 }
 
+/** How far the sheet keeps from the edge of the window it grows toward, in px. */
+const SHEET_EDGE_GAP_PX = 12;
+
+/**
+ * How tall the sheet that names everything may be, in px: the room the window has left on the side
+ * of the button the sheet hangs on. It hangs from the top of the button downward, or from the
+ * bottom of it upward, so a button put in the middle of the window leaves it about half the window
+ * and it scrolls within that.
+ */
+export function fabSheetRoom(button: FabButtonBox, view: FabWindowSize, side: FabDrawerSide): number {
+  const room = side.up ? button.top + button.height : view.height - button.top;
+  return Math.max(0, room - SHEET_EDGE_GAP_PX);
+}
+
 /**
  * Where the drawer is hung, written as the classes that hang it.
  *
@@ -78,7 +92,7 @@ export const FAB_COLUMN_CLASSES =
 export const FAB_GUIDE_DRAWER_CLASSES = '[@media(max-height:760px)]:w-14!';
 
 /** One item of the drawer while every name in it is written out; see {@link FAB_GUIDE_DRAWER_CLASSES}. */
-export const FAB_GUIDE_ROW_CLASSES = '[@media(max-height:760px)]:h-8!';
+export const FAB_GUIDE_ROW_CLASSES = '[@media(max-height:760px)]:h-7!';
 
 /**
  * Where something opened from an item in the drawer is hung: beside the drawer, on the same side
@@ -118,36 +132,4 @@ export function fabSubmenuAnchor(opener: FabSubmenuOpenerBox): FabSubmenuAnchor 
     return { top: null, bottom: opener.drawerHeight - (opener.offsetTop + opener.height) };
   }
   return { top: opener.offsetTop, bottom: null };
-}
-
-export const FAB_MARGIN_PX = 12;
-export const FAB_GAP_PX = 10;
-export const FAB_SUBMENU_WIDTH_PX = 46;
-export const FAB_ROSTER_TOP_PX = 76;
-export const MIN_TOOLBAR_SPACE = 208;
-
-export function fabRowWidth(
-  button: FabButtonBox,
-  side: FabDrawerSide,
-  view: { left: number; right: number },
-  items: number,
-  toolbarWidth = 0
-): number {
-  const available = side.left ? button.left - view.left : view.right - button.left - button.width;
-  const space = Math.max(14, available - FAB_GAP_PX - FAB_MARGIN_PX);
-  const minimumRow = 34 * items + 14;
-  // Leave a usable width for a wrapping toolbar whenever the table has room for both.
-  const reserve = !side.left && button.top < 68 && toolbarWidth > 0 && space - minimumRow >= MIN_TOOLBAR_SPACE;
-  const rowSpace = reserve ? Math.max(minimumRow, space - toolbarWidth - 8) : space;
-  return Math.min(44 * items + 14, rowSpace);
-}
-
-export function fabHorizontalSubmenuAnchor(
-  opener: { left: number; width: number },
-  drawerLeft: number,
-  windowWidth: number
-): number {
-  const ideal = opener.left + (opener.width - FAB_SUBMENU_WIDTH_PX) / 2;
-  const left = Math.max(8, Math.min(ideal, windowWidth - FAB_SUBMENU_WIDTH_PX - 8));
-  return left - drawerLeft;
 }

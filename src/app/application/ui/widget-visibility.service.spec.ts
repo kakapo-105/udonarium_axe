@@ -17,6 +17,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       roster: true,
+      placeDock: true,
     });
   });
 
@@ -37,6 +38,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       roster: true,
+      placeDock: true,
     });
   });
 
@@ -53,6 +55,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       roster: true,
+      placeDock: true,
     });
     expect(parseWidgetVisibility('null')).toEqual({
       clock: false,
@@ -66,6 +69,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       roster: true,
+      placeDock: true,
     });
   });
 
@@ -76,7 +80,15 @@ describe('parseWidgetVisibility', () => {
       plToolbar: false,
       gmToolbar: true,
       roster: true,
+      placeDock: true,
     });
+  });
+
+  it('shows the dock of things to place to a seat saved before there was one, and keeps it hidden once hidden', () => {
+    const saved = '{"clock":true,"plToolbar":false,"review":1}';
+    expect(parseWidgetVisibility(saved)).toMatchObject({ placeDock: true });
+    expect(parseWidgetVisibility('{"placeDock":false,"review":1}')).toMatchObject({ placeDock: false });
+    expect(parseWidgetVisibility('{"placeDock":"no","review":1}')).toMatchObject({ placeDock: true });
   });
 
   it('shows the character roster to a seat saved before it existed, and keeps it hidden once hidden', () => {
@@ -102,6 +114,7 @@ describe('parseWidgetVisibility', () => {
       plToolbar: true,
       gmToolbar: true,
       roster: true,
+      placeDock: true,
     });
   });
 });

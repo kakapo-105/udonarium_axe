@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { fail } from '@axe/application/automation/automation-contract';
+import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { RangeArea } from '@axe/domain/tabletop/range';
@@ -24,6 +25,7 @@ export interface RangeChange {
 @Injectable({ providedIn: 'root' })
 export class RangeCommandService {
   private readonly store = inject(ObjectStore);
+  private readonly piecePlace = inject(PiecePlaceService);
   /** The room's table selecter, read through `instance` as it is replaced with the room. */
   private get tables(): TableSelecter {
     return TableSelecter.instance;
@@ -83,7 +85,7 @@ export class RangeCommandService {
     if (change.place !== undefined) range.location = { ...range.location, name: change.place };
     if (change.follow !== undefined) {
       range.followingCharacterIdentifier = change.follow;
-      if (change.follow) range.following(grid);
+      if (change.follow) this.piecePlace.follow(range);
     }
     range.update();
     return {

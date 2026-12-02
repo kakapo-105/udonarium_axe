@@ -14,6 +14,7 @@ export interface WidgetVisibility {
   readonly plToolbar: boolean;
   readonly gmToolbar: boolean;
   readonly roster: boolean;
+  readonly placeDock: boolean;
 }
 
 const DEFAULT_VISIBILITY: WidgetVisibility = {
@@ -28,6 +29,7 @@ const DEFAULT_VISIBILITY: WidgetVisibility = {
   plToolbar: true,
   gmToolbar: true,
   roster: true,
+  placeDock: true,
 };
 
 /**
@@ -61,6 +63,7 @@ export function parseWidgetVisibility(raw: string | null): WidgetVisibility {
       plToolbar: typeof parsed.plToolbar === 'boolean' ? parsed.plToolbar : DEFAULT_VISIBILITY.plToolbar,
       gmToolbar: typeof parsed.gmToolbar === 'boolean' ? parsed.gmToolbar : DEFAULT_VISIBILITY.gmToolbar,
       roster: typeof parsed.roster === 'boolean' ? parsed.roster : DEFAULT_VISIBILITY.roster,
+      placeDock: typeof parsed.placeDock === 'boolean' ? parsed.placeDock : DEFAULT_VISIBILITY.placeDock,
     };
   } catch {
     return DEFAULT_VISIBILITY;
@@ -82,6 +85,7 @@ export class WidgetVisibilityService {
   readonly plToolbar = signal(this.restored.plToolbar);
   readonly gmToolbar = signal(this.restored.gmToolbar);
   readonly roster = signal(this.restored.roster);
+  readonly placeDock = signal(this.restored.placeDock);
 
   constructor() {
     effect(() => {
@@ -97,6 +101,7 @@ export class WidgetVisibilityService {
         plToolbar: this.plToolbar(),
         gmToolbar: this.gmToolbar(),
         roster: this.roster(),
+        placeDock: this.placeDock(),
       };
       writeLocal(STORAGE_KEYS.widgets, JSON.stringify({ ...state, review: DEFAULTS_REVIEW }));
     });
@@ -155,5 +160,10 @@ export class WidgetVisibilityService {
   /** Shows or hides the character roster down the side of the screen. Remembered in this browser. */
   toggleRoster(): void {
     this.roster.update((visible) => !visible);
+  }
+
+  /** Shows or hides the dock of things to place. Remembered in this browser. */
+  togglePlaceDock(): void {
+    this.placeDock.update((visible) => !visible);
   }
 }

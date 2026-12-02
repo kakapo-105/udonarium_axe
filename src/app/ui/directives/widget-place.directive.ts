@@ -30,19 +30,15 @@ export class WidgetPlaceDirective {
   readonly fallback = input.required<WidgetFallback>({ alias: 'widgetFallback' });
   readonly enabled = input(true, { alias: 'widgetPlaceEnabled' });
 
-  readonly rememberOnDragOnly = input(false, { alias: 'widgetRememberOnDragOnly' });
-
   private placed = false;
 
   constructor() {
-    this.draggable?.bindToWorkspace();
     effect((onCleanup) => {
       if (!this.enabled()) return;
       const name = this.name();
-      const fallback = this.fallback();
       const pending = afterNextRender(
         () => {
-          placeWidget(this.layout, name, this.element, () => fallback(this.element));
+          placeWidget(this.layout, name, this.element, () => this.fallback()(this.element));
           this.placed = true;
         },
         { injector: this.injector }
@@ -50,19 +46,18 @@ export class WidgetPlaceDirective {
       onCleanup(() => pending.destroy());
     });
     inject(DestroyRef).onDestroy(() => {
-      if (this.placed && !this.rememberOnDragOnly()) this.remember();
+      if (this.placed) this.remember();
     });
     this.draggable?.onend.subscribe(() => this.remember());
-    this.draggable?.onsettle.subscribe(() => {
-      if (!this.rememberOnDragOnly()) this.remember();
-    });
+    this.draggable?.onsettle.subscribe(() => this.remember());
+    this.draggable?.oncancel.subscribe(() => this.remember());
   }
 
   /**
    * Writes where the widget now sits into the saved layout, so it opens there next time.
    *
-   * Called when a drag ends, when the window settles, and when the widget goes away; does
-   * nothing while placing is turned off.
+   * Called when a drag ends or is given up, when the window settles, and when the widget goes
+   * away; does nothing while placing is turned off.
    */
   remember(): void {
     if (this.enabled()) rememberWidget(this.layout, this.name(), this.element);

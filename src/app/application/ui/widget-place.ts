@@ -11,6 +11,7 @@ export const WIDGET_ROOM_RESTORE = 'roomRestore';
 export const WIDGET_FAB = 'fab';
 export const WIDGET_AUTOMATION = 'automation';
 export const WIDGET_ROSTER = 'roster';
+export const WIDGET_PLACE_DOCK = 'placeDock';
 
 /**
  * Puts a widget element where it was last left, or at its fallback place, kept inside the window.

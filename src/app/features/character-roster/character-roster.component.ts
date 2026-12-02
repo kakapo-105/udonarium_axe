@@ -4,7 +4,6 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
-import { FabDirectionPreferenceService } from '@axe/application/ui/fab-direction-preference.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
@@ -13,7 +12,6 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { rosterBarRatio, rosterElementsOf, RosterField, rosterFieldsOf } from '@axe/domain/character/roster-fields';
 import { DataElement } from '@axe/domain/data/data-element';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
-import { FAB_MARGIN_PX, FAB_ROSTER_TOP_PX } from '@axe/ui/fab-drawer';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -34,6 +32,9 @@ export interface RosterEntry {
  * reader's disclosure is left out, and so is one set to stay out of the roster. It only shows;
  * its portrait finds the piece on the table and a double-click opens its sheet.
  */
+/** How far down the roster starts, below the menu button in the corner, in px. */
+const ROSTER_TOP_PX = 76;
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-character-roster',
@@ -51,10 +52,9 @@ export class CharacterRosterComponent {
   private readonly objectPanels = inject(ObjectPanelService);
   protected readonly widgets = inject(WidgetVisibilityService);
   private readonly dock = inject(PanelDockService);
-  private readonly horizontal = inject(FabDirectionPreferenceService).horizontal;
   /** Pinned to the table's upper left under the menu; it follows a left dock but cannot be dragged. */
-  protected readonly left = computed(() => this.dock.insets().left + (this.horizontal() ? FAB_MARGIN_PX : 134));
-  protected readonly top = FAB_ROSTER_TOP_PX;
+  protected readonly left = computed(() => this.dock.insets().left + 134);
+  protected readonly top = ROSTER_TOP_PX;
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly barRatio = rosterBarRatio;
 

@@ -7,9 +7,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { BrowserContext, expect, Page, test } from '@playwright/test';
 
+import type { BrowserAutomationApi } from '../../src/app/application/automation/automation-contract';
 import { BRIDGE, buildBridgeIfStale } from '../ai-bridge';
 import { closePanels, openFabMenu, openPanel, openSeatDisplay, whenAppReady } from '../helpers';
-import type { BrowserAutomationApi } from '../../src/app/application/automation/automation-contract';
 
 async function invoke(page: Page, command: string, args = {}, requestId: string = crypto.randomUUID()) {
   return page.evaluate(

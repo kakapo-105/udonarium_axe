@@ -33,6 +33,7 @@ import {
 } from '@axe/features/gm-object-list/game-object-list-row';
 import { LightSettingsComponent } from '@axe/features/light-settings/light-settings.component';
 import { TableImageEditorService } from '@axe/features/tabletop/table-image/table-image-editor.service';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -42,7 +43,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'game-object-list-panel',
   templateUrl: './game-object-list-panel.component.html',
   host: { class: 'block h-full' },
-  imports: [FormsModule, TranslocoModule, SafePipe, KeepTouchDirective],
+  imports: [FormsModule, TranslocoModule, SafePipe, KeepTouchDirective, UiEmptyStateComponent],
 })
 export class GameObjectListPanelComponent {
   private readonly panelService = inject(PanelService);

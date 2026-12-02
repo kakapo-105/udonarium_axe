@@ -3,10 +3,9 @@ import {
   fabDrawerPlaceClasses,
   FabDrawerSide,
   fabDrawerSide,
-  fabHorizontalSubmenuAnchor,
   fabLabelSideClasses,
   fabPopoverSideClasses,
-  fabRowWidth,
+  fabSheetRoom,
   fabSubmenuAnchor,
 } from '@axe/ui/fab-drawer';
 
@@ -15,6 +14,22 @@ const VIEW = { width: 1000, height: 800 };
 function buttonAt(left: number, top: number) {
   return { left, top, width: 56, height: 48 };
 }
+
+describe('fabSheetRoom()', () => {
+  it('is the window below the top of a button the sheet hangs down from, less a gap at the edge', () => {
+    expect(fabSheetRoom(buttonAt(12, 12), VIEW, { up: false, left: false })).toBe(776);
+    expect(fabSheetRoom(buttonAt(12, 300), VIEW, { up: false, left: false })).toBe(488);
+  });
+
+  it('is the window above the bottom of a button the sheet hangs up from, less the same gap', () => {
+    expect(fabSheetRoom(buttonAt(12, 740), VIEW, { up: true, left: false })).toBe(776);
+    expect(fabSheetRoom(buttonAt(12, 500), VIEW, { up: true, left: false })).toBe(536);
+  });
+
+  it('is never less than nothing, on a window shorter than the gap', () => {
+    expect(fabSheetRoom(buttonAt(12, 4), { width: 300, height: 10 }, { up: false, left: false })).toBe(0);
+  });
+});
 
 describe('fabDrawerSide()', () => {
   it('opens down and to the right from the top left corner', () => {
@@ -118,22 +133,5 @@ describe('fabSubmenuAnchor()', () => {
 
   it('raises a menu from the bottom of an item in the lower half, so it stays on the screen', () => {
     expect(fabSubmenuAnchor({ ...opener, centerInWindow: 600 })).toEqual({ top: null, bottom: 96 });
-  });
-});
-
-describe('the horizontal FAB drawer', () => {
-  it('centers the submenu under the opener and pulls it inside either edge of the window', () => {
-    expect(fabHorizontalSubmenuAnchor({ left: 170, width: 44 }, 80, 600)).toBe(89);
-    expect(fabHorizontalSubmenuAnchor({ left: 570, width: 44 }, 80, 600)).toBe(466);
-    expect(fabHorizontalSubmenuAnchor({ left: 0, width: 44 }, 0, 600)).toBe(8);
-  });
-
-  it('fits the row into the table when a dock takes part of the window', () => {
-    const button = { top: 12, left: 12, width: 56, height: 48 };
-    expect(fabRowWidth(button, { up: false, left: false }, { left: 0, right: 800 }, 10)).toBe(454);
-    expect(fabRowWidth(button, { up: false, left: false }, { left: 0, right: 400 }, 10)).toBe(310);
-    expect(fabRowWidth(button, { up: false, left: false }, { left: 0, right: 800 }, 10, 320)).toBe(382);
-    expect(fabRowWidth(button, { up: false, left: false }, { left: 0, right: 400 }, 10, 320)).toBe(310);
-    expect(fabRowWidth({ ...button, left: 500 }, { up: true, left: true }, { left: 250, right: 800 }, 10)).toBe(228);
   });
 });

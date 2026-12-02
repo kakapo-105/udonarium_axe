@@ -63,7 +63,6 @@ Axeで加えた主なものは次のとおりです。
 | 条件分岐 `if(条件,真,偽)`     | 値や `{tcount}`、リソース操作では `[2d6]` の出目で数値を切り替える。入れ子と `$1` での出目の使い回しに対応。計算項目の式でも使える                                                                                                                                                                                                                                                                                                  | [チャットの特殊記法](website/manual/chat-syntax.md#条件で値を切り替える) |
 | MCP による AI 操作            | Claude Code などの AI から MCP 経由で、部屋・コマの確認、コマの移動、チャット送信、キャラクターのシートの確認、チャットパレットからの発言、バフ／デバフの確認と操作（バフマネージャーと同じ卓全体の編集を含む）ができる。[okamichi さんの feat/mcp](https://github.com/okamichi/udonarium_axe/tree/feat/mcp) を 1.57.1 向けに移植したもの。いまは上流の AI 連携（`tools/axe-mcp` のブリッジ）に、フォークの道具を足して動かしている | [フォークの道具と上流の AI 連携](docs/fork/ai-link-migration.md)         |
 | 参加者向けマニュアル          | 利用ガイドをアプリと同じサイトの `docs/` に公開し、アプリのメニューの「マニュアル」から開ける                                                                                                                                                                                                                                                                                                                                       | [公開先](https://kakapo-105.github.io/udonarium_axe/docs/)               |
-| 横一列のFABメニュー           | 縦並びにも切り替えられる。GM・PLツールバーは初期配置でメニューの右隣に出る                                                                                                                                                                                                                                                                                                                                                          | [画面の見かた](website/manual/screen.md#fabメニュー)                     |
 | キャラクター一覧              | 盤面左上のカードに全リソースと表示項目が出る。カードで項目を開閉し、アイコンでコマへ移動できる                                                                                                                                                                                                                                                                                                                                      | [キャラクター](website/manual/character.md#画面の端のキャラクター一覧)   |
 | テーブルごとの BGM            | テーブル設定で曲を選んでおくと、そのテーブルに切り替えたときに全員へ流れる（ココフォリアのシーン BGM に相当）                                                                                                                                                                                                                                                                                                                       | [テーブル設定](website/manual/table-setting.md#テーブルごとの-bgm)       |
 
@@ -88,7 +87,7 @@ Axe本体は静的なファイルなので、ビルドしなくても置けま�
 3. [Axeを置く](https://xelltis.github.io/udonarium_axe/guide/quickstart)。[Releases](https://github.com/Xelltis/udonarium_axe/releases)の`axe_x.y.z.zip`を展開し、静的ホスティングに置きます
 4. [つないで確かめる](https://xelltis.github.io/udonarium_axe/guide/configuration)。`assets/config.json`にサーバーのURLを書き、部屋を作ります
 
-接続情報パネルで「オフライン」を選ぶと、サーバーを使わずに1つのブラウザの中で動きます。ほかの人とはつながりません。
+接続パネルで「オフライン」を選ぶと、サーバーを使わずに1つのブラウザの中で動きます。ほかの人とはつながりません。
 
 ## 開発
 
@@ -104,7 +103,7 @@ npm run build:mcp  # AI連携のブリッジ（tools/axe-mcp）を1ファイル�
 ```
 
 開発サーバーはサーバーのURLを`assets/config.json`から読みます（手元のバックエンドなら`http://localhost:3000`）。
-盤面や画面だけを見るときは、接続情報パネルで「オフライン」を選べば、サーバーを立てずに操作できます。
+盤面や画面だけを見るときは、接続パネルで「オフライン」を選べば、サーバーを立てずに操作できます。
 
 開発の決まりは次の文書にあります。
 

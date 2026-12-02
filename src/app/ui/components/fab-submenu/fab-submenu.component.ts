@@ -22,7 +22,6 @@ export class UiFabSubmenuComponent {
 
   /** What the menu is, for assistive technology. */
   readonly label = input.required<string>();
-  readonly maxHeight = input<number | null>(null);
   readonly testId = input<string | null>(null);
 
   /** Asks whoever opened it to close it. */
