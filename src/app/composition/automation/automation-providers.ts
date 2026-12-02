@@ -13,8 +13,8 @@ export const AUTOMATION_PROVIDERS: Provider[] = [
     useFactory: (): MapGenerator => {
       const injector = inject(Injector);
       return async (request) => {
-        const { MapGenerationService } = await import('@axe/features/dungeon-generator/map-generation.service');
-        return injector.get(MapGenerationService).generate(request);
+        const { MapRequestGenerator } = await import('@axe/application/automation/map-request-generator.service');
+        return injector.get(MapRequestGenerator).generate(request);
       };
     },
   },

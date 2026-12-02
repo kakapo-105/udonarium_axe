@@ -31,7 +31,8 @@ export interface TerrainContextMenuModel {
  * texture tiling, shading, sight and light, edit, copy, delete and creating an object. Entries
  * for other pieces under the pointer lead the list, the master's entries for the block's switch
  * come just before editing it, and entries that move the terrain to another surface close it. A
- * copy is placed one cell down and to the right, unlocked.
+ * copy is placed one cell down and to the right, unlocked. Opening or shutting a door is offered
+ * only where `toggleDoor` is handed in, which does it as this seat may (`DoorService`).
  */
 export function buildTerrainContextMenuModel(
   terrain: Terrain,
@@ -44,7 +45,8 @@ export function buildTerrainContextMenuModel(
   overlapEntries: ContextMenuAction[] = [],
   surfaceEntries: ContextMenuAction[] = [],
   slopeSides: readonly SlopeSide[] = SQUARE_SLOPE_SIDES,
-  switchEntries: ContextMenuAction[] = []
+  switchEntries: ContextMenuAction[] = [],
+  toggleDoor: (() => void) | null = null
 ): TerrainContextMenuModel {
   const adjustedWidth = Math.max(0, terrain.width);
   const adjustedDepth = Math.max(0, terrain.depth);
@@ -131,32 +133,30 @@ export function buildTerrainContextMenuModel(
     },
   };
   // A locked door offers only to be unlocked; any other door, to open or shut and to be locked.
-  const doorToggleActions: ContextMenuAction[] = terrain.isDoor
-    ? [
-        ...(terrain.isDoorLocked
-          ? []
-          : [
-              {
-                name: terrain.isDoorOpen
-                  ? t('feature.tabletop.contextMenu.doorClose')
-                  : t('feature.tabletop.contextMenu.doorOpen'),
-                action: () => {
-                  terrain.isDoorOpen = !terrain.isDoorOpen;
-                  SoundEffect.play(terrain.isDoorOpen ? PresetSound.unlock : PresetSound.lock);
+  const doorToggleActions: ContextMenuAction[] =
+    terrain.isDoor && toggleDoor
+      ? [
+          ...(terrain.isDoorLocked
+            ? []
+            : [
+                {
+                  name: terrain.isDoorOpen
+                    ? t('feature.tabletop.contextMenu.doorClose')
+                    : t('feature.tabletop.contextMenu.doorOpen'),
+                  action: toggleDoor,
                 },
-              },
-            ]),
-        {
-          name: terrain.isDoorLocked
-            ? t('feature.tabletop.contextMenu.doorUnlock')
-            : t('feature.tabletop.contextMenu.doorLock'),
-          action: () => {
-            terrain.isDoorLocked = !terrain.isDoorLocked;
-            SoundEffect.play(PresetSound.lock);
+              ]),
+          {
+            name: terrain.isDoorLocked
+              ? t('feature.tabletop.contextMenu.doorUnlock')
+              : t('feature.tabletop.contextMenu.doorLock'),
+            action: () => {
+              terrain.isDoorLocked = !terrain.isDoorLocked;
+              SoundEffect.play(PresetSound.lock);
+            },
           },
-        },
-      ]
-    : [];
+        ]
+      : [];
   const doorStyleAction: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.doorStyle'),
     action: undefined,
@@ -164,14 +164,13 @@ export function buildTerrainContextMenuModel(
       {
         name: `${terrain.doorStyle === DoorStyle.NONE ? '◉' : '○'} ${t('feature.tabletop.contextMenu.doorStyleNone')}`,
         action: () => {
-          terrain.doorStyle = DoorStyle.NONE;
-          terrain.isDoorOpen = false;
+          terrain.setDoor(DoorStyle.NONE);
         },
       },
       ...DOOR_STYLES.map((style) => ({
         name: `${terrain.doorStyle === style ? '◉' : '○'} ${t('feature.tabletop.contextMenu.doorStyle' + style[0].toUpperCase() + style.slice(1))}`,
         action: () => {
-          terrain.doorStyle = style;
+          terrain.setDoor(style);
         },
       })),
       ...(terrain.isDoor
