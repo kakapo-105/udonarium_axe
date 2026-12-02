@@ -46,6 +46,26 @@ describe('the panels an arrangement may hold', () => {
 });
 
 describe('an arrangement as a browser keeps it', () => {
+  it('reads legacy frames as floating and keeps only valid dock placements', () => {
+    const floating = frameOf(['chatWindow']);
+    const dock = { side: 'right', order: 1, share: 0.75 } as const;
+    const docked = { ...floating, dock };
+    const invalid = [
+      { ...dock, side: 'top' },
+      { ...dock, order: -1 },
+      { ...dock, order: 0.5 },
+      { ...dock, share: 0 },
+      { ...dock, share: '0.75' },
+      { ...dock, share: Infinity },
+      { side: 'right', order: 1 },
+    ];
+    const raw = JSON.stringify([
+      { ...layoutOf([]), frames: [floating, docked, ...invalid.map((dock) => ({ ...floating, dock }))] },
+    ]);
+
+    expect(readPanelLayouts(raw)[0].frames).toEqual([floating, docked, ...invalid.map(() => floating)]);
+  });
+
   it('reads back what it wrote', () => {
     const layouts = [
       layoutOf([frameOf(['chatWindow', 'inventory'], { front: 1, folded: true }), frameOf(['peerMenu'])]),

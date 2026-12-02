@@ -1,15 +1,19 @@
-import { signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PanelBox, PanelFrame, PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { MAX_PANEL_LAYOUTS, readPanelLayouts } from '@axe/domain/ui/panel-layout';
+import { MAX_PANEL_LAYOUTS, PanelLayoutFrame, readPanelLayouts, writePanelLayouts } from '@axe/domain/ui/panel-layout';
+import { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { installPanelLayer } from '@axe/testing/panel-layer';
 import { refuseLocalStorage } from '@axe/testing/refused-storage';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
 
 /** A panel standing in for the real one: the name it is opened by, the frame it stands in, and whether it was closed. */
 class FakePanel {
@@ -33,6 +37,7 @@ class FakePanel {
 
 /** A frame standing in for the real one, keeping its tabs, its box and what was asked of it. */
 class FakeFrame {
+  readonly frameKey = `fake-${++fakeFrames}`;
   tabs: FakePanel[] = [];
   front: FakePanel | null = null;
   folded = false;
@@ -103,6 +108,7 @@ class FakeFrame {
 let stood = 0;
 /** Counts the renders, so that a frame can tell whether it was drawn before it was stood. */
 let renders = 0;
+let fakeFrames = 0;
 
 describe('PanelLayoutService', () => {
   let standing: FakePanel[];
@@ -198,7 +204,7 @@ describe('PanelLayoutService', () => {
         isOpen: (name: string) => standingAlone.includes(name),
       },
     });
-    TestBed.overrideProvider(ViewportService, { useValue: { isCompact: compact } });
+    TestBed.overrideProvider(ViewportService, { useValue: { isCompact: compact, isTouch: signal(false) } });
   });
 
   afterEach(() => {
@@ -1096,4 +1102,167 @@ describe('PanelLayoutService', () => {
       expect(service().applying()).toBeNull();
     });
   });
+});
+
+@Component({
+  standalone: true,
+  selector: 'layout-panel-probe',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '',
+})
+class LayoutPanelProbeComponent {}
+
+describe('PanelLayoutService with docked frames', () => {
+  const box = { left: 100, top: 100, width: 480, height: 460 };
+  let removeLayer: () => void;
+  let dock: PanelDockService;
+  let room: RoomPanelService;
+  let panels: PanelService;
+
+  beforeEach(() => {
+    vi.stubGlobal('innerWidth', 1600);
+    vi.stubGlobal('innerHeight', 720);
+    PeerCursor.createMyCursor();
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    removeLayer = installPanelLayer();
+    dock = TestBed.inject(PanelDockService);
+    room = TestBed.inject(RoomPanelService);
+    panels = TestBed.inject(PanelService);
+    vi.spyOn(room, 'fetch').mockResolvedValue(LayoutPanelProbeComponent);
+  });
+
+  afterEach(() => {
+    removeLayer();
+    vi.unstubAllGlobals();
+  });
+
+  function panelNamed(name: StandingRoomPanelName): PanelService {
+    return panels.standingPanels().find((panel) => panel.reopenName === name)!;
+  }
+
+  function frameOf(panel: PanelService): UIPanelComponent {
+    return panel.standingFrame as UIPanelComponent;
+  }
+
+  function openPanel(name: StandingRoomPanelName): UIPanelComponent {
+    room.openFetched(name, LayoutPanelProbeComponent, box);
+    TestBed.tick();
+    return frameOf(panelNamed(name));
+  }
+
+  function savedFrame(panels: StandingRoomPanelName[], options: Partial<PanelLayoutFrame> = {}): PanelLayoutFrame {
+    return { ...box, folded: false, panels, front: 0, ...options };
+  }
+
+  async function restore(...frames: PanelLayoutFrame[]): Promise<void> {
+    localStorage.setItem(STORAGE_KEYS.panelLayouts, writePanelLayouts([{ id: 'layout', name: 'A', frames }]));
+    const layouts = TestBed.inject(PanelLayoutService);
+    const done = vi.fn();
+    layouts.apply('layout', done);
+    for (let turn = 0; turn < 40 && layouts.applying() !== null; turn++) {
+      await Promise.resolve();
+      TestBed.tick();
+    }
+    expect(done).toHaveBeenCalledOnce();
+  }
+
+  it('captures the dock side, order and resized shares alongside the floating boxes', () => {
+    const scene = openPanel('boardScene');
+    openPanel('chatWindow');
+    scene.setDockSide('right');
+    dock.resizeSplit('right', 0, 89);
+
+    const kept = TestBed.inject(PanelLayoutService).keep('A');
+
+    expect(kept?.frames.find(({ panels }) => panels[0] === 'boardScene')).toMatchObject({
+      ...box,
+      dock: { side: 'right', order: 1, share: 0.75 },
+    });
+    expect(kept?.frames.find(({ panels }) => panels[0] === 'chatWindow')).toMatchObject({
+      ...box,
+      dock: { side: 'right', order: 0, share: 1.25 },
+    });
+  });
+
+  it.each(['left', 'right'] as const)(
+    'restores docked and floating frames with chat starting on the %s',
+    async (side) => {
+      const chat = openPanel('chatWindow');
+      const scene = openPanel('boardScene');
+      const peer = openPanel('peerMenu');
+      chat.setDockSide(null);
+      peer.setDockSide('right');
+      chat.setDockSide(side);
+      dock.resizeWidth('right', 500);
+      dock.toggleCollapsed('right');
+      dock.remember(['chatWindow', 'boardScene'], 'left');
+
+      await restore(
+        savedFrame(['boardScene'], { dock: { side: 'right', order: 1, share: 0.5 } }),
+        savedFrame(['peerMenu']),
+        savedFrame(['chatWindow'], { dock: { side: 'right', order: 0, share: 1.5 } })
+      );
+
+      expect(dock.placement(chat.frameKey)).toEqual({ side: 'right', order: 0, share: 1.5 });
+      expect(dock.placement(scene.frameKey)).toEqual({ side: 'right', order: 1, share: 0.5 });
+      expect(peer.dockSide()).toBeNull();
+      expect(peer.restingBox()).toEqual(box);
+      expect(dock.columns().right.collapsed).toBe(true);
+      dock.toggleCollapsed('right');
+      expect(dock.columns().right.width).toBe(500);
+      expect(dock.preferredSide('chatWindow')).toBe('right');
+      expect(dock.preferredSide('boardScene')).toBe('right');
+    }
+  );
+
+  it.each(['left', null] as const)(
+    'opens a missing chat at its saved side %s without following its preference',
+    async (side) => {
+      dock.remember(['chatWindow'], 'right');
+      const preferred = vi.spyOn(dock, 'preferredSide');
+
+      await restore(savedFrame(['chatWindow'], side ? { dock: { side, order: 0, share: 1 } } : {}));
+
+      expect(preferred).not.toHaveBeenCalled();
+      expect(frameOf(panelNamed('chatWindow')).dockSide()).toBe(side);
+      expect(dock.preferredSide('chatWindow', 'right')).toBe(side);
+    }
+  );
+
+  it('writes only the final preference for tabs regrouped into a formerly docked frame', async () => {
+    const scene = openPanel('boardScene');
+    const chat = openPanel('chatWindow');
+    scene.setDockSide('left');
+    const remember = vi.spyOn(dock, 'remember');
+
+    await restore(savedFrame(['boardScene', 'chatWindow']));
+
+    expect(panelNamed('chatWindow').standingFrame).toBe(scene);
+    expect(scene.dockSide()).toBeNull();
+    expect(chat.dockSide()).toBeNull();
+    expect(remember.mock.calls).toEqual([[['boardScene', 'chatWindow'], null]]);
+    expect(dock.preferredSide('chatWindow', 'right')).toBeNull();
+  });
+
+  it.each(['right', null] as const)(
+    'unfolds at the saved floating height after restoring a folded frame to %s',
+    async (side) => {
+      const chat = openPanel('chatWindow');
+      const element = chat.draggablePanel().nativeElement;
+      expect(element.getAttribute('data-panel-dock')).toBe('right');
+      Object.defineProperty(element, 'offsetHeight', {
+        get: () => (element.hasAttribute('data-panel-dock') ? 720 : Number.parseFloat(element.style.height)),
+      });
+
+      await restore(savedFrame(['chatWindow'], { folded: true, ...(side && { dock: { side, order: 0, share: 1 } }) }));
+
+      expect(chat.isFolded()).toBe(true);
+      expect(chat.restingBox().height).toBe(460);
+      chat.setDockSide(null);
+      TestBed.tick();
+      chat.toggleMinimize();
+      expect(chat.frameSize().height).toBe(460);
+    }
+  );
 });

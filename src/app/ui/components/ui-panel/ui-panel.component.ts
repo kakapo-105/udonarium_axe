@@ -247,8 +247,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   /** Adds a panel handed over from another frame as a new tab, and brings it to the front. */
-  takeIn(handoff: PanelHandoff): void {
-    this.adoptTab(handoff as PanelTabHandle);
+  takeIn(handoff: PanelHandoff, options?: { rememberDock?: boolean }): void {
+    this.adoptTab(handoff as PanelTabHandle, options);
   }
 
   /** The frame's current width and height in pixels. */
@@ -517,7 +517,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * since a frame holding several shows their names at its full size. A frame shrunk to its
    * content is let out first.
    */
-  adoptTab(handle: PanelTabHandle): void {
+  adoptTab(handle: PanelTabHandle, { rememberDock = true } = {}): void {
     this.setShrunk(false);
     handle.panel.isShrunk.set(false);
     handle.panel.isMinimized.set(this.isMinimized());
@@ -525,7 +525,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.slots().insert(handle.slot.hostView);
     handle.panel.attachTo(this);
     this.holdTab(handle);
-    if (this.dockSide() && handle.panel.dockPreferenceKey) {
+    if (rememberDock && this.dockSide() && handle.panel.dockPreferenceKey) {
       this.dock.remember([handle.panel.dockPreferenceKey], this.dockSide());
     }
     restore();
@@ -905,7 +905,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       this.markMinimized(false);
       this.height = this.preHeight;
     } else {
-      this.preHeight = this.draggablePanel().nativeElement.offsetHeight;
+      const panel = this.draggablePanel().nativeElement;
+      // A dock slot can still be rendered until the next render after undocking.
+      this.preHeight = this.dockSide() || panel.hasAttribute('data-panel-dock') ? this.height : panel.offsetHeight;
       this.isMinimized.set(true);
       this.markMinimized(true);
       this.height = this.titleBar().nativeElement.offsetHeight;

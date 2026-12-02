@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, computed, DestroyRef, inject, Injectable, Injector, signal, Type } from '@angular/core';
 import { PanelBox, PanelFrame, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage, readLocal, writeLocal } from '@axe/core/storage/local-preference';
@@ -65,6 +66,7 @@ interface Asked {
 @Injectable({ providedIn: 'root' })
 export class PanelLayoutService {
   private readonly panels = inject(PanelService);
+  private readonly dock = inject(PanelDockService);
   private readonly roomPanels = inject(RoomPanelService);
   private readonly viewport = inject(ViewportService);
   private readonly document = inject(DOCUMENT);
@@ -202,11 +204,13 @@ export class PanelLayoutService {
       .map(({ frame }) => {
         const held = frame.heldPanels().filter((panel) => names.has(panel));
         const front = frame.frontPanel();
+        const dock = this.dock.placement(frame.frameKey);
         return {
           ...frame.restingBox(),
           folded: frame.isFolded(),
           panels: held.map((panel) => names.get(panel)!),
           front: front ? held.indexOf(front) : NO_FRONT,
+          ...(dock && { dock }),
         };
       });
   }
@@ -400,7 +404,7 @@ export class PanelLayoutService {
     for (const { at, name } of this.missingOf(layout)) {
       const component = fetched.get(name);
       if (!component) continue;
-      this.roomPanels.openFetched(name, component, this.boxOf(layout.frames[at]));
+      this.roomPanels.openFetched(name, component, { ...this.boxOf(layout.frames[at]), skipDockPreference: true });
       opened += 1;
     }
     return opened;
@@ -451,6 +455,7 @@ export class PanelLayoutService {
    * over.
    */
   private stand(layout: PanelLayout, putUp: ReadonlyMap<number, PanelFrame>): void {
+    const restored: { home: PanelFrame; here: PanelService[]; kept: PanelLayoutFrame }[] = [];
     this.homesFor(layout).forEach(({ places, home: found }, at) => {
       const kept = layout.frames[at];
       const home = found === 'new' ? (putUp.get(at) ?? null) : found;
@@ -460,8 +465,16 @@ export class PanelLayoutService {
       for (const panel of here) this.gather(panel, home);
       const front = kept.front === NO_FRONT ? null : places[kept.front];
       home.arrangeTabs(here, front ?? shown);
-      home.standAt(this.boxOf(kept), kept.folded);
+      restored.push({ home, here, kept });
     });
+    this.dock.restorePlacements(restored.map(({ home, kept }) => ({ key: home.frameKey, dock: kept.dock })));
+    for (const { home, here, kept } of restored) {
+      home.standAt(this.boxOf(kept), kept.folded);
+      this.dock.remember(
+        here.flatMap(({ dockPreferenceKey }) => (dockPreferenceKey ? [dockPreferenceKey] : [])),
+        kept.dock?.side ?? null
+      );
+    }
   }
 
   /** Takes down the frames put up for an arrangement that hold no panel, and forgets them all. */
@@ -495,7 +508,7 @@ export class PanelLayoutService {
     if (!from || from === home) return;
     const handed = from.handOver(panel);
     if (!handed) return;
-    home.takeIn(handed);
+    home.takeIn(handed, { rememberDock: false });
     if (from.panelCount() < 1) from.dismissFrame();
   }
 }

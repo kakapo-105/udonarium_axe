@@ -2,6 +2,12 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { isMenuCommandOffered, MENU_COMMANDS, MenuCommand } from '@axe/domain/ui/menu-command';
 import { ROOM_PANELS, RoomPanelName, roomPanelNamed, StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
+export interface PanelLayoutDock {
+  readonly side: 'left' | 'right';
+  readonly order: number;
+  readonly share: number;
+}
+
 /**
  * One frame of a kept arrangement of panels: where it stood and how large with nothing done to it,
  * whether it was folded to its bar, the panels it held as tabs by the names they are opened by, and
@@ -15,6 +21,8 @@ export interface PanelLayoutFrame {
   readonly folded: boolean;
   readonly panels: readonly StandingRoomPanelName[];
   readonly front: number;
+  /** Omitted for a floating frame, including arrangements saved before docking was supported. */
+  readonly dock?: PanelLayoutDock;
 }
 
 /**
@@ -97,6 +105,15 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function readDock(value: unknown): PanelLayoutDock | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { side, order, share } = value as Record<string, unknown>;
+  if (side !== 'left' && side !== 'right') return undefined;
+  if (typeof order !== 'number' || !Number.isSafeInteger(order) || order < 0) return undefined;
+  if (!isCount(share) || share <= 0) return undefined;
+  return { side, order, share };
+}
+
 function readFrame(value: unknown): PanelLayoutFrame | null {
   if (typeof value !== 'object' || value === null) return null;
   const held = value as Record<string, unknown>;
@@ -112,7 +129,8 @@ function readFrame(value: unknown): PanelLayoutFrame | null {
   const asked = held['front'];
   const readable = isCount(asked) && Number.isInteger(asked) && asked >= 0 && known(named[asked]);
   const front = asked === NO_FRONT ? NO_FRONT : readable ? named.slice(0, asked).filter(known).length : 0;
-  return { left, top, width, height, folded: held['folded'] === true, panels, front };
+  const dock = readDock(held['dock']);
+  return { left, top, width, height, folded: held['folded'] === true, panels, front, ...(dock && { dock }) };
 }
 
 function readLayout(value: unknown): PanelLayout | null {

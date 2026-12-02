@@ -20,6 +20,7 @@ import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { clamp } from '@axe/core/util/clamp';
 import { usesTabletopModeSettings } from '@axe/domain/tabletop/tabletop-display';
+import { PanelLayoutDock } from '@axe/domain/ui/panel-layout';
 
 interface DockColumn {
   readonly width: number;
@@ -94,6 +95,30 @@ export class PanelDockService {
   sideOf(key: string): DockSide | null {
     const frames = this.frames();
     return DOCK_SIDES.find((side) => frames[side].some((frame) => frame.key === key)) ?? null;
+  }
+
+  placement(key: string): PanelLayoutDock | undefined {
+    const side = this.sideOf(key);
+    if (!side) return undefined;
+    const column = this.frames()[side];
+    const order = column.findIndex((frame) => frame.key === key);
+    return { side, order, share: column[order].share };
+  }
+
+  /** Apply the saved slots together so frames changing sides or swapping places do not shift each other. */
+  restorePlacements(placements: readonly { key: string; dock?: PanelLayoutDock }[]): void {
+    if (!placements.some(({ key, dock }) => dock || this.sideOf(key))) return;
+    const keys = new Set(placements.map(({ key }) => key));
+    this.frames.update((frames) => {
+      const next = {
+        left: frames.left.filter(({ key }) => !keys.has(key)),
+        right: frames.right.filter(({ key }) => !keys.has(key)),
+      };
+      for (const { key, dock } of [...placements].sort((a, b) => (a.dock?.order ?? 0) - (b.dock?.order ?? 0))) {
+        if (dock) next[dock.side].splice(dock.order, 0, { key, share: dock.share });
+      }
+      return next;
+    });
   }
 
   location(key: string) {

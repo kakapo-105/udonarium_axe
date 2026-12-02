@@ -185,7 +185,9 @@ export class RoomPanelService {
    * its code arrives, standing on the table as `open` has it stand.
    */
   openFetched(name: RoomPanelName, component: Type<unknown>, extra: PanelOption = {}): void {
-    this.panelService.open(component, this.optionFor(this.turnedTo(name), extra));
+    const { skipDockPreference, ...standingOptions } = extra;
+    const option = this.optionFor(this.turnedTo(name), standingOptions);
+    this.panelService.open(component, skipDockPreference ? { ...option, skipDockPreference } : option);
   }
 
   private openFrom<T>(

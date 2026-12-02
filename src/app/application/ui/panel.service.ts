@@ -118,6 +118,8 @@ export interface PanelOption {
   /** Stable preference name for a panel that does not stand for a particular table object. */
   dockPreferenceKey?: string;
   defaultDockSide?: DockSide;
+  /** Leave the new frame floating until its caller places it. */
+  skipDockPreference?: boolean;
 
   /**
    * Asked when a panel fetched with `openLazy` arrives: it opens only while this says so, as for
@@ -166,7 +168,7 @@ export interface PanelFrame {
   /** Puts one panel away. The frame goes with the last of them. */
   closeTab: (panel: PanelService) => void;
   /** Takes a panel in from another frame, the ground it stands on and all. */
-  takeIn: (handoff: PanelHandoff) => void;
+  takeIn: (handoff: PanelHandoff, options?: { rememberDock?: boolean }) => void;
   /** Hands every panel it holds out, ready to be taken in elsewhere. */
   handOverAll: () => PanelHandoff[];
   panelCount: () => number;
@@ -543,7 +545,9 @@ export class PanelService {
       }
     });
 
-    if (parentViewContainerRef === this.overlays.main) panelComponentRef.instance.restoreDock?.();
+    if (!option?.skipDockPreference && parentViewContainerRef === this.overlays.main) {
+      panelComponentRef.instance.restoreDock?.();
+    }
     return bodyComponentRef.instance as T;
   }
 
