@@ -332,6 +332,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('roomSnapshot', 'history', 'roomSnapshot', 'app.fab.roomSnapshot'),
   panel('replay', 'movie_filter', 'replay', 'app.fab.replay'),
   panel('menuEditor', 'tune', 'menuEditor', 'feature.menuEditor.title'),
+  panel('panelLayouts', 'view_quilt', 'panelLayouts', 'feature.panelLayout.title', { testId: 'fab-panel-layouts' }),
   panel('featureGuide', 'manage_search', 'featureGuide', 'feature.featureGuide.title', {
     testId: 'fab-feature-guide',
   }),
@@ -559,4 +560,5 @@ export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'widgetPlaceDock',
   'npcBar',
   'toolbarFollowsTurn',
+  'panelLayouts',
 ]);
