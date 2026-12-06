@@ -149,29 +149,30 @@ test('a GM with the ownership limit off can conceal and reveal a player’s piec
 test.describe('room ZIP persistence', () => {
   test.use({ locale: 'ja-JP' });
 
-  test('MCP saves and reloads a room ZIP with tens of MiB of pictures', async ({ context, browser }, info) => {
+  test('MCP loads both save_room ZIP variants as templates and scenario files', async ({ context, browser }, info) => {
     test.slow();
     buildBridgeIfStale();
     const gm = await context.newPage();
     await ready(gm, 'a', '&samples=0');
-    const images = await gm.evaluate(() => window.__automationTest.seedArchive());
+    const { images, bgm } = await gm.evaluate(() => window.__automationTest.seedArchive());
     const root = await mkdtemp(path.join(os.tmpdir(), 'axe-room-e2e-'));
     const restored = await browser.newContext({ locale: 'ja-JP' });
     const client = new Client({ name: 'e2e', version: '1' });
     try {
-      await mkdir(path.join(root, 'campaign'));
+      const templates = path.join(root, 'templates');
+      await mkdir(templates);
       const port = 47830 + info.parallelIndex;
       await client.connect(
         new StdioClientTransport({
           command: 'node',
-          args: [BRIDGE, '--port', String(port), '--allow-origin', new URL(gm.url()).origin],
-          env: { UDONARIUM_TEMPLATE_DIR: root, UDONARIUM_SCENARIO_DIR: root },
+          args: [BRIDGE, '--port', String(port), '--allow-origin', new URL(gm.url()).origin, '--files-dir', root],
+          env: { UDONARIUM_TEMPLATE_DIR: templates, UDONARIUM_SCENARIO_DIR: root, UDONARIUM_AUDIO_DIR: templates },
           stderr: 'ignore',
         })
       );
       await closePanels(gm);
       await openFabMenu(gm);
-      await gm.getByTestId('fab-ai-link').click();
+      await gm.getByTestId('menu-sheet-favorites').getByTestId('fab-ai-link').click();
       const panel = gm.locator('ai-link-panel');
       const portInput = panel.getByTestId('ai-link-port');
       await portInput.fill(String(port));
@@ -187,18 +188,28 @@ test.describe('room ZIP persistence', () => {
         return JSON.parse(first.text);
       };
 
-      const template = 'session';
-      const scenarioPath = 'campaign/checkpoint.zip';
-      const saved = await tool('room_save', { template });
-      expect(saved).toMatchObject({ path: 'session.zip', overwritten: false });
-      expect(saved.bytes).toBeGreaterThan(20 * 1024 * 1024);
-      expect((await stat(path.join(root, saved.path))).size).toBe(saved.bytes);
-      expect(await tool('room_save', { scenarioPath })).toMatchObject({ path: scenarioPath, overwritten: false });
-
-      for (const source of [{ template }, { scenarioPath }]) {
-        const loaded = await tool('room_template_load', source);
-        expect(loaded.pieces).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Archive piece 0' })]));
-        expect(JSON.stringify(loaded.sourceWarnings ?? [])).not.toMatch(/Picture .*left out/);
+      const archives = [
+        { template: 'session', scenarioPath: 'templates/session.zip', everything: false },
+        { template: 'complete', scenarioPath: 'templates/complete.zip', everything: true },
+      ];
+      for (const { scenarioPath, everything } of archives) {
+        const file = path.join(root, scenarioPath);
+        const { saved } = await tool('save_room', { path: scenarioPath, ...(everything ? { everything } : {}) });
+        expect(saved.path).toBe(file);
+        expect(saved.bytes).toBeGreaterThan(20 * 1024 * 1024);
+        expect((await stat(file)).size).toBe(saved.bytes);
+      }
+      for (const { template, scenarioPath, everything } of archives) {
+        for (const source of [{ template }, { scenarioPath }]) {
+          const loaded = await tool('room_template_load', source);
+          expect(loaded.tables).toEqual(expect.arrayContaining([expect.objectContaining({ bgm })]));
+          expect(loaded.pieces).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'Archive piece 0' })]));
+          const warnings = JSON.stringify(loaded.sourceWarnings ?? []);
+          expect(warnings).not.toMatch(/Picture .*left out/);
+          const missing = 'No sound file for ' + bgm;
+          if (everything) expect(warnings).not.toContain(missing);
+          else expect(warnings).toContain(missing);
+        }
       }
 
       const page = await restored.newPage();
@@ -206,12 +217,8 @@ test.describe('room ZIP persistence', () => {
       await whenAppReady(page);
       await page.evaluate(() => window.__automationTest.prepare('gm'));
       await closePanels(page);
-      await openFabMenu(page);
-      await page.getByTestId('fab-save-load').click();
-      const chooser = page.waitForEvent('filechooser');
-      await page.getByTestId('save-load-load').click();
       page.once('dialog', (dialog) => dialog.accept());
-      await (await chooser).setFiles(path.join(root, scenarioPath));
+      await page.getByTestId('fab-zip-input').setInputFiles(path.join(templates, 'complete.zip'));
       await expect
         .poll(() => page.evaluate(() => window.__automationTest.pieceNamed('Archive piece 0')), { timeout: 20_000 })
         .toMatchObject({
@@ -219,6 +226,7 @@ test.describe('room ZIP persistence', () => {
           place: 'concealed',
         });
       await expect.poll(() => page.evaluate((id) => window.__automationTest.imageState(id), images[0])).toBe(2);
+      await expect.poll(() => page.evaluate((id) => window.__automationTest.audioState(id), bgm)).toBe(1);
     } finally {
       await client.close();
       await restored.close();
@@ -426,7 +434,7 @@ test('a GM builds a battlefield from a room template, with its range, cut-in and
   await gm.evaluate(() => window.__automationTest.seed());
   await gm.evaluate(() => window.__automationTest.snapshot());
   await gm.getByTestId('automation-scope-prepare_room').check();
-  // A saved room keeps no sounds; the music comes along under the identifier its table names.
+  // The template supplies the music under the identifier its table names.
   const music = Buffer.from('ID3 template battle music');
   const bgm = createHash('sha256').update(music).digest('hex');
   const room =

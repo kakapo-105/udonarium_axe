@@ -162,8 +162,7 @@ export class RoomTemplateCommandService {
   }
 
   /**
-   * Takes in the sounds the room's tables and cut-ins name but the room does not hold, as after a
-   * saved room is loaded, which keeps no sounds; answers what is still missing after them.
+   * Takes in missing sounds referenced by tables and cut-ins, and reports which sounds are still missing.
    */
   async restoreAudio(audios: readonly AutomationAudio[], guard: () => void) {
     const sounds = await this.audios.check(audios);

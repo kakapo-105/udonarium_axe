@@ -148,11 +148,6 @@ export class SaveDataService {
     );
   }
 
-  /** Builds the exact files used by the Save menu, for a caller that handles the ZIP itself. */
-  createRoomSaveArchiveAsync(): Promise<Blob> {
-    return this.queue.add(() => this.fileArchiver.createZipBlobAsync(this.buildRoomFiles()));
-  }
-
   /**
    * Builds the archive a browser starts on: the room as `createRoomArchiveAsync` writes it, with
    * every picture and sound this browser holds the bytes of, whether or not anything in the room

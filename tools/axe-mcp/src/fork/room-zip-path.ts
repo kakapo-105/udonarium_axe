@@ -20,7 +20,7 @@ export function roomZipSource(template: unknown, scenarioPath: unknown): RoomZip
   throw new RoomZipPathError('INVALID_ARGUMENT', 'Give exactly one of template or scenarioPath.');
 }
 
-export function fileInfo(file: string) {
+function fileInfo(file: string) {
   return lstat(file).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return undefined;
     throw error;
@@ -37,28 +37,20 @@ export function isRoomZipFileName(name: string): boolean {
   );
 }
 
-export async function resolveRoomZip(folders: TemplateFolders, source: RoomZipSource) {
-  const scenario = 'scenarioPath' in source;
-  const root = scenario ? folders.scenarios : folders.templates;
-  const variable = scenario ? 'UDONARIUM_SCENARIO_DIR' : 'UDONARIUM_TEMPLATE_DIR';
-  if (!root) throw new RoomZipPathError('NOT_READY', `Set ${variable} on the MCP bridge.`);
-  const names = (scenario ? source.scenarioPath : source.template).split(/[/\\]/u);
-  const name = names.at(-1)!;
-  if (
-    names.some((segment) => !isRoomZipFileName(segment)) ||
-    (scenario ? path.extname(name).toLowerCase() !== '.zip' : names.length !== 1 || /\.zip$/iu.test(name))
-  ) {
+export async function resolveScenarioZip(folders: TemplateFolders, scenarioPath: string) {
+  const root = folders.scenarios;
+  if (!root) throw new RoomZipPathError('NOT_READY', 'Set UDONARIUM_SCENARIO_DIR on the MCP bridge.');
+  const names = scenarioPath.split(/[/\\]/u);
+  const filename = names.at(-1)!;
+  if (names.some((segment) => !isRoomZipFileName(segment)) || path.extname(filename).toLowerCase() !== '.zip') {
     throw new RoomZipPathError(
       'INVALID_ARGUMENT',
-      scenario
-        ? 'scenarioPath must be a relative .zip path inside the scenario folder.'
-        : 'Give a template name without a path or .zip.'
+      'scenarioPath must be a relative .zip path inside the scenario folder.'
     );
   }
-  const filename = scenario ? name : `${name}.zip`;
   const base = await realpath(root).catch(() => undefined);
   if (!base || !(await fileInfo(base))?.isDirectory())
-    throw new RoomZipPathError('NOT_FOUND', `The folder configured in ${variable} must exist.`);
+    throw new RoomZipPathError('NOT_FOUND', `The folder configured in UDONARIUM_SCENARIO_DIR must exist.`);
   let parent = base;
   for (const part of names.slice(0, -1)) {
     parent = path.join(parent, part);
@@ -72,5 +64,5 @@ export async function resolveRoomZip(folders: TemplateFolders, source: RoomZipSo
   const info = await fileInfo(full);
   if (info && !info.isFile())
     throw new RoomZipPathError('INVALID_ARGUMENT', 'The ZIP path must name a regular file, without symbolic links.');
-  return { full, parent, relative: [...names.slice(0, -1), filename].join('/'), exists: info !== undefined };
+  return { full, parent, relative: names.join('/'), exists: info !== undefined };
 }

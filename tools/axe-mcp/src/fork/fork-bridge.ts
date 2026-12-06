@@ -19,7 +19,6 @@ import {
 } from './piece-source';
 import { type ChatLine, readPreparedLines } from './prepared-lines';
 import { RoomZipPathError, roomZipSource } from './room-zip-path';
-import { saveRoomZip } from './room-zip-save';
 import {
   AudioLibrary,
   audioNotes,
@@ -77,8 +76,7 @@ export function lineGapMs(text: string, style?: string): number {
 
 function timeoutFor(command: string, args: Readonly<Record<string, unknown>>): number {
   if (command === 'table_create') return TABLE_CREATE_TIMEOUT_MS;
-  if (command === 'room_template_load' || command === 'room_save' || command === 'image_place')
-    return ROOM_TEMPLATE_TIMEOUT_MS;
+  if (command === 'room_template_load' || command === 'image_place') return ROOM_TEMPLATE_TIMEOUT_MS;
   if (command === 'bgm_play' || command === 'audio_restore' || command === 'table_set') return AUDIO_TIMEOUT_MS;
   if (command === 'vn_stage' && args['audios'] !== undefined) return AUDIO_TIMEOUT_MS;
   return DEFAULT_TIMEOUT_MS;
@@ -130,7 +128,6 @@ export class ForkBridge {
   private readonly sleep: (ms: number) => Promise<void>;
   /** When the last line said has been read, so the next is not put over it in novel mode. */
   private readByAt = 0;
-  private savingRoom = false;
 
   constructor(private readonly options: ForkBridgeOptions = {}) {
     this.folders = options.templates ?? {};
@@ -181,16 +178,6 @@ export class ForkBridge {
         })),
         images: (await images.entries()).map(({ full: _full, ...image }) => image),
       });
-    }
-
-    if (name === 'room_save') {
-      if (this.savingRoom) return reply(failure('CONFLICT', 'Another room save is in progress.'));
-      this.savingRoom = true;
-      try {
-        return reply(await saveRoomZip(folders, given, (command, args) => this.invoke(command, args, tab)));
-      } finally {
-        this.savingRoom = false;
-      }
     }
 
     if (name === 'room_template_load') {

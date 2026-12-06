@@ -173,7 +173,7 @@ export const FORK_BRIDGE_TOOLS: readonly ForkBridgeToolDefinition[] = [
     name: 'room_audio_restore',
     title: 'Restore the room’s sounds',
     description:
-      'Take back into the room the music and cut-in sounds its tables and cut-ins name but it does not hold, as after a saved room is loaded, since a save keeps no sounds. They are found by content in the sound folders. missingAudio lists any still not found. Call it once after the room is loaded. Game master only.',
+      'Take back into the room the music and cut-in sounds its tables and cut-ins name but it does not hold, for example after loading a ZIP made by save_room without everything: true. They are found by content in the sound folders. Call after loading if any referenced sounds are still missing. missingAudio lists any still not found. Game master only.',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -515,7 +515,7 @@ export const FORK_BRIDGE_TOOLS: readonly ForkBridgeToolDefinition[] = [
     name: 'room_template_list',
     title: 'List room templates and files',
     description:
-      'List the room templates kept on this machine (rooms saved from Udonarium Axe and unzipped into the templates folder), each with the names of its tables and the description in its template.json, the sound files in the sound folders with the identifiers rooms know them by and what the index.json of the sound folder says of each (use such as battle, town, dungeon, tension, ending; tags; note), and the pictures in the image folder with what its index.json says of each (kind: background, portrait, texture or wall; tags; note). Nothing in the room is read.',
+      'List the room templates kept on this machine (room folders and ZIPs under UDONARIUM_TEMPLATE_DIR, including ZIPs written by save_room), each with the names of its tables and the description in its template.json, the sound files in the sound folders with the identifiers rooms know them by and what the index.json of the sound folder says of each (use such as battle, town, dungeon, tension, ending; tags; note), and the pictures in the image folder with what its index.json says of each (kind: background, portrait, texture or wall; tags; note). Nothing in the room is read.',
     readOnly: true,
     inputSchema: {
       type: 'object',
@@ -524,26 +524,10 @@ export const FORK_BRIDGE_TOOLS: readonly ForkBridgeToolDefinition[] = [
     },
   },
   {
-    name: 'room_save',
-    title: 'Save the room to ZIP',
-    description:
-      'Save the live room as the same ZIP as the Save menu, including referenced pictures. Give exactly one of template (a name without .zip, in UDONARIUM_TEMPLATE_DIR) or scenarioPath (a relative .zip path under UDONARIUM_SCENARIO_DIR). Parent folders must already exist. Set overwrite: true to replace an existing ZIP. Returns path relative to the chosen folder, bytes, and overwritten. Game master only.',
-    readOnly: false,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        template: { type: 'string', minLength: 1, maxLength: 128 },
-        scenarioPath: { type: 'string', minLength: 1, maxLength: 1024 },
-        overwrite: { type: 'boolean' },
-      },
-      additionalProperties: false,
-    },
-  },
-  {
     name: 'room_template_load',
     title: 'Load a room template',
     description:
-      "Build tables from a room template alongside the tables in play, for a scene's backdrop and music or a battlefield with its ranges and cut-ins. tables names the tables to build (all when left out); the template's ranges, cut-ins, notes and pieces come too, except what the room already has under the same identifier. A template's pictures come from its folder, and the sounds its tables and cut-ins name are found by content in its folder or the sound folders, since a saved room keeps no sounds; missingAudio and sourceWarnings say what could not be found. config (default true) takes the template's rules of play, such as the dice bot and turn order, keeping the room's volume and automation settings. presets also adds the template's effect library. templateNotes returns the template's template.json as written by the master, such as how each table is laid out (scale, where each side starts) and when to use it; read it before placing pieces. Pieces and notes come without an owner, unless adopt is true: then whatever had an owner in the save becomes yours, which lets you reveal, conceal and lock it with the room ownership limit on. A GM with the limit off can do those things without adopt. A saved room keeps no identifiers, so everything gets new ones each time it is loaded: the result names the tables, pieces (name, place) and notes (title, place) it built with their identifiers. Give exactly one of template (a folder name or ZIP basename without .zip under UDONARIUM_TEMPLATE_DIR) or scenarioPath (a relative .zip path under UDONARIUM_SCENARIO_DIR). Nothing is put in view; use switch_table. Game master only.",
+      "Build tables from a room template alongside the tables in play, for a scene's backdrop and music or a battlefield with its ranges and cut-ins. tables names the tables to build (all when left out); the template's ranges, cut-ins, notes and pieces come too, except what the room already has under the same identifier. A template's pictures come from its folder, and the sounds its tables and cut-ins name are found by content in its folder, in the ZIP, or in the sound folders; missingAudio and sourceWarnings say what could not be found. config (default true) takes the template's rules of play, such as the dice bot and turn order, keeping the room's volume and automation settings. presets also adds the template's effect library. templateNotes returns the template's template.json as written by the master, such as how each table is laid out (scale, where each side starts) and when to use it; read it before placing pieces. Pieces and notes come without an owner, unless adopt is true: then whatever had an owner in the save becomes yours, which lets you reveal, conceal and lock it with the room ownership limit on. A GM with the limit off can do those things without adopt. A saved room keeps no identifiers, so everything gets new ones each time it is loaded: the result names the tables, pieces (name, place) and notes (title, place) it built with their identifiers. Give exactly one of template (a folder name or ZIP basename without .zip under UDONARIUM_TEMPLATE_DIR) or scenarioPath (a relative .zip path under UDONARIUM_SCENARIO_DIR). To make a ZIP for this tool, use save_room with a path such as templates/tavern.zip under the bridge files folder. Put the ZIP under the configured template or scenario folder. save_room never overwrites an existing file; everything: true includes sounds held as files in the browser. Nothing is put in view; use switch_table. Game master only.",
     readOnly: false,
     inputSchema: {
       type: 'object',

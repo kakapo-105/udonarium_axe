@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
 import { FORK_BRIDGE_TOOL_NAME } from '@axe/core/agent/fork-agent-tools';
-import { ROOM_ARCHIVE_CHUNK_BYTES } from '@axe/core/agent/room-archive-transfer';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
 import { ForkBridge, type TabCall, type TabOutcome, withForkBridgeTools } from './fork-bridge';
@@ -74,118 +73,28 @@ describe('ForkBridge', () => {
     }
   });
 
-  describe('room_save', () => {
-    function sendArchive(bytes: Buffer) {
-      answerWith = (command, args) => {
-        if (command === 'room_save') return { ok: true, value: { id: 'archive', bytes: bytes.length } };
-        const offset = Number(args['offset']);
-        return {
-          ok: true,
-          value: { data: bytes.subarray(offset, offset + ROOM_ARCHIVE_CHUNK_BYTES).toString('base64') },
-        };
-      };
-    }
-
-    it('writes all chunks and only replaces the template ZIP with explicit permission', async () => {
-      const bytes = Buffer.alloc(ROOM_ARCHIVE_CHUNK_BYTES + 17, 42);
-      sendArchive(bytes);
-      const args = { template: 'session' };
-      const file = path.join(root, 'templates', 'session.zip');
-      expect(answerOf(await bridge.call('room_save', args, tab))).toEqual({
-        path: 'session.zip',
-        bytes: bytes.length,
-        overwritten: false,
-      });
-      expect(calls.map(({ args }) => args['offset'])).toEqual([undefined, 0, ROOM_ARCHIVE_CHUNK_BYTES]);
-      expect((await readFile(file)).equals(bytes)).toBe(true);
-
-      sendArchive(Buffer.from('second'));
-      expect(textOf(await bridge.call('room_save', args, tab))).toContain('overwrite: true');
-      expect(calls).toHaveLength(3);
-      expect((await readFile(file)).equals(bytes)).toBe(true);
-      expect(answerOf(await bridge.call('room_save', { ...args, overwrite: true }, tab))).toEqual({
-        path: 'session.zip',
-        bytes: 6,
-        overwritten: true,
-      });
-      expect(await readFile(file, 'utf8')).toBe('second');
-    });
-
-    it('writes a nested ZIP under the scenario root', async () => {
-      await mkdir(path.join(root, 'scenarios', 'campaign'));
-      sendArchive(Buffer.from('archive bytes'));
-      expect(answerOf(await bridge.call('room_save', { scenarioPath: 'campaign\\room.zip' }, tab))).toEqual({
-        path: 'campaign/room.zip',
-        bytes: 13,
-        overwritten: false,
-      });
-      expect(await readFile(path.join(root, 'scenarios', 'campaign', 'room.zip'), 'utf8')).toBe('archive bytes');
-    });
-
-    it.each([
-      {},
-      { template: 'name', scenarioPath: 'name.zip' },
-      { template: '../room' },
-      { template: 'room.zip' },
-      { scenarioPath: '../room.zip' },
-      { scenarioPath: '/room.zip' },
-      { scenarioPath: 'C:room.zip' },
-      { scenarioPath: 'C:/room.zip' },
-      { scenarioPath: 'folder/../room.zip' },
-      { scenarioPath: 'room.xml' },
-      { scenarioPath: 'room.zip:alternate.zip' },
-      { scenarioPath: 'missing/room.zip' },
-    ])('refuses invalid or missing destinations before asking the tab: %j', async (args) => {
-      expect((await bridge.call('room_save', args, tab)).isError).toBe(true);
-      expect(calls).toHaveLength(0);
-    });
-
-    it('refuses directory and file links for scenario saves and loads', async () => {
+  describe('room_template_load', () => {
+    it('refuses directory and file links for scenario ZIPs', async () => {
       const outside = path.join(root, 'audio');
       const scenarios = path.join(root, 'scenarios');
       // Junctions can be created by an unprivileged Windows user.
       await symlink(outside, path.join(scenarios, 'linked'), 'junction');
       await symlink(outside, path.join(scenarios, 'linked.zip'), 'junction');
       for (const scenarioPath of ['linked/room.zip', 'linked.zip']) {
-        expect((await bridge.call('room_save', { scenarioPath, overwrite: true }, tab)).isError).toBe(true);
         expect((await bridge.call('room_template_load', { scenarioPath }, tab)).isError).toBe(true);
       }
       expect(calls).toHaveLength(0);
     });
 
-    it('reports which environment variable is missing', async () => {
+    it('reports which folder is missing from the bridge settings', async () => {
       const unconfigured = new ForkBridge();
-      expect(textOf(await unconfigured.call('room_save', { template: 'room' }, tab))).toContain(
+      expect(textOf(await unconfigured.call('room_template_load', { template: 'room' }, tab))).toContain(
         'UDONARIUM_TEMPLATE_DIR'
-      );
-      expect(textOf(await unconfigured.call('room_save', { scenarioPath: 'room.zip' }, tab))).toContain(
-        'UDONARIUM_SCENARIO_DIR'
       );
       expect(textOf(await unconfigured.call('room_template_load', { scenarioPath: 'room.zip' }, tab))).toContain(
         'UDONARIUM_SCENARIO_DIR'
       );
       expect(calls).toHaveLength(0);
-    });
-
-    it('does not write a ZIP when the tab refuses a non-GM', async () => {
-      answerWith = () => ({ ok: false, error: { code: 'not_allowed', message: 'Game master only.' } });
-      expect(textOf(await bridge.call('room_save', { template: 'room' }, tab))).toContain('not_allowed');
-      expect(await readdir(path.join(root, 'templates'))).toEqual([]);
-    });
-
-    it('keeps the previous save and removes staging files if the transfer fails', async () => {
-      const folder = path.join(root, 'templates');
-      const file = path.join(folder, 'room.zip');
-      await writeFile(file, 'previous');
-      answerWith = (command) =>
-        command === 'room_save'
-          ? { ok: true, value: { id: 'archive', bytes: 10 } }
-          : { ok: false, error: { code: 'not_connected', message: 'Disconnected.' } };
-      expect(textOf(await bridge.call('room_save', { template: 'room', overwrite: true }, tab))).toContain(
-        'not_connected'
-      );
-      expect(await readFile(file, 'utf8')).toBe('previous');
-      expect(await readdir(folder)).toEqual(['room.zip']);
     });
   });
 

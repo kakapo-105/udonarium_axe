@@ -4,14 +4,12 @@ import { AutomationFacadeService } from '@axe/application/automation/automation-
 import { AutomationPolicyService } from '@axe/application/automation/automation-policy.service';
 import { ChatWaitService } from '@axe/application/automation/chat-wait.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { SaveDataService } from '@axe/application/file/save-data.service';
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { SharedFocusService } from '@axe/application/tabletop/shared-focus.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
-import { ROOM_ARCHIVE_CHUNK_BYTES } from '@axe/core/agent/room-archive-transfer';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { localDispatch, networkMessage$ } from '@axe/core/network/network-messaging';
@@ -103,36 +101,6 @@ describe('AutomationFacadeService', () => {
   ) {
     return facade.invoke({ sessionId: policy.sessionId(), requestId, command, arguments: args });
   }
-  describe('room ZIP export', () => {
-    it('refuses a player before building an archive', async () => {
-      policy.setScope('prepare_room', true);
-      const archive = vi.spyOn(TestBed.inject(SaveDataService), 'createRoomSaveArchiveAsync');
-      error(await call('room_save'), 'FORBIDDEN');
-      error(await call('room_save_chunk', { id: 'transfer', offset: 0 }), 'FORBIDDEN');
-      expect(archive).not.toHaveBeenCalled();
-    });
-
-    it('returns consecutive bounded slices and releases the completed download', async () => {
-      PeerCursor.myCursor.role = PeerRole.GameMaster;
-      facade.health();
-      policy.enable();
-      policy.setScope('prepare_room', true);
-      const bytes = ROOM_ARCHIVE_CHUNK_BYTES + 2;
-      vi.spyOn(TestBed.inject(SaveDataService), 'createRoomSaveArchiveAsync').mockResolvedValue(
-        new Blob([new Uint8Array(ROOM_ARCHIVE_CHUNK_BYTES), Uint8Array.of(42, 255)])
-      );
-      const result = await call('room_save');
-      expect(result).toMatchObject({ ok: true, data: { bytes } });
-      const { id } = (result as { data: { id: string } }).data;
-      error(await call('room_save_chunk', { id, offset: 1 }), 'INVALID_ARGUMENT');
-      const first = await call('room_save_chunk', { id, offset: 0 });
-      expect(atob((first as { data: { data: string } }).data.data)).toHaveLength(ROOM_ARCHIVE_CHUNK_BYTES);
-      const last = { id, offset: ROOM_ARCHIVE_CHUNK_BYTES };
-      expect(await call('room_save_chunk', last)).toEqual({ ok: true, data: { data: 'Kv8=' } });
-      error(await call('room_save_chunk', last), 'NOT_FOUND');
-    });
-  });
-
   function move(args: Record<string, unknown> = {}, id?: string) {
     return call('piece_move', { identifier: piece.identifier, x: 3, y: 2, ...args }, id);
   }
