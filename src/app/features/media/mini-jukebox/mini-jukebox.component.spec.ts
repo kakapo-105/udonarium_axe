@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { LoopPlayer } from '@axe/core/storage/loop-player';
@@ -28,14 +30,16 @@ function addBackgroundSound(identifier: string, name: string): void {
 
 describe('MiniJukeboxComponent', () => {
   let fixture: ComponentFixture<MiniJukeboxComponent>;
+  const insets = signal({ left: 0, right: 0 });
 
   const line = (): HTMLElement | null =>
     fixture.nativeElement.querySelector('[data-testid="mini-jukebox-background-sounds"]');
 
   beforeEach(() => {
+    insets.set({ left: 0, right: 0 });
     TestBed.configureTestingModule({
       imports: [MiniJukeboxComponent],
-      providers: [...TEST_PROVIDERS],
+      providers: [...TEST_PROVIDERS, { provide: PanelDockService, useValue: { insets } }],
     });
     if (!ObjectStore.instance.get<Jukebox>('Jukebox')) new Jukebox('Jukebox').initialize();
     vi.spyOn(LoopPlayer.prototype, 'start').mockImplementation(() => {});
@@ -46,6 +50,27 @@ describe('MiniJukeboxComponent', () => {
   afterEach(() => {
     AudioStorage.instance.audios.forEach((audio) => AudioStorage.instance.delete(audio.identifier));
     vi.restoreAllMocks();
+  });
+
+  it('moves inside the workspace when the right dock opens and returns when it closes', async () => {
+    const width = 300;
+    const right = window.innerWidth;
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
+    vi.spyOn(document.body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, right, window.innerHeight));
+    await fixture.whenStable();
+    const player: HTMLElement = fixture.nativeElement.querySelector('.player');
+    vi.spyOn(player, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(parseFloat(player.style.left), parseFloat(player.style.top), width, 100)
+    );
+    const initialLeft = player.style.left;
+    const dockWidth = 420;
+    insets.set({ left: 0, right: dockWidth });
+    await fixture.whenStable();
+    expect(player.getBoundingClientRect().right).toBe(right - dockWidth);
+
+    insets.set({ left: 0, right: 0 });
+    await fixture.whenStable();
+    expect(player.style.left).toBe(initialLeft);
   });
 
   it('keeps the last sound played picked out once the jukebox stops', async () => {

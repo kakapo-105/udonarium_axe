@@ -15,7 +15,6 @@ import {
 import { FormsModule } from '@angular/forms';
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -56,7 +55,6 @@ export class MiniJukeboxComponent {
   protected readonly playback = inject(JukeboxPlaybackService);
   protected readonly backgroundSounds = inject(BackgroundSoundPlaybackService);
   private readonly personalVolumes = inject(PersonalVolumeService);
-  private readonly dock = inject(PanelDockService);
 
   readonly isPlaylistOpen = signal(false);
   readonly isMinimized = signal(false);
@@ -83,45 +81,20 @@ export class MiniJukeboxComponent {
     computation: (playing, previous) => playing || previous?.value || '',
   });
 
-  private defaultLeft = '';
-  private defaultTop = '';
-  private defaultMinimizedLeft = '';
+  private initialLeft = '';
+  private initialTop = '';
   private expandedWidth = 0;
   private expandedHeight = 0;
 
   constructor() {
     afterNextRender(() => {
       const el = this.playerEl().nativeElement;
+      el.style.left = `${window.innerWidth - el.offsetWidth - 37}px`;
+      el.style.top = '3px';
+      this.initialLeft = el.style.left;
+      this.initialTop = el.style.top;
       this.expandedWidth = el.offsetWidth;
       this.expandedHeight = el.offsetHeight;
-    });
-    afterRenderEffect({
-      earlyRead: () => {
-        const el = this.playerEl().nativeElement;
-        const { left, right } = this.dock.insets();
-        const width = this.expandedWidth || el.offsetWidth;
-        const maxLeft = Math.max(3, window.innerWidth - width - 3);
-        return {
-          el,
-          atDefault: el.style.left === this.defaultLeft && el.style.top === this.defaultTop,
-          left: `${clamp(window.innerWidth - right - width - 37, Math.min(left + 3, maxLeft), maxLeft)}px`,
-          // The open player moves in below the toolbars when a dock uses its usual corner.
-          top: right > 0 ? '106px' : '3px',
-          minimized: this.isMinimized(),
-        };
-      },
-      write: (position) => {
-        const { el, atDefault, left, top, minimized } = position();
-        this.defaultLeft = left;
-        this.defaultTop = top;
-        const minimizedLeft = this.minimizedLeft();
-        if (minimized && el.style.left === this.defaultMinimizedLeft) el.style.left = minimizedLeft;
-        this.defaultMinimizedLeft = minimizedLeft;
-        if (!minimized && atDefault) {
-          el.style.left = this.defaultLeft;
-          el.style.top = this.defaultTop;
-        }
-      },
     });
     effect((onCleanup) => {
       const box = this.titleTextEl()?.nativeElement.parentElement;
@@ -144,10 +117,6 @@ export class MiniJukeboxComponent {
         this.isTitleScrolling.set(scrolls);
       },
     });
-  }
-
-  private minimizedLeft(): string {
-    return `${Math.max(3, window.innerWidth - this.dock.insets().right - 64)}px`;
   }
 
   private get jukebox(): Jukebox | null {
@@ -278,14 +247,14 @@ export class MiniJukeboxComponent {
     this.isMinimized.set(willMinimize);
     const el = this.playerEl().nativeElement;
     if (willMinimize) {
-      el.style.left = this.minimizedLeft();
+      el.style.left = `${window.innerWidth - 64}px`;
       el.style.top = `${window.innerHeight - 64}px`;
     } else {
       const margin = 3;
       const maxLeft = Math.max(margin, window.innerWidth - this.expandedWidth - margin);
       const maxTop = Math.max(margin, window.innerHeight - this.expandedHeight - margin);
-      const left = clamp(parseFloat(this.defaultLeft) || 0, margin, maxLeft);
-      const top = clamp(parseFloat(this.defaultTop) || 0, margin, maxTop);
+      const left = clamp(parseFloat(this.initialLeft) || 0, margin, maxLeft);
+      const top = clamp(parseFloat(this.initialTop) || 0, margin, maxTop);
       el.style.left = `${left}px`;
       el.style.top = `${top}px`;
     }
