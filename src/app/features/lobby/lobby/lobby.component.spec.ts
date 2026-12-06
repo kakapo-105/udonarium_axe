@@ -13,6 +13,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { markLoadedWithheld, markSeatWithheld } from '@axe/domain/peer/withheld-table';
 import { LobbyComponent } from '@axe/features/lobby/lobby/lobby.component';
 import { NetworkReachService } from '@axe/features/lobby/network-reach.service';
+import { RoomBackupsComponent } from '@axe/features/lobby/room-backups/room-backups.component';
 import { RoomDeletionService } from '@axe/features/lobby/room-deletion.service';
 import { RoomJoinService } from '@axe/features/lobby/room-join.service';
 import { RoomSettingComponent } from '@axe/features/lobby/room-setting/room-setting.component';
@@ -345,6 +346,71 @@ describe('LobbyComponent', () => {
       where.mockReturnValue({ isRoom: false, roomName: '' } as PeerContext);
       bump();
       expect(component.isConnected()).toBe(false);
+    });
+
+    describe('backups from inside a room', () => {
+      const backupButton = () =>
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+          '[data-testid="lobby-current-room-backups"]'
+        );
+
+      async function openLobby(rooms: IRoomInfo[], loggedIn: boolean) {
+        vi.spyOn(TestBed.inject(ServerAuthService), 'isLoggedIn').mockReturnValue(loggedIn);
+        vi.spyOn(Network.instance, 'isOpen', 'get').mockReturnValue(true);
+        vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({
+          isRoom: true,
+          roomId: room.id,
+          roomName: room.name,
+        } as PeerContext);
+        vi.spyOn(Network.instance, 'roomKey', 'get').mockReturnValue(room.roomKey!);
+        const list = vi.spyOn(Network.instance, 'listAllRooms').mockResolvedValue(rooms);
+        fixture.destroy();
+        fixture = TestBed.createComponent(LobbyComponent);
+        component = fixture.componentInstance;
+        await vi.waitFor(() => expect(component.isReloading()).toBe(false));
+        fixture.detectChanges();
+        return list;
+      }
+
+      it('opens backups for the owned current room and reports a restore without leaving the room', async () => {
+        const list = await openLobby([{ ...room, owned: true }], true);
+        const restored = { roomId: 'Xy9', name: 'Restored room' };
+        const open = vi.spyOn(TestBed.inject(ModalService), 'open').mockResolvedValue(restored);
+        const element = fixture.nativeElement as HTMLElement;
+
+        expect(element.querySelector('table')).toBeNull();
+        expect(element.querySelector('[data-testid="lobby-leave-room"]')).not.toBeNull();
+        backupButton()!.click();
+
+        expect(open).toHaveBeenCalledWith(RoomBackupsComponent, { roomKey: room.roomKey, name: room.name });
+        const t = TestBed.inject(TRANSLATE_FN);
+        await vi.waitFor(() => {
+          fixture.detectChanges();
+          expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+            t('feature.lobby.backups.created', { name: restored.name, id: restored.roomId })
+          );
+        });
+        expect(list).toHaveBeenCalledTimes(2);
+        expect(component.isConnected()).toBe(true);
+      });
+
+      it('hides backups when only a different room is owned, even if its display id matches', async () => {
+        await openLobby(
+          [
+            { ...room, owned: true, roomKey: 'a'.repeat(32) },
+            { ...room, deletable: true },
+          ],
+          true
+        );
+
+        expect(backupButton()).toBeNull();
+      });
+
+      it('hides backups when nobody is logged in', async () => {
+        await openLobby([{ ...room, owned: true }], false);
+
+        expect(backupButton()).toBeNull();
+      });
     });
 
     it('stays open as the seat goes into the same room again, as on a logout here, and closes for another', async () => {

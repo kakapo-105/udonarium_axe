@@ -1,6 +1,9 @@
 @if (isServerTransport) {
   <server-account />
 }
+@if (restoreNotice()) {
+  <p class="text-ui-muted m-0 mb-2 text-[0.8rem]" role="status">{{ restoreNotice() }}</p>
+}
 @if (!isConnected()) {
   <div class="mb-4 flex gap-2">
     <button (click)="reload()" [disabled]="isReloading()">
@@ -45,9 +48,6 @@
     <p class="text-ui-muted m-0 mb-2 text-[0.8rem] leading-[1.6]" role="status" data-testid="lobby-deletion-notice">
       {{ deletionNotice() }}
     </p>
-  }
-  @if (restoreNotice()) {
-    <p class="text-ui-muted m-0 mb-2 text-[0.8rem]" role="status">{{ restoreNotice() }}</p>
   }
   @if (visibleRooms().length) {
     <table class="w-full border-collapse text-[0.8rem]">
@@ -103,7 +103,7 @@
                   {{ 'feature.lobby.lobby.connect' | transloco }}
                 </button>
               }
-              @if (room.info.owned && !room.info.restoreStatus) {
+              @if (backupRoomKey(room)) {
                 <button type="button" class="ml-1.5" (click)="showBackups(room)">
                   {{ 'feature.lobby.backups.button' | transloco }}
                 </button>
@@ -143,6 +143,11 @@
       <button class="mt-2" data-testid="lobby-leave-room" (click)="leaveRoom()">
         {{ 'feature.lobby.lobby.leaveRoom' | transloco }}
       </button>
+      @if (currentBackupRoom(); as room) {
+        <button type="button" class="mt-2 ml-1.5" data-testid="lobby-current-room-backups" (click)="showBackups(room)">
+          {{ 'feature.lobby.backups.button' | transloco }}
+        </button>
+      }
     } @else {
       {{ 'feature.lobby.lobby.alreadyConnected' | transloco }}<br />{{
         'feature.lobby.lobby.alreadyConnectedHint' | transloco

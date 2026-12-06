@@ -62,6 +62,7 @@ describe('RoomBackupsComponent', () => {
   });
 
   it('proposes a dated name, sends the edited name, and returns the new room to the lobby', async () => {
+    expect(list).toHaveBeenCalledWith(room.roomKey);
     const restore = vi.spyOn(Network.instance, 'restoreBackup').mockResolvedValue({ roomKey: 'new', roomId: 'abc' });
     component.select(backup);
     expect(component.name()).toContain('12/06 21:00');

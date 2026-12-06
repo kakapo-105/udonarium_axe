@@ -129,6 +129,12 @@ export class LobbyComponent {
     return Network.instance.peerIds.length > 0;
   });
 
+  protected readonly currentBackupRoom = computed(() => {
+    if (!this.canListOwned() || !this.isConnected()) return undefined;
+    const roomKey = Network.instance.roomKey;
+    return roomKey ? this.rooms().find((room) => this.backupRoomKey(room) === roomKey) : undefined;
+  });
+
   /** The reader's own cursor, which keeps the password of a joined room for reconnecting. */
   get myPeer(): PeerCursor {
     return PeerCursor.myCursor;
@@ -148,6 +154,7 @@ export class LobbyComponent {
       roomIn = peer.isRoom ? peer.roomId : '';
       if (peer.isRoom) {
         if (!cameBack) queueMicrotask(() => this.modalService.resolve());
+        else if (this.isServerTransport) void this.reload();
         return;
       }
       if (!this.isReloading()) this.reload();
@@ -335,9 +342,14 @@ export class LobbyComponent {
     }
   }
 
+  protected backupRoomKey(row: ListedRoom): string | null {
+    return row.info.owned && !row.info.restoreStatus ? row.info.roomKey || null : null;
+  }
+
   async showBackups(row: ListedRoom): Promise<void> {
-    if (!row.info.owned || !row.info.roomKey || row.info.restoreStatus) return;
-    const options: RoomBackupsOptions = { roomKey: row.info.roomKey, name: row.roomName };
+    const roomKey = this.backupRoomKey(row);
+    if (!roomKey) return;
+    const options: RoomBackupsOptions = { roomKey, name: row.roomName };
     const restored = await this.modalService.open<{ roomId: string; name: string } | null>(
       RoomBackupsComponent,
       options
