@@ -1,6 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 
-import { MENU_GROUP_OF, waitAppReady } from '../helpers';
+import { MENU_GROUP_OF, pointerOff, waitAppReady } from '../helpers';
 
 export { becomeGm, closePanels } from '../helpers';
 
@@ -53,6 +53,7 @@ export async function prepare(page: Page) {
     localStorage.removeItem('ui-widget-layout');
   });
   await waitAppReady(page);
+  await pointerOff(page);
   await drawWhileClockHeld(page);
   await expect(page.locator('#app-loading')).toHaveCount(0, { timeout: 30_000 });
   await page.addStyleTag({ content: NO_RESTORE_OFFER });
