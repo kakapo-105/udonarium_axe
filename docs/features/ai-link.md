@@ -54,7 +54,7 @@ Axeのタブ（つないだ席の権限で実行する）
 - **音楽** — `list_music`と`play_music`（`AgentMusicTools`）。雰囲気の語は、曲名・タグ・曲を含むプレイリストの名前に当て、GMの席ではBGMを持つシーンの名前とフォルダにも当てる（`chooseMusic`、`domain/media/music-choice`）。曲に雰囲気の欄は持たない
 - **ファイル** — ファイルを読み書きする道具は、定義の`localFile`に引数と向きを持つ。ブリッジがタブを呼ぶのは`TabLink.call`の1か所で、そこで読む道具にはパスのファイルを`file`（base64）として渡し、書く道具の答えの`file`をパスに書く（`withLocalFiles`）。読み書きは`--files-dir`のフォルダの中だけで、外へ出るリンクと上書きは断る。ファイルシステムの失敗はすべて`LocalFiles`の中で道具の失敗に直す。書く間に同じパスにファイルができたときはパスの誤り（`invalid_input`）、権限やディスクの空きなどほかの失敗は`failed`で、理由をつけてAIに返す。画像・音・モデルの取り込みは`FileArchiver.loadAssets`で、落としたときと同じ上限と検査を通り、部屋のデータは開かない。部屋の読み込みでは、席の画面に処理を止めない形の確認（`ConfirmService.ask`の`signal`）を出す。はいのときだけ、`RoomFilesService.loadAgreed`か`RoomSnapshotService.restore`の`agreed`で、もう一度は尋ねずに読み込む
 - **マップの生成** — `generate_map`は生成パネルと同じ`MapGenerationService`で作る。設定から計画を作る関数（`application/tabletop/map-generation/map-settings`）もパネルと共通なので、同じ設定なら同じマップになる。`replace_previous`で片付けるのはAIが前に作ったマップだけで、パネルのマップには触らない。AIが作るマップは1度に1つで、作っている間に来た`generate_map`は何も作らずに断る。前のマップを片付けるのは新しいマップができたときだけで、作れなかったときは失敗のしかたによらず前のマップを覚えたままにする（`AgentMapTools`）。片付けはパネルと同じ`MapGenerationService.replace`で、全員が前のマップを見ていたら`switch_to`がfalseでも新しいマップへ移し、答えの`switched`をtrueにする
-- **部屋ZIP** — GMの`room_save`は、保存メニューと同じファイルをZIPにする。ブリッジはタブから4 MiBずつBase64で受け取り、全体がそろってから保存先に公開する。上限はZIP本体で128 MiB。モデルには相対パス、バイト数、上書きの有無だけを返す
+- **部屋ZIP** — `save_room`は保存メニューと同じ形式のZIPを作る。`everything: true`でブラウザが保持する音声ファイルなども含める。ZIP本体の上限は96 MiBで、AIには保存先とバイト数を返す
 - **所有権** — `PieceCommandService.own()`では、GMの席で`automationOwnedOnly`がオフなら、伏せたコマやメモも持ち主を問わず操作できる。PLと限定オンのGMには自身の所有物だけを許す
 - **ココフォリアモード** — GMは`room_mode_set`で部屋設定を切り替え、`table_view`でテーブルの視点を推奨できる。`view_get`はその席でのモードの適用状態と視点を返す
 

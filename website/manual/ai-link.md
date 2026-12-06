@@ -209,7 +209,7 @@ GMがAI操作パネルで**AIが操作できるコマを自分の所有物に限
 AIの番を回す時や聞くタブをAxeのパネルで決めたいときは、同じつなぎ方のまま[パネルの**GMを任せる**のタブから始めます](/manual/ai-gm#aiのアプリにai-gmをさせる)。AIには`run_session`の代わりに`run_ai_gm`を渡します。
 Claude Codeなどのアプリを使わず、Claude APIのキーでAxeからGMを任せるときは、[AI GM](/manual/ai-gm)を使います。使う額の上限もAxeのパネルで決められます。
 
-GMのAIに部屋を保存させるには、ブリッジに保存先のフォルダを設定し、`room_save`を使います。指定のしかたは[AI連携の道具とブリッジの設定](/manual/ai-link-reference#gmの道具)を参照してください。
+AIに部屋を保存させるには、ブリッジに保存先のフォルダを設定し、`save_room`を使います。指定のしかたは[AI連携の道具とブリッジの設定](/manual/ai-link-reference#gmの道具)を参照してください。
 
 ## AIが使える道具
 
