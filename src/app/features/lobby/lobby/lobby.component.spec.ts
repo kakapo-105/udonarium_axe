@@ -556,6 +556,110 @@ describe('LobbyComponent', () => {
     });
   });
 
+  describe('restore status polling', () => {
+    const restoring: IRoomInfo = {
+      id: 'new',
+      name: 'Restored room',
+      hasPassword: false,
+      memberCount: 0,
+      peers: [],
+      owned: true,
+      restoreStatus: 'restoring',
+      filterByPassword: () => [],
+    };
+
+    function watchRooms(transport: Network['transport'] = 'server') {
+      vi.spyOn(Network.instance, 'transport', 'get').mockReturnValue(transport);
+      const isOpen = vi.spyOn(Network.instance, 'isOpen', 'get').mockReturnValue(false);
+      fixture.destroy();
+      fixture = TestBed.createComponent(LobbyComponent);
+      component = fixture.componentInstance;
+      isOpen.mockReturnValue(true);
+      return vi.spyOn(Network.instance, 'listAllRooms').mockResolvedValue([restoring]);
+    }
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => {
+      if (!fixture.componentRef.hostView.destroyed) fixture.destroy();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it.each([undefined, 'failed'] as const)(
+      'refreshes every three seconds until the restore status becomes %s',
+      async (restoreStatus) => {
+        const list = watchRooms();
+        await component.reload();
+
+        await vi.advanceTimersByTimeAsync(2999);
+        expect(list).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(list).toHaveBeenCalledTimes(2);
+
+        list.mockResolvedValue([{ ...restoring, restoreStatus }]);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(list).toHaveBeenCalledTimes(3);
+        expect(component.rooms()[0].info.restoreStatus).toBe(restoreStatus);
+
+        await vi.advanceTimersByTimeAsync(9000);
+        expect(list).toHaveBeenCalledTimes(3);
+      }
+    );
+
+    it('does not stack polls when overlapping reloads finish out of order', async () => {
+      const list = watchRooms();
+      await component.reload();
+      await vi.advanceTimersByTimeAsync(1000);
+
+      let finish!: (rooms: IRoomInfo[]) => void;
+      list.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+      const older = component.reload();
+      await component.reload();
+      await vi.advanceTimersByTimeAsync(1000);
+      finish([]);
+      await older;
+      expect(component.rooms()[0].info.restoreStatus).toBe('restoring');
+
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(list).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(list).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(list).toHaveBeenCalledTimes(4);
+    });
+
+    it('cancels the next poll when the lobby is destroyed', async () => {
+      const list = watchRooms();
+      await component.reload();
+
+      fixture.destroy();
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(list).toHaveBeenCalledOnce();
+    });
+
+    it('does not resume polling when a request finishes after destroy', async () => {
+      const list = watchRooms();
+      await component.reload();
+      let finish!: (rooms: IRoomInfo[]) => void;
+      list.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(list).toHaveBeenCalledTimes(2);
+
+      fixture.destroy();
+      finish([restoring]);
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(list).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not poll on the peer-to-peer transport', async () => {
+      const list = watchRooms('skyway');
+      await component.reload();
+
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(list).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('deleting a room from the list', () => {
     const roomOf = (id: string, deletable: boolean): IRoomInfo => ({
       id,

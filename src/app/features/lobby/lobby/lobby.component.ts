@@ -29,6 +29,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 
 /** How long the list of rooms may take to arrive before the lobby says it could not be read. */
 const ROOM_LIST_TIMEOUT_MS = 15_000;
+const RESTORE_POLL_MS = 3_000;
 
 /** The headings over the list of rooms, in column order; the last column, of buttons, has none. */
 const ROOM_HEADINGS: readonly string[] = [
@@ -58,6 +59,8 @@ export class LobbyComponent {
   private readonly roomDeletion = inject(RoomDeletionService);
   private readonly reach = inject(NetworkReachService);
   private readonly withheldEntry = inject(WithheldEntryService);
+  private reloadVersion = 0;
+  private restorePollTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly roomHeadings = ROOM_HEADINGS;
 
@@ -141,6 +144,7 @@ export class LobbyComponent {
   }
 
   constructor() {
+    this.destroyRef.onDestroy(() => clearTimeout(this.restorePollTimer));
     queueMicrotask(() => this.changeTitle());
     // Coming into a room closes the lobby, but not going into the same room again, as on a login or
     // a logout made here, which would take away what the account section has to say about it.
@@ -190,35 +194,50 @@ export class LobbyComponent {
   /**
    * Fetches the open rooms and lists them sorted, with a hint underneath.
    *
-   * The list is emptied while it loads. The fetch gives up after 15 seconds, and a failure is shown
+   * The list is emptied while it loads, except during automatic restore checks. The fetch gives up
+   * after 15 seconds, and a failure is shown
    * as the hint. Once reaching the network has been given up on, nothing is fetched, and the hint says
    * so and to reload the page, which is the way back. Nor is anything fetched while the SkyWay
    * connection the list comes through is still opening, which the hint says rather than that there
    * are no rooms; the list is fetched again as it opens.
    */
-  async reload() {
+  async reload(pollingRestore = false): Promise<void> {
+    if (this.destroyRef.destroyed) return;
+    clearTimeout(this.restorePollTimer);
+    const version = ++this.reloadVersion;
+    const isCurrent = () => version === this.reloadVersion && !this.destroyRef.destroyed;
     if (this.reach.unreachable()) {
+      this.isReloading.set(false);
       this.sayUnreachable();
       return;
     }
     if (Network.instance.transport !== 'server' && !Network.instance.isOpen) {
+      this.isReloading.set(false);
       this.rooms.set([]);
       this.help.set(this.t('feature.lobby.lobby.hintConnecting'));
       return;
     }
     this.isReloading.set(true);
-    if (this.isServerTransport) void this.auth.refreshProviders();
-    this.help.set(this.t('feature.lobby.lobby.hintSearching'));
-    this.helpContact.set(null);
-    this.rooms.set([]);
+    if (!pollingRestore) {
+      if (this.isServerTransport) void this.auth.refreshProviders();
+      this.help.set(this.t('feature.lobby.lobby.hintSearching'));
+      this.helpContact.set(null);
+      this.rooms.set([]);
+    }
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const roomInfos = await Promise.race([
         Network.instance.listAllRooms(),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ROOM_LIST_TIMEOUT_MS)),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('timeout')), ROOM_LIST_TIMEOUT_MS);
+        }),
       ]);
+      if (!isCurrent() || this.reach.unreachable()) return;
       this.rooms.set(listedRooms(roomInfos));
+      this.helpContact.set(null);
       this.help.set(this.t('feature.lobby.lobby.hintNoRooms'));
     } catch (e) {
+      if (!isCurrent() || this.reach.unreachable()) return;
       Logger.error('[Lobby] failed to fetch room list', e);
       const code = e instanceof ServerRoomApiError ? e.code : '';
       this.helpContact.set(e instanceof ServerRoomApiError ? e.contact : null);
@@ -232,8 +251,25 @@ export class LobbyComponent {
         )
       );
     } finally {
-      this.isReloading.set(false);
+      clearTimeout(timeout);
+      if (isCurrent()) {
+        this.isReloading.set(false);
+        this.scheduleRestorePoll();
+      }
     }
+  }
+
+  private scheduleRestorePoll(): void {
+    if (
+      Network.instance.transport !== 'server' ||
+      this.reach.unreachable() ||
+      !this.rooms().some((room) => room.info.restoreStatus === 'restoring')
+    ) {
+      return;
+    }
+    this.restorePollTimer = setTimeout(() => {
+      if (Network.instance.transport === 'server') void this.reload(true);
+    }, RESTORE_POLL_MS);
   }
 
   /**
