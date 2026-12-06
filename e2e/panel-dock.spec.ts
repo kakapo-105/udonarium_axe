@@ -206,11 +206,13 @@ test.describe('panel docks', () => {
 
     const roster = page.getByTestId('character-roster');
     await expect(roster).toBeVisible();
+    await expect(roster).toHaveCSS('top', '76px');
+    await chat(page).getByTestId('panel-undock').click();
+    await dockAt(chat(page), 'left');
     const { x } = (await board(page).boundingBox())!;
+    expect(x).toBeGreaterThan(0);
+    await expect(roster).toHaveCSS('left', `${x + 134}px`);
     const box = (await roster.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(x);
-    expect(box.x).toBeLessThan(x + 40);
-    expect(box.y).toBeLessThan(100);
 
     const header = roster.locator('header');
     const start = (await header.boundingBox())!;
@@ -218,7 +220,7 @@ test.describe('panel docks', () => {
     await page.mouse.down();
     await page.mouse.move(start.x + 400, start.y + 300, { steps: 5 });
     await page.mouse.up();
-    await expect.poll(async () => (await roster.boundingBox())!.x).toBe(box.x);
+    await expect.poll(() => roster.boundingBox()).toMatchObject({ x: box.x, y: box.y });
   });
 
   test('uses the floating panel on a narrow screen and restores the dock on returning', async ({ page }) => {

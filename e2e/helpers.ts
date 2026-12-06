@@ -849,6 +849,7 @@ export async function createCardStack(page: Page): Promise<void> {
  * overlay right under body, which a locator scoped to visual-novel-overlay cannot reach.
  */
 async function openVnSpeakerList(page: Page): Promise<Locator> {
+  await pointerOff(page);
   await page.locator('visual-novel-overlay [data-testid="vn-speaker"]').click();
   const panel = page.locator('.ng-dropdown-panel');
   await expect(panel).toBeVisible({ timeout: 5000 });

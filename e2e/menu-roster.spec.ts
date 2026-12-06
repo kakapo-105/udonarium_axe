@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { drag, openSeatDisplay, openSeatWidgets, waitAppReady, whenAppReady } from './helpers';
+import { becomeGm, closeFabMenu, drag, openSeatDisplay, openSeatWidgets, waitAppReady } from './helpers';
 
 async function closePanel(page: Page, content: string) {
   const panel = page.locator('ui-panel', { has: page.locator(content) });
@@ -8,50 +8,14 @@ async function closePanel(page: Page, content: string) {
   await expect(panel).toHaveCount(0);
 }
 
-test('opens the FAB in one row with a submenu below, then restores the vertical choice on reload', async ({ page }) => {
-  await waitAppReady(page);
-  const menu = page.getByTestId('fab-menu');
-  const toggle = menu.getByTestId('fab-toggle');
-  const items = menu.locator('nav > ul > li');
-  const row = menu.locator('nav');
-
-  await toggle.click();
-  await expect(row).toHaveAttribute('inert');
-  await toggle.click();
-  await expect(row).toHaveAttribute('data-direction', 'horizontal');
-  const first = (await items.first().boundingBox())!;
-  const last = (await items.last().boundingBox())!;
-  expect(last.x).toBeGreaterThan(first.x);
-  expect(last.y).toBe(first.y);
-  const toolbar = (await page.locator('pl-toolbar .pl-toolbar').boundingBox())!;
-  const table = (await page.locator('#app-table-layer').boundingBox())!;
-  expect(toolbar.x).toBeGreaterThanOrEqual(last.x + last.width);
-  expect(toolbar.x + toolbar.width).toBeLessThanOrEqual(table.x + table.width);
-
-  const display = await openSeatDisplay(page);
-  const popup = (await display.boundingBox())!;
-  expect(popup.y).toBeGreaterThan(first.y + first.height);
-  expect(popup.x + popup.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-
-  await display.getByTestId('seat-fab-direction').click();
-  await expect(row).toHaveAttribute('data-direction', 'vertical');
-  await expect.poll(async () => (await items.last().boundingBox())!.y).toBeGreaterThan(first.y);
-  await expect
-    .poll(async () => {
-      const item = (await menu.getByTestId('fab-display').boundingBox())!;
-      const submenu = (await display.boundingBox())!;
-      return Math.min(Math.abs(submenu.y - item.y), Math.abs(submenu.y + submenu.height - (item.y + item.height)));
-    })
-    .toBeLessThanOrEqual(2);
-  await page.reload();
-  await whenAppReady(page);
-  await expect(row).toHaveAttribute('data-direction', 'vertical');
-});
-
-test('keeps the same item order beside a lower-right FAB and opens a submenu above it', async ({ page }) => {
+test('keeps the drawer in order above a lower-right FAB and opens its submenu toward the table', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await waitAppReady(page);
   const fab = page.getByTestId('fab-toggle');
   const menu = page.getByTestId('fab-menu');
+  const drawer = menu.locator('nav');
+  const items = drawer.getByRole('button');
+  const labels = await items.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')));
   const table = (await page.locator('#app-table-layer').boundingBox())!;
   const origin = (await fab.boundingBox())!;
   await drag(
@@ -63,30 +27,39 @@ test('keeps the same item order beside a lower-right FAB and opens a submenu abo
     }
   );
 
-  const toggle = (await fab.boundingBox())!;
-  const items = menu.locator('nav > ul > li');
-  await expect.poll(async () => (await items.last().boundingBox())!.x).toBeLessThan(toggle.x);
-  expect((await items.first().boundingBox())!.x).toBeLessThan((await items.last().boundingBox())!.x);
+  await expect
+    .poll(async () => {
+      const toggle = (await fab.boundingBox())!;
+      const column = (await drawer.boundingBox())!;
+      return column.y + column.height <= toggle.y;
+    })
+    .toBe(true);
+  await expect(items).toHaveCount(labels.length);
+  expect(await items.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))).toEqual(labels);
+  expect((await items.first().boundingBox())!.y).toBeLessThan((await items.last().boundingBox())!.y);
 
   const display = await openSeatDisplay(page);
+  await expect(display).toBeInViewport({ ratio: 1 });
   const popup = (await display.boundingBox())!;
   const opener = (await menu.getByTestId('fab-display').boundingBox())!;
-  expect(popup.y + popup.height).toBeLessThan(opener.y);
+  expect(popup.x + popup.width).toBeLessThanOrEqual(opener.x);
+  expect(popup.y).toBeLessThan(opener.y + opener.height);
+  expect(popup.y + popup.height).toBeGreaterThan(opener.y);
 });
 
 test('shows the roster under the menu, expands its fields, and focuses the piece from its icon', async ({ page }) => {
   await waitAppReady(page);
+  await becomeGm(page);
   await closePanel(page, 'peer-menu');
   const widgets = await openSeatWidgets(page);
   await widgets.getByRole('button', { name: 'キャラクター一覧' }).click();
-  await page.keyboard.press('Escape');
+  await closeFabMenu(page);
   const roster = page.getByTestId('character-roster');
   const card = roster.getByTestId('roster-entry').filter({ hasText: 'キャラクターB' });
   const toggle = card.getByTestId('roster-card-toggle');
   await expect(card).toBeVisible();
-  const menu = (await page.getByTestId('fab-menu').locator('nav').boundingBox())!;
+  const menu = (await page.getByTestId('fab-toggle').boundingBox())!;
   const box = (await roster.boundingBox())!;
-  expect(box.x).toBeLessThan(menu.x);
   expect(box.y).toBeGreaterThan(menu.y + menu.height);
   await expect(card.getByTestId('roster-resource').first()).toHaveText(/\d+ \/ \d+/);
 
