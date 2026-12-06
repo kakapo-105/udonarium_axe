@@ -38,6 +38,52 @@ describe('LobbyComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('filters the list by ownership without treating another GM as the owner', () => {
+    vi.spyOn(Network.instance, 'transport', 'get').mockReturnValue('server');
+    vi.spyOn(TestBed.inject(ServerAuthService), 'isLoggedIn').mockReturnValue(true);
+    component = TestBed.createComponent(LobbyComponent).componentInstance;
+    const row = (id: string, owned: boolean) => ({
+      alias: id,
+      roomName: id,
+      peerContexts: [],
+      info: {
+        id,
+        name: id,
+        hasPassword: false,
+        peers: [],
+        memberCount: 0,
+        owned,
+        deletable: true,
+        filterByPassword: () => [],
+      },
+    });
+    component.rooms.set([row('mine', true), row('shared', false)]);
+    component.onlyOwned.set(true);
+    expect(component.visibleRooms().map((room) => room.alias)).toEqual(['mine']);
+    component.onlyOwned.set(false);
+    expect(component.visibleRooms()).toHaveLength(2);
+  });
+
+  it('keeps every room in view when the owned ones cannot be told apart', () => {
+    component.rooms.set([
+      {
+        alias: 'shared',
+        roomName: 'shared',
+        peerContexts: [],
+        info: {
+          id: 'shared',
+          name: 'shared',
+          hasPassword: false,
+          peers: [],
+          memberCount: 0,
+          filterByPassword: () => [],
+        },
+      },
+    ]);
+    component.onlyOwned.set(true);
+    expect(component.visibleRooms()).toHaveLength(1);
+  });
+
   it('asks for no change detector', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect((component as any).cdr).toBeUndefined();

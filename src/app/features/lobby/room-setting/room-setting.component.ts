@@ -20,6 +20,8 @@ import { TranslocoModule } from '@jsverse/transloco';
 /** The words for a room the server would not make, by the reason it gave; any other names the reason. */
 const CREATE_ERROR_KEYS: Readonly<Record<string, string>> = {
   'login-required': 'feature.lobby.roomSetting.loginRequired',
+  'persistent-unavailable': 'feature.lobby.roomSetting.persistentUnavailable',
+  'owned-room-limit': 'feature.lobby.roomSetting.ownedRoomLimit',
   paused: 'feature.lobby.roomSetting.paused',
   banned: 'feature.lobby.roomSetting.banned',
 };
@@ -41,6 +43,7 @@ export class RoomSettingComponent {
   private readonly withheldEntry = inject(WithheldEntryService);
 
   readonly roomName = signal<string>(this.t('feature.lobby.roomSetting.defaultRoomName'));
+  readonly persistent = signal(false);
   readonly password = signal<string>('');
   readonly roomNameTooLong = computed(() => this.roomName().length > 255);
   /** Why the room server would not create the room, shown in the dialog; empty until it refuses. */
@@ -139,7 +142,11 @@ export class RoomSettingComponent {
     this.createError.set('');
     this.createContact.set(null);
     try {
-      const { roomKey, roomId } = await Network.instance.createRoom(this.roomName(), this.password());
+      const { roomKey, roomId } = await Network.instance.createRoom(
+        this.roomName(),
+        this.password(),
+        this.persistent()
+      );
       // Come into a room meanwhile, the seat stays there, the new room keeping for another time.
       if (Network.instance.peerContext.isRoom) return;
       const userId = Network.instance.peerContext ? Network.instance.peerContext.userId : PeerContext.generateUserId();

@@ -4257,7 +4257,10 @@
         "hintNoBackend": "No server is configured (backend.url in config.json)",
         "createRoomAfterLogin": "Log in to create a room",
         "deleteRoom": "Delete room",
-        "hintBanned": "The room server's operator has blocked this connection."
+        "hintBanned": "The room server's operator has blocked this connection.",
+        "noOwnedRooms": "No saved rooms. Log in and choose to keep a room when creating it.",
+        "myRooms": "My rooms",
+        "showAllRooms": "All rooms"
       },
       "roomSetting": {
         "title": " Create room",
@@ -4281,7 +4284,11 @@
         "createFailed": "The room could not be created ({{reason}})",
         "loginRequired": "Creating a room needs a login.",
         "paused": "The room server's operator has stopped making rooms for now. Please try again later.",
-        "banned": "The room server's operator has blocked this account or connection, so it cannot make rooms."
+        "banned": "The room server's operator has blocked this account or connection, so it cannot make rooms.",
+        "persistent": "Keep this room in my account",
+        "persistentHint": "Reopen it from My rooms. Invite others by link. Keep exporting GM ZIP backups; server backups are not available yet.",
+        "persistentUnavailable": "Persistent rooms are not enabled on this server.",
+        "ownedRoomLimit": "Your saved room limit has been reached. Delete an unused room first."
       },
       "passwordCheck": {
         "title": "Password",
@@ -4382,6 +4389,7 @@
         "deleteConfirm": "This deletes your account on this server: your Discord name and avatar, and your logins. Logging in again afterwards makes a new account, which cannot take back your seats and hands in rooms. To come back as GM to a room you ran, enter it with the new account for the first time through a GM invitation you gave there (leave the room before logging in again on every screen that is in it, other tabs included); another GM can also make you GM. GM invitations keep working for 30 days from when they were made, and make whoever opens them GM. Your lines left in rooms keep the name and avatar they were written with until each room is removed.",
         "deleteConfirmButton": "Delete",
         "deleteCancel": "Cancel",
+        "ownedRoomsExist": "Delete your saved rooms from My rooms before deleting this account.",
         "deleteFailed": "The account could not be deleted. Please try again later.",
         "deleteFailedLoggedOut": "Could not delete the account. Log in again, then delete it once more.",
         "guestTitle": "Not logged in",

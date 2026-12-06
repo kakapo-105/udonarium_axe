@@ -72,7 +72,12 @@
     }
     @if (deleteFailed()) {
       <span class="text-ui-danger basis-full text-[0.75rem]" data-testid="server-account-delete-failed">{{
-        (account() ? 'feature.lobby.account.deleteFailed' : 'feature.lobby.account.deleteFailedLoggedOut') | transloco
+        (ownsRooms()
+          ? 'feature.lobby.account.ownedRoomsExist'
+          : account()
+            ? 'feature.lobby.account.deleteFailed'
+            : 'feature.lobby.account.deleteFailedLoggedOut'
+        ) | transloco
       }}</span>
     }
     @if (errorKey()) {

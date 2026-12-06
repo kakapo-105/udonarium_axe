@@ -229,11 +229,21 @@ describe('RoomSettingComponent', () => {
       component.createRoom();
 
       await vi.waitFor(() => expect(open).toHaveBeenCalled());
-      expect(create).toHaveBeenCalledWith('月夜の卓', 'pw');
+      expect(create).toHaveBeenCalledWith('月夜の卓', 'pw', false);
       expect(open).toHaveBeenCalledWith('user', 'Ab3', '月夜の卓', 'pw', KEY);
       expect(PeerCursor.myCursor.role).toBe(PeerRole.Player);
       expect(loadIdentity()?.roomKey).toBe(KEY);
       expect(resolve).toHaveBeenCalled();
+    });
+
+    it('asks the server to retain a room only when selected', async () => {
+      const create = vi.spyOn(Network.instance, 'createRoom').mockResolvedValue({ roomKey: KEY, roomId: 'Ab3' });
+      vi.spyOn(Network.instance, 'open').mockImplementation(() => {});
+      vi.spyOn(TestBed.inject(ModalService), 'resolve').mockImplementation(() => {});
+      component.roomName.set('saved room');
+      component.persistent.set(true);
+      component.createRoom();
+      await vi.waitFor(() => expect(create).toHaveBeenCalledWith('saved room', '', true));
     });
 
     it('says why when the server will not create it, and opens nothing', async () => {

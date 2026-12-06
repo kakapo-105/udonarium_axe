@@ -119,7 +119,7 @@ export interface Connection {
   /** One room found by its key on a room server, null when there is none; SkyWay rooms have no key. */
   findRoom?(roomKey: string): Promise<IRoomInfo | null>;
   /** Creates a room on a room server; SkyWay rooms come into being as somebody opens them. */
-  createRoom?(name: string, password: string): Promise<CreateRoomResponse>;
+  createRoom?(name: string, password: string, persistent?: boolean): Promise<CreateRoomResponse>;
   /** The room's pictures and sounds as this seat may reach them, while it is in a room server's room. */
   readonly assetAccess?: AssetAccess | null;
   /** Asks the room server for a fresh asset token, for one it turned down, and gives the access then. */

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
+import { ServerRoomApiError } from '@axe/core/network/server/server-room-api';
 import { OperatorContactComponent } from '@axe/features/lobby/operator-contact/operator-contact.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -44,6 +45,7 @@ export class ServerAccountComponent {
     computation: (account, previous) => (account ? false : (previous?.value ?? false)),
   });
   protected readonly isDeleting = signal(false);
+  protected readonly ownsRooms = signal(false);
   /** Whether deleting the account failed, said until a login comes back, as the asking again is. */
   protected readonly deleteFailed = linkedSignal<unknown, boolean>({
     source: this.account,
@@ -70,10 +72,12 @@ export class ServerAccountComponent {
   protected async deleteAccount(): Promise<void> {
     this.isDeleting.set(true);
     this.deleteFailed.set(false);
+    this.ownsRooms.set(false);
     try {
       await this.auth.deleteAccount();
       this.isConfirmingDelete.set(false);
-    } catch {
+    } catch (error) {
+      this.ownsRooms.set(error instanceof ServerRoomApiError && error.code === 'owned-rooms-exist');
       this.deleteFailed.set(true);
     } finally {
       this.isDeleting.set(false);

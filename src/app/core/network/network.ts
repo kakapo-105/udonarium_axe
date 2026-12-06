@@ -549,9 +549,9 @@ export class Network {
    * Creates a room on the room server, which answers with the key to open it by. It rejects
    * without a connection, and with SkyWay, where a room needs no creating.
    */
-  createRoom(name: string, password: string): Promise<CreateRoomResponse> {
+  createRoom(name: string, password: string, persistent = false): Promise<CreateRoomResponse> {
     if (!this.connection?.createRoom) return Promise.reject(new Error('rooms are not created on this transport'));
-    return this.connection.createRoom(name, password);
+    return this.connection.createRoom(name, password, persistent);
   }
 
   /**

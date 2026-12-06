@@ -2,6 +2,7 @@ import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { Account } from '@axe/core/network/server/server-protocol';
+import { ServerRoomApiError } from '@axe/core/network/server/server-room-api';
 import { ServerAccountComponent } from '@axe/features/lobby/server-account/server-account.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -56,6 +57,20 @@ describe('ServerAccountComponent', () => {
     expect(find(element, 'server-account-name')!.textContent).toContain('Kai');
     find(element, 'server-account-logout')!.click();
     expect(auth.logout).toHaveBeenCalled();
+  });
+
+  it('explains that saved rooms must be deleted before their owner account', async () => {
+    account.set({ userId: 'acct_1', name: 'Kai', avatarUrl: null });
+    auth.deleteAccount.mockRejectedValueOnce(new ServerRoomApiError(409, 'owned-rooms-exist'));
+    const fixture = render();
+    const element = fixture.nativeElement as HTMLElement;
+    find(element, 'server-account-delete')!.click();
+    fixture.detectChanges();
+    find(element, 'server-account-delete-confirm')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(find(element, 'server-account-delete-failed')?.textContent).toContain('保存した部屋を削除');
+    });
   });
 
   it('asks again before deleting the account', () => {

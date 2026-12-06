@@ -4257,7 +4257,10 @@
         "hintNoBackend": "접속처(config.json의 backend.url)가 설정되어 있지 않습니다",
         "createRoomAfterLogin": "로그인하고 방 만들기",
         "deleteRoom": "방 삭제",
-        "hintBanned": "방 서버 운영자가 이 회선을 차단했습니다."
+        "hintBanned": "방 서버 운영자가 이 회선을 차단했습니다.",
+        "noOwnedRooms": "No saved rooms. Log in and choose to keep a room when creating it.",
+        "myRooms": "My rooms",
+        "showAllRooms": "All rooms"
       },
       "roomSetting": {
         "title": " 룸 만들기",
@@ -4281,7 +4284,11 @@
         "createFailed": "방을 만들 수 없었습니다({{reason}})",
         "loginRequired": "방을 만들려면 로그인이 필요합니다.",
         "paused": "방 서버 운영자가 방 만들기를 일시적으로 중지했습니다. 잠시 후 다시 시도해 주세요.",
-        "banned": "방 서버 운영자가 이 계정 또는 회선을 차단해서 방을 만들 수 없습니다."
+        "banned": "방 서버 운영자가 이 계정 또는 회선을 차단해서 방을 만들 수 없습니다.",
+        "persistent": "Keep this room in my account",
+        "persistentHint": "Reopen it from My rooms. Invite others by link. Keep exporting GM ZIP backups; server backups are not available yet.",
+        "persistentUnavailable": "Persistent rooms are not enabled on this server.",
+        "ownedRoomLimit": "Your saved room limit has been reached. Delete an unused room first."
       },
       "passwordCheck": {
         "title": "비밀번호",
@@ -4382,6 +4389,7 @@
         "deleteConfirm": "이 서버에서 계정(Discord 이름과 아바타, 로그인 기록)을 삭제합니다. 삭제한 뒤 다시 로그인하면 새 계정이 되며, 들어가 있던 방의 자리와 손패로는 돌아갈 수 없습니다. GM이었던 방에 GM으로 돌아가려면, 새 계정으로 그 방에 처음 들어갈 때 내가 만든 GM 초대 링크로 들어가세요(그 방에 들어가 있는 화면이 있으면, 다른 탭의 화면도 포함해 다시 로그인하기 전에 방에서 나가세요). 다른 GM이 GM으로 바꿔 줄 수도 있습니다. GM 초대는 만든 뒤 30일 동안 유효하며, 다른 사람이 열어도 GM으로 들어갑니다. 방에 남은 내 발언의 이름과 아바타는 방이 지워질 때까지 남습니다.",
         "deleteConfirmButton": "삭제",
         "deleteCancel": "취소",
+        "ownedRoomsExist": "Delete your saved rooms from My rooms before deleting this account.",
         "deleteFailed": "계정을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.",
         "deleteFailedLoggedOut": "계정을 삭제하지 못했습니다. 다시 로그인한 뒤 한 번 더 삭제해 주세요.",
         "guestTitle": "로그인하지 않았습니다",

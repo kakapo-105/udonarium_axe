@@ -67,6 +67,13 @@ export class LobbyComponent {
   /** Whether rooms can be created here at all: a room server without a login keeps none. */
   protected readonly canCreateRoom = computed(() => !this.isServerTransport || this.auth.offersLogin() !== false);
 
+  /** Whether the list may be narrowed to the persistent rooms the logged-in account owns. */
+  protected readonly canListOwned = computed(() => this.isServerTransport && this.auth.isLoggedIn());
+  readonly onlyOwned = signal(false);
+  /** The rooms shown, narrowed to the owned ones while that is asked for and possible. */
+  readonly visibleRooms = computed(() =>
+    this.rooms().filter((room) => !(this.onlyOwned() && this.canListOwned()) || room.info.owned)
+  );
   /** The rooms listed, emptied once reaching the network is given up on. */
   rooms = linkedSignal<boolean, ListedRoom[]>({
     source: this.reach.unreachable,

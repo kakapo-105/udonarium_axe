@@ -464,9 +464,13 @@ export class ServerConnection implements Connection {
   }
 
   /** Creates a room on the server as whoever is logged in, sending the password only when there is one. */
-  createRoom(name: string, password: string): Promise<CreateRoomResponse> {
+  createRoom(name: string, password: string, persistent = false): Promise<CreateRoomResponse> {
     return this.asLoggedIn((accessToken) =>
-      createRoom(this.baseUrl, password.length > 0 ? { name, password } : { name }, accessToken)
+      createRoom(
+        this.baseUrl,
+        { name, ...(password.length > 0 ? { password } : {}), ...(persistent ? { persistent: true } : {}) },
+        accessToken
+      )
     );
   }
 

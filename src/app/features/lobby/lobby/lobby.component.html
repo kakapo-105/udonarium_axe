@@ -7,6 +7,16 @@
       <i class="material-icons" style="font-size: 14px; vertical-align: middle; margin-right: 3px">refresh</i
       >{{ 'feature.lobby.lobby.reload' | transloco }}
     </button>
+    @if (canListOwned()) {
+      <button
+        type="button"
+        data-testid="lobby-only-owned"
+        [attr.aria-pressed]="onlyOwned()"
+        (click)="onlyOwned.set(!onlyOwned())"
+      >
+        {{ (onlyOwned() ? 'feature.lobby.lobby.showAllRooms' : 'feature.lobby.lobby.myRooms') | transloco }}
+      </button>
+    }
     @if (canCreateRoom()) {
       <button
         class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover cursor-pointer border border-solid px-[1em] py-[0.4em] text-[0.875rem] whitespace-nowrap text-white hover:shadow-[0_0_0_3px_var(--ui-accent-glow)]"
@@ -36,7 +46,7 @@
       {{ deletionNotice() }}
     </p>
   }
-  @if (rooms().length) {
+  @if (visibleRooms().length) {
     <table class="w-full border-collapse text-[0.8rem]">
       <thead>
         <tr>
@@ -50,7 +60,7 @@
         </tr>
       </thead>
       <tbody class="[&_tr:hover_td]:bg-ui-hover [&_tr:last-child_td]:border-b-0">
-        @for (room of rooms(); track room.alias) {
+        @for (room of visibleRooms(); track room.alias) {
           <tr>
             <td
               class="border-ui-border-panel text-ui-muted border-b border-solid px-2.5 py-1.75 text-center font-mono text-[0.72rem] whitespace-nowrap"
@@ -107,7 +117,9 @@
       </tbody>
     </table>
   } @else {
-    <p class="text-ui-muted text-[0.8rem] leading-[1.6]">{{ help() }}</p>
+    <p class="text-ui-muted text-[0.8rem] leading-[1.6]">
+      {{ onlyOwned() && canListOwned() ? ('feature.lobby.lobby.noOwnedRooms' | transloco) : help() }}
+    </p>
     @if (helpContact(); as contact) {
       <operator-contact [contact]="contact" />
     }

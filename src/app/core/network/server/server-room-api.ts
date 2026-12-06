@@ -150,6 +150,8 @@ export function roomInfoOf(summary: RoomSummary): IRoomInfo {
     memberCount: summary.members,
     roomKey: summary.roomKey,
     deletable: summary.deletable === true,
+    ...(summary.persistent ? { persistent: true } : {}),
+    ...(summary.owned ? { owned: true } : {}),
     filterByPassword: () => [],
   };
 }

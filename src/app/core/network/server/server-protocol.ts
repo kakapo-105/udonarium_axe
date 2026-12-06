@@ -457,6 +457,7 @@ export const SERVER_ROLL_FIELD = 'serverRoll';
 // ---- HTTP ----
 
 export interface CreateRoomRequest {
+  persistent?: boolean;
   name: string;
   password?: string;
 }
@@ -468,6 +469,8 @@ export interface CreateRoomResponse {
 }
 
 export interface RoomSummary {
+  persistent?: boolean;
+  owned?: boolean;
   roomKey: string;
   roomId: string;
   name: string;
@@ -747,6 +750,8 @@ function isRoomSummary(room: unknown): room is RoomSummary {
     typeof room['name'] === 'string' &&
     typeof room['hasPassword'] === 'boolean' &&
     typeof room['members'] === 'number' &&
+    (room['persistent'] === undefined || typeof room['persistent'] === 'boolean') &&
+    (room['owned'] === undefined || typeof room['owned'] === 'boolean') &&
     (room['deletable'] === undefined || typeof room['deletable'] === 'boolean')
   );
 }
