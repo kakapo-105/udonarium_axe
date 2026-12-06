@@ -4349,8 +4349,50 @@
         "roomServerDeleted": "방의 GM 또는 방 서버 운영자가 방을 삭제했습니다",
         "roomServerBanned": "방 서버 운영자가 이 계정 또는 회선을 차단했으므로 방에 들어갈 수 없습니다."
       },
+      "backups": {
+        "autoFailure": {
+          "too-large": "{{ time }}의 자동 백업은 테이블 데이터가 너무 커서 만들 수 없었습니다. ZIP 저장을 계속해 주세요.",
+          "error": "{{ time }}의 자동 백업에 실패했습니다. 나중에 다시 시도합니다."
+        },
+        "button": "백업",
+        "title": "「{{name}}」 백업",
+        "take": "지금 백업",
+        "total": "백업 용량 합계 {{bytes}} B",
+        "working": "처리 중…",
+        "empty": "백업이 없습니다.",
+        "kind": {
+          "auto": "자동",
+          "manual": "수동"
+        },
+        "restore": "이 시점을 새 방으로 복원",
+        "restoreAt": "{{time}} 백업 복원",
+        "delete": "삭제",
+        "deleteConfirm": "이 백업을 삭제하시겠습니까?",
+        "roomName": "새 방 이름",
+        "cancel": "취소",
+        "nameSuffix": "（{{time}} 복원）",
+        "created": "새 방 「{{name}} / {{id}}」에 복원을 시작했습니다.",
+        "status": {
+          "restoring": "복원 중",
+          "failed": "복원 실패"
+        },
+        "manualLimit": "수동 백업 한도에 도달했습니다. 먼저 백업 하나를 삭제하세요.",
+        "backupGone": "백업을 찾을 수 없습니다.",
+        "tooLarge": "탁자 상태가 너무 커서 백업할 수 없습니다.",
+        "inUse": "이 백업으로 방을 복원하고 있습니다. 복원이 끝난 뒤 삭제할 수 있습니다.",
+        "roomLimit": "방은 최대 10개까지 소유할 수 있습니다. 먼저 방 하나를 삭제하세요.",
+        "roomGone": "원래 방을 찾을 수 없습니다.",
+        "restoring": "방을 복원하는 동안 백업을 사용할 수 없습니다.",
+        "unavailable": "이 서버에서는 백업을 사용할 수 없습니다.",
+        "loginRequired": "로그인하세요.",
+        "forbidden": "이 방의 백업을 관리할 권한이 없습니다.",
+        "rateLimited": "요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
+        "paused": "서버에서 새 방 만들기를 일시 중지했습니다.",
+        "failed": "백업 작업에 실패했습니다."
+      },
       "deleteRoom": {
         "confirmTitle": "방 삭제",
+        "confirmOwnedMessage": "「{{name}}」을(를) 삭제하시겠습니까? 모두 퇴장하고 저장한 탁자, 이미지, 소리와 백업이 영구적으로 삭제됩니다.",
         "confirmMessage": "「{{name}}」을(를) 삭제하시겠습니까? 방에 있는 사람은 모두 퇴장하고, 서버에 남아 있는 탁자 상태와 방에 올린 이미지와 소리는 사라집니다. 되돌릴 수 없습니다. (각자의 화면에 보이는 탁자는 그대로 남습니다.)",
         "confirmOk": "삭제",
         "deleted": "방을 삭제했습니다",

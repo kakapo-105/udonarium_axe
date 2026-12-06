@@ -1,11 +1,15 @@
 import http from '@axe/core/network/server/contract/http.json';
 import {
   createRoom,
+  deleteBackup,
   deleteRoom,
   fetchOperatorContact,
   findRoom,
+  listBackups,
   listRooms,
+  restoreBackup,
   ServerRoomApiError,
+  takeBackup,
 } from '@axe/core/network/server/server-room-api';
 
 describe('the room server’s HTTP API, held to the server’s contract', () => {
@@ -44,6 +48,46 @@ describe('the room server’s HTTP API, held to the server’s contract', () => 
       method: 'POST',
       body: http.createRoomRequest,
       authorization: 'Bearer access-1',
+    });
+  });
+
+  it('uses the backup HTTP contract with a bearer token', async () => {
+    const base = 'https://rooms.example';
+    const key = http.restoreRoomResponse.roomKey;
+    const id = http.manualBackup.id;
+    const path = `${base}/v1/rooms/${key}/backups`;
+    answer = json(200, http.roomBackups);
+    expect(await listBackups(base, key, 'access')).toEqual(http.roomBackups);
+    answer = json(201, http.manualBackup);
+    expect(await takeBackup(base, key, 'access')).toEqual(http.manualBackup);
+    answer = new Response(null, { status: 204 });
+    await deleteBackup(base, key, id, 'access');
+    answer = json(201, http.restoreRoomResponse);
+    expect(await restoreBackup(base, key, id, http.restoreRoomRequest.name, 'access')).toEqual(
+      http.restoreRoomResponse
+    );
+    expect(sent).toEqual([
+      { url: path, method: 'GET', body: null, authorization: 'Bearer access' },
+      { url: path, method: 'POST', body: null, authorization: 'Bearer access' },
+      { url: `${path}/${id}`, method: 'DELETE', body: null, authorization: 'Bearer access' },
+      { url: `${path}/${id}/restore`, method: 'POST', body: http.restoreRoomRequest, authorization: 'Bearer access' },
+    ]);
+  });
+
+  it('rejects invalid backup responses and keeps refusals from the server', async () => {
+    const base = 'https://rooms.example';
+    answer = json(200, { ...http.roomBackups, backups: [{ ...http.manualBackup, kind: 'unknown' }] });
+    await expect(listBackups(base, 'room', null)).rejects.toMatchObject({ code: 'bad-response' });
+    const autoFailure = { at: 1_765_000_000_000, reason: 'too-large' };
+    answer = json(200, { ...http.roomBackups, autoFailure });
+    expect(await listBackups(base, 'room', null)).toEqual({ ...http.roomBackups, autoFailure });
+    answer = json(200, { ...http.roomBackups, autoFailure: { at: 1, reason: 'unknown' } });
+    await expect(listBackups(base, 'room', null)).rejects.toMatchObject({ code: 'bad-response' });
+    answer = json(201, { ...http.manualBackup, bytes: -1 });
+    await expect(takeBackup(base, 'room', 'access')).rejects.toMatchObject({ code: 'bad-response' });
+    answer = json(409, { error: 'owned-room-limit' });
+    await expect(restoreBackup(base, 'room', 'backup', 'new', 'access')).rejects.toMatchObject({
+      code: 'owned-room-limit',
     });
   });
 

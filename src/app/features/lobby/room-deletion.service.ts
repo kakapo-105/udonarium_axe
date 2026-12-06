@@ -10,13 +10,14 @@ export interface DeletableRoom {
   roomKey: string;
   name: string;
   id: string;
+  owned?: boolean;
 }
 
 /**
  * How asking to delete a room ended: deleted, thought better of, already gone, refused because
  * the reader is no GM of it, or failed some other way.
  */
-export type RoomDeletionOutcome = 'deleted' | 'cancelled' | 'gone' | 'not-game-master' | 'failed';
+export type RoomDeletionOutcome = 'deleted' | 'cancelled' | 'gone' | 'not-game-master' | 'backup-in-use' | 'failed';
 
 /** The message to show for an outcome; none when the reader cancelled. */
 export function roomDeletionMessageKey(outcome: RoomDeletionOutcome): string | null {
@@ -27,6 +28,8 @@ export function roomDeletionMessageKey(outcome: RoomDeletionOutcome): string | n
       return 'feature.lobby.deleteRoom.gone';
     case 'not-game-master':
       return 'feature.lobby.deleteRoom.notGameMaster';
+    case 'backup-in-use':
+      return 'feature.lobby.backups.inUse';
     case 'failed':
       return 'feature.lobby.deleteRoom.failed';
     case 'cancelled':
@@ -47,7 +50,10 @@ export class RoomDeletionService {
   async delete(room: DeletableRoom): Promise<RoomDeletionOutcome> {
     const sure = await this.confirm.ask({
       title: this.t('feature.lobby.deleteRoom.confirmTitle'),
-      message: this.t('feature.lobby.deleteRoom.confirmMessage', { name: `${room.name}/${room.id}` }),
+      message: this.t(
+        room.owned ? 'feature.lobby.deleteRoom.confirmOwnedMessage' : 'feature.lobby.deleteRoom.confirmMessage',
+        { name: `${room.name}/${room.id}` }
+      ),
       okLabel: this.t('feature.lobby.deleteRoom.confirmOk'),
       danger: true,
     });
@@ -58,6 +64,7 @@ export class RoomDeletionService {
     } catch (e) {
       if (e instanceof ServerRoomApiError && e.code === 'room-not-found') return 'gone';
       if (e instanceof ServerRoomApiError && e.code === 'not-game-master') return 'not-game-master';
+      if (e instanceof ServerRoomApiError && e.code === 'backup-in-use') return 'backup-in-use';
       Logger.warn('[RoomDeletion] the room could not be deleted', e);
       return 'failed';
     }

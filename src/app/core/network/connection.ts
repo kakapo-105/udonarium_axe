@@ -6,6 +6,8 @@ import {
   AssetUploadPolicy,
   CreateRoomResponse,
   InviteMessage,
+  RoomBackup,
+  RoomBackupsResponse,
   RoomStorageStatus,
   ServerRole,
 } from '@axe/core/network/server/server-protocol';
@@ -132,6 +134,10 @@ export interface Connection {
   /** Asks the room server for a fresh asset token, for one it turned down, and gives the access then. */
   refreshAssetAccess?(): Promise<AssetAccess | null>;
   deleteRoom?(roomKey: string): Promise<void>;
+  listBackups?(roomKey: string): Promise<RoomBackupsResponse>;
+  takeBackup?(roomKey: string): Promise<RoomBackup>;
+  deleteBackup?(roomKey: string, id: string): Promise<void>;
+  restoreBackup?(roomKey: string, id: string, name: string): Promise<CreateRoomResponse>;
   /** The contact a room server's operator gives those it turned away, or null where none is given. */
   operatorContact?(): Promise<string | null>;
   /** Takes a seat let out of its room for the page left alone back in, when its reader asks. */

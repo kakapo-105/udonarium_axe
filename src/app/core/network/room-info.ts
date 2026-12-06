@@ -3,6 +3,7 @@ import { PeerContext } from '@axe/core/network/peer-context';
 export interface IRoomInfo {
   readonly persistent?: boolean;
   readonly owned?: boolean;
+  readonly restoreStatus?: 'restoring' | 'failed';
   readonly id: string;
   readonly name: string;
   readonly hasPassword: boolean;

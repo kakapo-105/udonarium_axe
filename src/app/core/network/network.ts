@@ -12,6 +12,8 @@ import { IRoomInfo } from '@axe/core/network/room-info';
 import {
   CreateRoomResponse,
   InviteMessage,
+  RoomBackup,
+  RoomBackupsResponse,
   RoomStorageStatus,
   ServerRole,
 } from '@axe/core/network/server/server-protocol';
@@ -582,6 +584,32 @@ export class Network {
   deleteRoom(roomKey: string): Promise<void> {
     if (!this.connection?.deleteRoom) return Promise.reject(new Error('rooms are not deleted on this transport'));
     return this.connection.deleteRoom(roomKey);
+  }
+
+  listBackups(roomKey: string): Promise<RoomBackupsResponse> {
+    return (
+      this.connection?.listBackups?.(roomKey) ?? Promise.reject(new Error('backups are unavailable on this transport'))
+    );
+  }
+
+  takeBackup(roomKey: string): Promise<RoomBackup> {
+    return (
+      this.connection?.takeBackup?.(roomKey) ?? Promise.reject(new Error('backups are unavailable on this transport'))
+    );
+  }
+
+  deleteBackup(roomKey: string, id: string): Promise<void> {
+    return (
+      this.connection?.deleteBackup?.(roomKey, id) ??
+      Promise.reject(new Error('backups are unavailable on this transport'))
+    );
+  }
+
+  restoreBackup(roomKey: string, id: string, name: string): Promise<CreateRoomResponse> {
+    return (
+      this.connection?.restoreBackup?.(roomKey, id, name) ??
+      Promise.reject(new Error('backups are unavailable on this transport'))
+    );
   }
 
   /**

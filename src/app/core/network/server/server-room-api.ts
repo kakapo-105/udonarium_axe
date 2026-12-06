@@ -3,8 +3,12 @@ import { readOperatorContact } from '@axe/core/network/server/operator-contact';
 import {
   CreateRoomRequest,
   CreateRoomResponse,
+  isRoomBackup,
+  isRoomBackupsResponse,
   readRoom,
   readRoomList,
+  RoomBackup,
+  RoomBackupsResponse,
   RoomSummary,
 } from '@axe/core/network/server/server-protocol';
 
@@ -82,6 +86,10 @@ export async function createRoom(
     body: JSON.stringify(request),
   });
   if (!response.ok) return refusal(response);
+  return readCreatedRoom(response);
+}
+
+async function readCreatedRoom(response: Response): Promise<CreateRoomResponse> {
   const body = (await response.json().catch(() => null)) as Partial<CreateRoomResponse> | null;
   if (typeof body?.roomKey !== 'string' || typeof body?.roomId !== 'string') {
     throw new ServerRoomApiError(response.status, 'bad-response');
@@ -133,6 +141,63 @@ export async function deleteRoom(baseUrl: string, roomKey: string, accessToken: 
   if (!response.ok) return refusal(response);
 }
 
+const backupPath = (roomKey: string) => `/v1/rooms/${encodeURIComponent(roomKey)}/backups`;
+
+async function backupRequest(baseUrl: string, path: string, accessToken: string | null, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  const response = await fetch(apiUrl(baseUrl, path), { ...init, headers });
+  if (!response.ok) return refusal(response);
+  return response;
+}
+
+export async function listBackups(
+  baseUrl: string,
+  roomKey: string,
+  accessToken: string | null
+): Promise<RoomBackupsResponse> {
+  const response = await backupRequest(baseUrl, backupPath(roomKey), accessToken);
+  const body: unknown = await response.json().catch(() => null);
+  if (!isRoomBackupsResponse(body)) throw new ServerRoomApiError(response.status, 'bad-response');
+  return body;
+}
+
+export async function takeBackup(baseUrl: string, roomKey: string, accessToken: string | null): Promise<RoomBackup> {
+  const response = await backupRequest(baseUrl, backupPath(roomKey), accessToken, { method: 'POST' });
+  const body: unknown = await response.json().catch(() => null);
+  if (!isRoomBackup(body)) throw new ServerRoomApiError(response.status, 'bad-response');
+  return body;
+}
+
+export async function deleteBackup(
+  baseUrl: string,
+  roomKey: string,
+  id: string,
+  accessToken: string | null
+): Promise<void> {
+  await backupRequest(baseUrl, `${backupPath(roomKey)}/${encodeURIComponent(id)}`, accessToken, { method: 'DELETE' });
+}
+
+export async function restoreBackup(
+  baseUrl: string,
+  roomKey: string,
+  id: string,
+  name: string,
+  accessToken: string | null
+): Promise<CreateRoomResponse> {
+  const response = await backupRequest(
+    baseUrl,
+    `${backupPath(roomKey)}/${encodeURIComponent(id)}/restore`,
+    accessToken,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }
+  );
+  return readCreatedRoom(response);
+}
+
 /** The address of a room's WebSocket, on the host of the API. */
 export function roomSocketUrl(baseUrl: string, roomKey: string): string {
   const url = new URL(apiUrl(baseUrl, `/v1/rooms/${encodeURIComponent(roomKey)}/ws`));
@@ -152,6 +217,7 @@ export function roomInfoOf(summary: RoomSummary): IRoomInfo {
     deletable: summary.deletable === true,
     ...(summary.persistent ? { persistent: true } : {}),
     ...(summary.owned ? { owned: true } : {}),
+    ...(summary.restoreStatus ? { restoreStatus: summary.restoreStatus } : {}),
     filterByPassword: () => [],
   };
 }

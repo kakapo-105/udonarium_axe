@@ -50,6 +50,16 @@ describe('RoomDeletionService', () => {
     );
   });
 
+  it('warns that deleting an owned room also deletes its backups', async () => {
+    const t = TestBed.inject(TRANSLATE_FN);
+    await service.delete({ ...room, owned: true });
+    expect(ask).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: t('feature.lobby.deleteRoom.confirmOwnedMessage', { name: `${room.name}/${room.id}` }),
+      })
+    );
+  });
+
   it('deletes the room by its key once the reader agrees', async () => {
     expect(await service.delete(room)).toBe('deleted');
 

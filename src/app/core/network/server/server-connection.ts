@@ -61,14 +61,18 @@ import {
 } from '@axe/core/network/server/server-protocol';
 import {
   createRoom,
+  deleteBackup,
   deleteRoom,
   fetchOperatorContact,
   findRoom,
   isBanned,
+  listBackups,
   listRooms,
+  restoreBackup,
   roomInfoOf,
   roomSocketUrl,
   ServerRoomApiError,
+  takeBackup,
 } from '@axe/core/network/server/server-room-api';
 import { AccessTokenRenewal, AssetTokenRenewal } from '@axe/core/network/server/token-renewal';
 import { WrittenDeletions } from '@axe/core/network/server/written-deletions';
@@ -497,6 +501,22 @@ export class ServerConnection implements Connection {
   }
 
   /** Deletes a room on the server as whoever is logged in, which only a GM of the room may. */
+  listBackups(roomKey: string) {
+    return this.asLoggedIn((token) => listBackups(this.baseUrl, roomKey, token));
+  }
+
+  takeBackup(roomKey: string) {
+    return this.asLoggedIn((token) => takeBackup(this.baseUrl, roomKey, token));
+  }
+
+  deleteBackup(roomKey: string, id: string) {
+    return this.asLoggedIn((token) => deleteBackup(this.baseUrl, roomKey, id, token));
+  }
+
+  restoreBackup(roomKey: string, id: string, name: string) {
+    return this.asLoggedIn((token) => restoreBackup(this.baseUrl, roomKey, id, name, token));
+  }
+
   deleteRoom(roomKey: string): Promise<void> {
     return this.asLoggedIn((accessToken) => deleteRoom(this.baseUrl, roomKey, accessToken));
   }

@@ -18,6 +18,7 @@ import {
   PasswordCheckComponent,
   type PasswordCheckOptions,
 } from '@axe/features/lobby/password-check/password-check.component';
+import { RoomBackupsComponent, RoomBackupsOptions } from '@axe/features/lobby/room-backups/room-backups.component';
 import { roomDeletionMessageKey, RoomDeletionService } from '@axe/features/lobby/room-deletion.service';
 import { RoomJoinService } from '@axe/features/lobby/room-join.service';
 import { RoomSettingComponent } from '@axe/features/lobby/room-setting/room-setting.component';
@@ -87,6 +88,7 @@ export class LobbyComponent {
 
   /** Whether a room is being deleted from the list, which holds the other delete buttons back. */
   readonly isDeleting = signal(false);
+  protected readonly restoreNotice = signal('');
 
   /** What became of the last room deleted from the list; empty until one is. */
   protected readonly deletionNotice = signal('');
@@ -280,7 +282,7 @@ export class LobbyComponent {
    * checks the password as the room is joined, so a wrong one ends the join rather than the dialog.
    */
   async connectServer(room: IRoomInfo) {
-    if (this.isJoining()) return;
+    if (this.isJoining() || room.restoreStatus) return;
     this.isJoining.set(true);
     let isJoinStarted = false;
     try {
@@ -319,12 +321,30 @@ export class LobbyComponent {
     this.isDeleting.set(true);
     this.deletionNotice.set('');
     try {
-      const outcome = await this.roomDeletion.delete({ roomKey, name: row.roomName, id: row.info.id });
+      const outcome = await this.roomDeletion.delete({
+        roomKey,
+        name: row.roomName,
+        id: row.info.id,
+        ...(row.info.owned ? { owned: true } : {}),
+      });
       if (outcome === 'deleted' || outcome === 'gone') await this.reload();
       const key = roomDeletionMessageKey(outcome);
       if (key) this.deletionNotice.set(this.t(key));
     } finally {
       this.isDeleting.set(false);
+    }
+  }
+
+  async showBackups(row: ListedRoom): Promise<void> {
+    if (!row.info.owned || !row.info.roomKey || row.info.restoreStatus) return;
+    const options: RoomBackupsOptions = { roomKey: row.info.roomKey, name: row.roomName };
+    const restored = await this.modalService.open<{ roomId: string; name: string } | null>(
+      RoomBackupsComponent,
+      options
+    );
+    if (restored) {
+      await this.reload();
+      this.restoreNotice.set(this.t('feature.lobby.backups.created', { name: restored.name, id: restored.roomId }));
     }
   }
 

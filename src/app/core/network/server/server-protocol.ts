@@ -479,7 +479,36 @@ export interface CreateRoomResponse {
   roomId: string;
 }
 
+export type BackupKind = 'auto' | 'manual';
+
+export interface RoomBackup {
+  id: string;
+  takenAt: number;
+  kind: BackupKind;
+  bytes: number;
+}
+
+export interface RoomBackupsResponse {
+  backups: RoomBackup[];
+  bytes: number;
+  retiredBytes: number;
+  /** The last automatic backup that failed, until one succeeds again. */
+  autoFailure?: BackupFailure;
+}
+
+export interface BackupFailure {
+  at: number;
+  reason: 'too-large' | 'error';
+}
+
+const isBackupFailure = (value: unknown): value is BackupFailure =>
+  isRecord(value) &&
+  typeof value['at'] === 'number' &&
+  Number.isSafeInteger(value['at']) &&
+  (value['reason'] === 'too-large' || value['reason'] === 'error');
+
 export interface RoomSummary {
+  restoreStatus?: 'restoring' | 'failed';
   persistent?: boolean;
   owned?: boolean;
   roomKey: string;
@@ -779,7 +808,38 @@ function isRoomSummary(room: unknown): room is RoomSummary {
     typeof room['members'] === 'number' &&
     (room['persistent'] === undefined || typeof room['persistent'] === 'boolean') &&
     (room['owned'] === undefined || typeof room['owned'] === 'boolean') &&
+    (room['restoreStatus'] === undefined ||
+      room['restoreStatus'] === 'restoring' ||
+      room['restoreStatus'] === 'failed') &&
     (room['deletable'] === undefined || typeof room['deletable'] === 'boolean')
+  );
+}
+
+function isByteCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function isRoomBackup(value: unknown): value is RoomBackup {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    /^[a-f0-9]{32}$/.test(value['id']) &&
+    isByteCount(value['takenAt']) &&
+    value['takenAt'] <= 8.64e15 &&
+    (value['kind'] === 'auto' || value['kind'] === 'manual') &&
+    isByteCount(value['bytes'])
+  );
+}
+
+export function isRoomBackupsResponse(value: unknown): value is RoomBackupsResponse {
+  return (
+    isRecord(value) &&
+    isByteCount(value['bytes']) &&
+    isByteCount(value['retiredBytes']) &&
+    value['retiredBytes'] <= value['bytes'] &&
+    Array.isArray(value['backups']) &&
+    value['backups'].every(isRoomBackup) &&
+    (value['autoFailure'] === undefined || isBackupFailure(value['autoFailure']))
   );
 }
 

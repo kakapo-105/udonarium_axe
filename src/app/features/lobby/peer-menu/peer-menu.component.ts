@@ -444,7 +444,13 @@ export class PeerMenuComponent {
     this.roomDeletionFailure.set('');
     try {
       const { roomName, roomId } = Network.instance.peerContext;
-      const outcome = await this.roomDeletion.delete({ roomKey, name: roomName, id: roomId });
+      const info = await Network.instance.findRoom(roomKey).catch(() => null);
+      const outcome = await this.roomDeletion.delete({
+        roomKey,
+        name: roomName,
+        id: roomId,
+        ...(info?.owned ? { owned: true } : {}),
+      });
       const key = outcome === 'deleted' ? null : roomDeletionMessageKey(outcome);
       if (key) this.roomDeletionFailure.set(this.t(key));
     } finally {

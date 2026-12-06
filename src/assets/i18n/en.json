@@ -4349,8 +4349,50 @@
         "roomServerDeleted": "The room's GM or the room server's operator deleted the room",
         "roomServerBanned": "The room server's operator has blocked this account or connection, so you cannot be in the room."
       },
+      "backups": {
+        "autoFailure": {
+          "too-large": "The automatic backup at {{ time }} could not be taken because the table is too large. Keep saving it as a ZIP.",
+          "error": "The automatic backup at {{ time }} failed. It will be tried again later."
+        },
+        "button": "Backups",
+        "title": "Backups for “{{name}}”",
+        "take": "Back up now",
+        "total": "Total backup size {{bytes}} B",
+        "working": "Working…",
+        "empty": "There are no backups.",
+        "kind": {
+          "auto": "Automatic",
+          "manual": "Manual"
+        },
+        "restore": "Restore this point as a new room",
+        "restoreAt": "Restore the {{time}} backup",
+        "delete": "Delete",
+        "deleteConfirm": "Delete this backup?",
+        "roomName": "New room name",
+        "cancel": "Cancel",
+        "nameSuffix": " (restored from {{time}})",
+        "created": "Started restoring into “{{name}} / {{id}}”.",
+        "status": {
+          "restoring": "Restoring",
+          "failed": "Restore failed"
+        },
+        "manualLimit": "The manual backup limit has been reached. Delete a backup first.",
+        "backupGone": "The backup could not be found.",
+        "tooLarge": "The table is too large to back up.",
+        "inUse": "A room is being restored from this backup. You can delete it after the restore finishes.",
+        "roomLimit": "You can own up to 10 rooms. Delete a room first.",
+        "roomGone": "The original room could not be found.",
+        "restoring": "Backups are unavailable while this room is being restored.",
+        "unavailable": "This server does not offer backups.",
+        "loginRequired": "Sign in to continue.",
+        "forbidden": "You do not have permission to manage this room’s backups.",
+        "rateLimited": "Too many requests. Wait briefly and try again.",
+        "paused": "The server has paused room creation.",
+        "failed": "The backup operation failed."
+      },
       "deleteRoom": {
         "confirmTitle": "Delete room",
+        "confirmOwnedMessage": "Delete “{{name}}”? Everyone will leave, and the saved table, pictures, sounds and backups will be permanently deleted.",
         "confirmMessage": "Delete “{{name}}”? Everyone in it will leave, and the table kept on the server will be gone, along with the pictures and sounds put up to the room. This cannot be undone. (The table on each screen stays as it is.)",
         "confirmOk": "Delete",
         "deleted": "Deleted the room",
