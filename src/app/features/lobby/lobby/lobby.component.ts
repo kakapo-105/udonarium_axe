@@ -29,6 +29,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 
 /** How long the list of rooms may take to arrive before the lobby says it could not be read. */
 const ROOM_LIST_TIMEOUT_MS = 15_000;
+/** How often the list is fetched again while a room in it is still being restored. */
 const RESTORE_POLL_MS = 3_000;
 
 /** The headings over the list of rooms, in column order; the last column, of buttons, has none. */
@@ -132,6 +133,10 @@ export class LobbyComponent {
     return Network.instance.peerIds.length > 0;
   });
 
+  /**
+   * The list entry for the room this seat is in, when the account owns it and so may manage its
+   * backups from inside it. Undefined elsewhere, or until the list has arrived.
+   */
   protected readonly currentBackupRoom = computed(() => {
     if (!this.canListOwned() || !this.isConnected()) return undefined;
     const roomKey = Network.instance.roomKey;
@@ -194,9 +199,8 @@ export class LobbyComponent {
   /**
    * Fetches the open rooms and lists them sorted, with a hint underneath.
    *
-   * The list is emptied while it loads, except during automatic restore checks. The fetch gives up
-   * after 15 seconds, and a failure is shown
-   * as the hint. Once reaching the network has been given up on, nothing is fetched, and the hint says
+   * The list is emptied while it loads, except when fetched again to see whether a restore has
+   * finished. The fetch gives up after 15 seconds, and a failure is shown as the hint. Once reaching the network has been given up on, nothing is fetched, and the hint says
    * so and to reload the page, which is the way back. Nor is anything fetched while the SkyWay
    * connection the list comes through is still opening, which the hint says rather than that there
    * are no rooms; the list is fetched again as it opens.
@@ -259,6 +263,7 @@ export class LobbyComponent {
     }
   }
 
+  /** Fetches the list again in a few seconds while a room in it is still being restored on the server. */
   private scheduleRestorePoll(): void {
     if (
       Network.instance.transport !== 'server' ||
@@ -378,6 +383,7 @@ export class LobbyComponent {
     }
   }
 
+  /** The key of a list entry's room when the account owns it and its backups can be opened, else null. */
   protected backupRoomKey(row: ListedRoom): string | null {
     return row.info.owned && !row.info.restoreStatus ? row.info.roomKey || null : null;
   }
