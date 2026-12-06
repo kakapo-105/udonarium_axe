@@ -4175,6 +4175,24 @@
       }
     },
     "lobby": {
+      "roomSave": {
+        "pending": "保存中…",
+        "saved": "保存済み {{ time }}",
+        "offline": "未接続",
+        "unknown": "保存状況不明",
+        "failed": "保存に失敗",
+        "tableFailed": "卓の変更の一部を保存できませんでした。",
+        "acknowledge": "確認した",
+        "uploadFailed": "保存できなかったアセット",
+        "retry": "再試行",
+        "uploadReason": {
+          "failed": "通信またはサーバーのエラー",
+          "refused": "サーバーがファイルを受け付けませんでした",
+          "full": "部屋の保存容量がいっぱいです",
+          "blocked": "運営者がこのファイルのアップロードを禁止しています",
+          "paused": "運営者がアップロードを一時停止しています"
+        }
+      },
       "peerMenu": {
         "changeIcon": "アイコンを変更する",
         "nickname": "ニックネーム",

@@ -298,7 +298,7 @@ export class AssetHttpStore {
           if (head.status === 451) return 'blocked';
           // Only a store that lacks the bytes is sent them; one that asked for fewer requests, or failed,
           // is asked again later rather than sent the whole of them now.
-          if (head.status !== 404) return 'failed';
+          if (head.status !== 404) return REFUSED_STATUSES.has(head.status) ? 'refused' : 'failed';
           if (!options.probe && Date.now() < this.stopHeldUntil) {
             heldForStop = true;
             return 'paused';
@@ -382,7 +382,7 @@ export class AssetHttpStore {
     // bytes that would come later are given up on, to be tried again with a fresh ticket.
     const deadline = ticket.upload.expiresAt - (this.access?.()?.clockOffset ?? 0);
     const put = await this.sendBytes(ticket.upload.url, blob, ticket.upload.headers, deadline);
-    if (!put.ok) return 'failed';
+    if (!put.ok) return put.status === 413 || put.status === 415 ? 'refused' : 'failed';
     return await this.answerOf(
       await this.authorized((access) =>
         this.post(`${this.urlOf(access, identifier)}/uploads/complete`, access, { ticket: ticket.ticket })

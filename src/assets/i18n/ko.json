@@ -4175,6 +4175,24 @@
       }
     },
     "lobby": {
+      "roomSave": {
+        "pending": "저장 중…",
+        "saved": "저장됨 {{ time }}",
+        "offline": "연결 끊김",
+        "unknown": "저장 상태 알 수 없음",
+        "failed": "저장 실패",
+        "tableFailed": "테이블의 변경 사항 일부를 저장하지 못했습니다.",
+        "acknowledge": "확인",
+        "uploadFailed": "저장하지 못한 에셋",
+        "retry": "다시 시도",
+        "uploadReason": {
+          "failed": "네트워크 또는 서버 오류",
+          "refused": "서버가 이 파일을 거부했습니다",
+          "full": "방의 저장 공간이 가득 찼습니다",
+          "blocked": "운영자가 이 파일을 차단했습니다",
+          "paused": "운영자가 업로드를 일시 중지했습니다"
+        }
+      },
       "peerMenu": {
         "changeIcon": "아이콘 변경",
         "nickname": "닉네임",

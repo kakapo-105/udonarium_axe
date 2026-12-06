@@ -1,7 +1,8 @@
 import { fileResourceUpdated$ } from '@axe/core/event/domain-events';
+import { EventChannel } from '@axe/core/event/event-channel';
 import { Network } from '@axe/core/network/network';
 import { networkSend } from '@axe/core/network/network-messaging';
-import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
+import { AssetHttpStore, AssetUploadResult } from '@axe/core/storage/asset-http-store';
 import {
   ASSET_LAST_TRY_DELAY_MS,
   ASSET_PAUSE_RETRY_MS,
@@ -10,6 +11,10 @@ import {
   receivedUploadTurnMs,
 } from '@axe/core/storage/asset-retries';
 import { CatalogSendSchedule } from '@axe/core/storage/catalog-send-schedule';
+
+export type AssetUploadFailure = Exclude<AssetUploadResult, 'stored' | 'exists'>;
+
+export const assetUploadsUpdated$ = new EventChannel<void>();
 
 /** One entry of the catalogue a seat names what it holds by. */
 export type CatalogItem = {
@@ -96,6 +101,7 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
   private readonly missedUploads = new Set<string>();
   /** What failed to go up as often as it may be tried, left for the seat's next chance. */
   private readonly gaveUp = new Set<string>();
+  private readonly uploadFailures = new Map<string, { roomKey: string | null; reason: AssetUploadFailure }>();
   /** What was made on this seat and is on its way up, whose adder the room is told of once it may be named. */
   private readonly addedUnnamed = new Set<string>();
   /** What has been given its one last try in the room the seat is in, and the timers for those to come. */
@@ -221,10 +227,12 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
     this.uploadRetries.clear();
     this.missedUploads.clear();
     this.gaveUp.clear();
+    this.uploadFailures.clear();
     this.clearLastTries();
     this.pausedUploads.clear();
     this.stopPausedRetry();
     for (const file of this.files) this.uploadToAssetStore(file);
+    assetUploadsUpdated$.emit();
   }
 
   /**
@@ -301,15 +309,20 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
     const store = AssetHttpStore.instance;
     const blob = file.blob;
     if (file.state !== this.kind.complete || !blob || this.kind.keptHome?.(file.identifier)) return;
+    if (!AssetHttpStore.isAssetId(file.identifier) || this.uploading.has(file.identifier)) return;
     if (!store.isEnabled) {
-      if (store.isConfigured && AssetHttpStore.isAssetId(file.identifier)) this.missedUploads.add(file.identifier);
+      if (store.isConfigured) {
+        this.missedUploads.add(file.identifier);
+        assetUploadsUpdated$.emit();
+      }
       return;
     }
-    if (!AssetHttpStore.isAssetId(file.identifier) || this.uploading.has(file.identifier)) return;
     const { identifier } = file;
     const requestedIn = Network.roomKey;
-    let wentUpElsewhere = false;
+    const requestedAsGuest = Network.serverRole === 'guest';
+    let checkOtherRoom = false;
     this.uploading.add(identifier);
+    assetUploadsUpdated$.emit();
     void store
       .upload(identifier, blob, file.name, { first, probe })
       .then((result) => {
@@ -317,13 +330,23 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
           if (result === 'stored' || result === 'exists') this.onUploadedWhileRemoved(identifier);
           return;
         }
+        const roomKey = Network.roomKey;
+        if (roomKey !== requestedIn) {
+          if (result === 'failed') {
+            this.uploadRetries.forget(identifier);
+            this.uploadRetries.schedule(identifier, () => this.retryUpload(identifier, roomKey));
+          } else {
+            checkOtherRoom = true;
+          }
+          return;
+        }
         if (result === 'failed' && !store.isEnabled && store.isConfigured) {
           this.uploadRetries.forget(identifier);
           this.missedUploads.add(identifier);
           return;
         }
-        const roomKey = Network.roomKey;
         if (result === 'paused' || result === 'blocked') {
+          if (!requestedAsGuest) this.uploadFailures.set(identifier, { roomKey, reason: result });
           this.uploadRetries.forget(identifier);
           this.gaveUp.delete(identifier);
           if (result === 'blocked') {
@@ -337,22 +360,25 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
         if (result === 'failed') {
           if (!this.uploadRetries.schedule(identifier, () => this.retryUpload(identifier, roomKey))) {
             this.giveUp(identifier, roomKey);
+            if (!requestedAsGuest) this.uploadFailures.set(identifier, { roomKey, reason: result });
             this.tellAdded(identifier);
           }
         } else {
           this.tellAdded(identifier);
           this.uploadRetries.forget(identifier);
           this.gaveUp.delete(identifier);
+          if (result === 'stored' || result === 'exists') this.uploadFailures.delete(identifier);
+          else if (!requestedAsGuest) this.uploadFailures.set(identifier, { roomKey, reason: result });
         }
         if (result === 'stored') this.resumePaused();
-        wentUpElsewhere = (result === 'stored' || result === 'exists') && roomKey !== requestedIn;
       })
       .finally(() => {
         this.uploading.delete(identifier);
         if (this.upAgain.delete(identifier)) this.putUpAgain(identifier);
         if (this.pausedUploads.size > 0) this.retryPausedLater(Network.roomKey);
         this.catalogSchedule.whenQuiet(100);
-        if (wentUpElsewhere) this.putUpHeld(identifier);
+        if (checkOtherRoom) this.putUpHeld(identifier);
+        assetUploadsUpdated$.emit();
       });
   }
 
@@ -457,7 +483,12 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
   /** Tries a failed upload again, while the seat is still a GM or a PL in the room it failed for. */
   private retryUpload(identifier: string, roomKey: string | null, probe = false): void {
     const role = Network.serverRole;
-    if (Network.roomKey !== roomKey || (role !== 'gm' && role !== 'pl')) return;
+    if (Network.roomKey !== roomKey) return;
+    if (role !== 'gm' && role !== 'pl') {
+      if (roomKey && role !== 'guest') this.missedUploads.add(identifier);
+      assetUploadsUpdated$.emit();
+      return;
+    }
     const file = this.hash[identifier];
     if (file) this.uploadToAssetStore(file, false, probe);
   }
@@ -478,11 +509,14 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
    */
   forgetUploaded(identifiers: readonly string[]): void {
     for (const identifier of identifiers) this.forgetUpload(identifier);
+    assetUploadsUpdated$.emit();
   }
 
   /** Stops counting one as still to go up. */
   private forgetUpload(identifier: string): void {
     this.gaveUp.delete(identifier);
+    this.uploadFailures.delete(identifier);
+    this.uploadRetries.cancel(identifier);
     this.missedUploads.delete(identifier);
     this.pausedUploads.delete(identifier);
     const lastTry = this.lastTries.get(identifier);
@@ -503,7 +537,6 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
     const timer = setTimeout(() => {
       this.lastTries.set(identifier, null);
       if (!this.gaveUp.has(identifier)) return;
-      this.gaveUp.delete(identifier);
       this.retryUpload(identifier, roomKey);
     }, ASSET_LAST_TRY_DELAY_MS);
     this.lastTries.set(identifier, timer);
@@ -518,6 +551,7 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
   delete(identifier: string): boolean {
     this.forgetUpload(identifier);
     this.barred.delete(identifier);
+    assetUploadsUpdated$.emit();
     const file = this.hash[identifier];
     if (file) {
       file.destroy();
@@ -525,6 +559,33 @@ export class SharedAssetStorage<F extends SharedAssetFile<C>, C extends SharedAs
       return true;
     }
     return false;
+  }
+
+  get failedUploads(): { identifier: string; name: string; reason: AssetUploadFailure; retrying: boolean }[] {
+    const roomKey = Network.roomKey;
+    return Array.from(this.uploadFailures).flatMap(([identifier, failure]) => {
+      const file = this.hash[identifier];
+      return file && failure.roomKey === roomKey
+        ? [
+            {
+              identifier,
+              name: file.name || identifier,
+              reason: failure.reason,
+              retrying: this.uploading.has(identifier),
+            },
+          ]
+        : [];
+    });
+  }
+
+  retryFailedUpload(identifier: string): void {
+    const failure = this.uploadFailures.get(identifier);
+    const roomKey = Network.roomKey;
+    const role = Network.serverRole;
+    if (!failure || failure.roomKey !== roomKey || (role !== 'gm' && role !== 'pl')) return;
+    if (!AssetHttpStore.instance.isEnabled || this.uploading.has(identifier)) return;
+    this.forgetUpload(identifier);
+    this.retryUpload(identifier, roomKey, failure.reason === 'paused');
   }
 
   /** The one held under this identifier, or null when this seat has never heard of it. */

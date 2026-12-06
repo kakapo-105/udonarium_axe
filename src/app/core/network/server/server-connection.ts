@@ -4,6 +4,7 @@ import {
   AssetAccess,
   Connection,
   ConnectionCallback,
+  roomStorageUpdated$,
   ServerCredentials,
   ServerCredentialSource,
 } from '@axe/core/network/connection';
@@ -49,7 +50,9 @@ import {
   Member,
   PONG,
   readAssetUploadPolicy,
+  readRoomStorageStatus,
   readServerMessage,
+  RoomStorageStatus,
   SeenMessage,
   seenRequest,
   ServerMessage,
@@ -193,6 +196,21 @@ export class ServerConnection implements Connection {
 
   private socket: WebSocket | null = null;
   private welcomed = false;
+  private storageStatus: RoomStorageStatus | null = null;
+
+  get roomStorage(): RoomStorageStatus | null {
+    return this.storageStatus;
+  }
+
+  get roomStorageConnected(): boolean {
+    return this.welcomed;
+  }
+
+  get hasUnsentRoomChanges(): boolean {
+    return this.held.some(({ events }) =>
+      events.some(({ eventName }) => eventName === CHANGE || eventName === DELETION || eventName === COMING_BACK)
+    );
+  }
   private everWelcomed = false;
   /** Whether the server closed the link asking the seat to come back on another. */
   private askedBack = false;
@@ -338,6 +356,8 @@ export class ServerConnection implements Connection {
     this.stopped = true;
     this.teardown();
     this.me.isOpen = false;
+    this.room = null;
+    this.storageStatus = null;
     this.members.clear();
     this.heard.clear();
     this.heardAnsweredAt = null;
@@ -353,6 +373,7 @@ export class ServerConnection implements Connection {
     this.teardown();
     // A page left for the cache may be shown again, and then sends what it would have held.
     this.held = kept;
+    roomStorageUpdated$.emit();
   }
 
   /** Comes back after leaveImmediately, when the page stayed after all, saying the link went meanwhile. */
@@ -393,6 +414,7 @@ export class ServerConnection implements Connection {
     const events = data as EventContext[];
     if (!this.welcomed) {
       this.hold(events, sendTo);
+      roomStorageUpdated$.emit();
       return;
     }
     const last = this.outbound.at(-1);
@@ -539,7 +561,7 @@ export class ServerConnection implements Connection {
       if (socket !== this.socket) return;
       if (typeof event.data !== 'string') {
         this.heartbeat.heard();
-        this.receive(new Uint8Array(event.data as ArrayBuffer));
+        this.receive(socket, new Uint8Array(event.data as ArrayBuffer));
         return;
       }
       if (event.data !== PONG) {
@@ -597,12 +619,13 @@ export class ServerConnection implements Connection {
     );
   }
 
-  private receive(bytes: Uint8Array): void {
+  private receive(socket: WebSocket, bytes: Uint8Array): void {
     this.bandwidthUsage += bytes.byteLength;
     this.inbound = this.inbound.then(async () => {
       try {
         const message = readServerMessage(await decodeFrame(bytes));
         if (message) {
+          if ((message.type === 'storage' || message.type === 'welcome') && socket !== this.socket) return;
           this.handle(message);
         } else {
           Logger.warn('[ServerConnection] a frame of no known shape');
@@ -638,6 +661,12 @@ export class ServerConnection implements Connection {
         this.assetTokenRenewal.take(message.assetToken, message.expiresAt);
         this.takeRole(message.role, message.keptRole);
         return;
+      case 'storage':
+        if (this.welcomed) {
+          this.storageStatus = { state: message.state, savedAt: message.savedAt };
+          roomStorageUpdated$.emit();
+        }
+        return;
       case 'seen':
         this.takeSeen(message);
         return;
@@ -660,6 +689,7 @@ export class ServerConnection implements Connection {
 
   private welcome(message: WelcomeMessage): void {
     this.welcomed = true;
+    this.storageStatus = readRoomStorageStatus(message.storage);
     const cameBack = this.comingBack;
     this.comingBack = false;
     // A role changed while the link was down is told as any change is, once the seat is back.
@@ -703,6 +733,7 @@ export class ServerConnection implements Connection {
     this.held = [];
     for (const batch of held) this.send(batch.events, batch.to);
     if (this.accountSeat) this.accessTokenRenewal.start();
+    roomStorageUpdated$.emit();
   }
 
   /**
@@ -717,6 +748,7 @@ export class ServerConnection implements Connection {
     this.role = role;
     this.keptServerRole = kept;
     this.callback.onRoleChange?.(role);
+    roomStorageUpdated$.emit();
   }
 
   /** The room's pictures and sounds as this seat may reach them: the room and the token, while in it. */
@@ -842,6 +874,7 @@ export class ServerConnection implements Connection {
     this.assetTokenRenewal.stop();
     this.idleWatch.stop();
     this.keepUnsent();
+    roomStorageUpdated$.emit();
     if (askedBack && this.tryComingBack(wasWelcomed)) return;
     const wasComingBack = this.comingBack;
     this.comingBack = false;
@@ -963,6 +996,7 @@ export class ServerConnection implements Connection {
     this.me.isOpen = false;
     if (wasOpen) this.callback.onClose?.(this.me);
     this.rejectInviteWaiters(message);
+    roomStorageUpdated$.emit();
     this.callback.onError?.(this.me, code, message, null);
   }
 

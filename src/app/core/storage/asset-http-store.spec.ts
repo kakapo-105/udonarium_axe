@@ -119,6 +119,12 @@ describe('AssetHttpStore', () => {
       }
     );
 
+    it.each([403, 413, 415])('refuses an upload when its HEAD answers %i', async (status) => {
+      respond(new Response(null, { status }));
+      expect(await store.upload(id, new Blob([bytes]))).toBe('refused');
+      expect(callsOf()).toEqual([['HEAD', urlOf(id)]]);
+    });
+
     it.each([400, 403, 413, 415])('gives up for good on %i', async (status) => {
       respond(new Response(null, { status: 404 }), new Response('{}', { status }));
       expect(await store.upload(id, new Blob([bytes]))).toBe('refused');
@@ -552,6 +558,8 @@ describe('AssetHttpStore', () => {
       expect(await uploadWith(new Response('{}', { status: 500 }))).toBe('failed');
       expect(await uploadWith(ticketOf({ upload: { url: TARGET, method: 'POST' } }))).toBe('failed');
       expect(await uploadWith(ticketOf(), new Response(null, { status: 403 }))).toBe('failed');
+      expect(await uploadWith(ticketOf(), new Response(null, { status: 413 }))).toBe('refused');
+      expect(await uploadWith(ticketOf(), new Response(null, { status: 415 }))).toBe('refused');
       expect(
         await uploadWith(ticketOf(), new Response(null, { status: 200 }), new Response('{}', { status: 400 }))
       ).toBe('refused');

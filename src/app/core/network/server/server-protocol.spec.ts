@@ -26,6 +26,7 @@ import {
   readRoom,
   readRoomAssetList,
   readRoomList,
+  readRoomStorageStatus,
   readServerMessage,
   readUploadTicket,
   REPORT_TARGETS,
@@ -53,6 +54,23 @@ describe('the room server protocol, held to the server’s fixtures', () => {
 
   it('speaks the version of the contract it was copied from', () => {
     expect(PROTOCOL_VERSION).toBe(source.protocolVersion);
+  });
+
+  it.each([messages.server.storagePending, messages.server.storageSaved, messages.server.storageFailed])(
+    'reads storage state $state without changing the protocol version',
+    (message) => {
+      expect(readServerMessage(message)).toEqual(message);
+    }
+  );
+
+  it('rejects malformed storage frames and tolerates a legacy welcome', () => {
+    expect(readServerMessage({ type: 'storage', state: 'other', savedAt: null })).toBeNull();
+    expect(readServerMessage({ type: 'storage', state: 'saved' })).toBeNull();
+    expect(readServerMessage({ type: 'storage', state: 'saved', savedAt: Infinity })).toBeNull();
+    const { storage, ...welcome } = messages.server.welcome;
+    expect(readServerMessage(welcome)).toEqual(welcome);
+    expect(readRoomStorageStatus(storage)).toEqual(storage);
+    expect(readRoomStorageStatus(welcome)).toBeNull();
   });
 
   it('knows the events only the server sends, and every reason it refuses with', () => {
@@ -98,7 +116,7 @@ describe('the room server protocol, held to the server’s fixtures', () => {
   });
 
   it('reads the role the room keeps, and a welcome or asset token without it, as for a seat not logged in', () => {
-    const { keptRole: _kept, ...withoutKept } = messages.server.welcome;
+    const { keptRole: _kept, storage: _storage, ...withoutKept } = messages.server.welcome;
     const { keptRole: _tokenKept, ...tokenWithoutKept } = messages.server.assetToken;
 
     expect(readServerMessage(messages.server.welcome)).toMatchObject({ keptRole: 'pl' });
@@ -107,6 +125,7 @@ describe('the room server protocol, held to the server’s fixtures', () => {
     expect(readServerMessage(withoutKept)).toEqual(withoutKept);
     expect(readServerMessage(tokenWithoutKept)).toEqual(tokenWithoutKept);
     expect(readServerMessage({ ...messages.server.welcome, keptRole: 'king' })).toBeNull();
+    expect(readServerMessage({ ...messages.server.welcome, storage: 'future shape' })).not.toBeNull();
     expect(readServerMessage({ ...messages.server.assetToken, keptRole: 'king' })).toBeNull();
   });
 

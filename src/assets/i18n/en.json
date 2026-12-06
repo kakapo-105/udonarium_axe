@@ -4175,6 +4175,24 @@
       }
     },
     "lobby": {
+      "roomSave": {
+        "pending": "Saving…",
+        "saved": "Saved at {{ time }}",
+        "offline": "Disconnected",
+        "unknown": "Save status unknown",
+        "failed": "Save failed",
+        "tableFailed": "Some table changes could not be saved.",
+        "acknowledge": "Acknowledge",
+        "uploadFailed": "Assets that could not be saved",
+        "retry": "Retry",
+        "uploadReason": {
+          "failed": "Network or server error",
+          "refused": "The server refused this file",
+          "full": "The room’s storage is full",
+          "blocked": "The operator blocked this file",
+          "paused": "The operator paused uploads"
+        }
+      },
       "peerMenu": {
         "changeIcon": "Change icon",
         "nickname": "Nickname",

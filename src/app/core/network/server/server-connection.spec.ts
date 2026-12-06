@@ -128,7 +128,7 @@ describe('ServerConnection', () => {
     return latest();
   }
 
-  async function enterRoom(members: Member[] = []): Promise<FakeWebSocket> {
+  async function enterRoom(members: Member[] = [], extra: Record<string, unknown> = {}): Promise<FakeWebSocket> {
     const socket = await openRoom();
     socket.accept();
     socket.deliver({
@@ -141,6 +141,7 @@ describe('ServerConnection', () => {
       serverTime: Date.now(),
       assetToken: 'asset-1',
       assetTokenExpiresAt: Date.now() + 15 * 60_000,
+      ...extra,
     });
     await vi.waitFor(() => expect(calls).toContain('open'));
     return socket;
@@ -331,6 +332,25 @@ describe('ServerConnection', () => {
     expect(calls).toContain('close');
     expect(FakeWebSocket.instances.length).toBe(1);
     expect(connection.peer.isOpen).toBe(false);
+  });
+
+  it('tracks storage from welcome and live frames separately from connection state', async () => {
+    const socket = await enterRoom([], { storage: { state: 'saved', savedAt: 1000 } });
+    expect(connection.roomStorageConnected).toBe(true);
+    expect(connection.roomStorage).toEqual({ state: 'saved', savedAt: 1000 });
+    socket.deliver({ type: 'storage', state: 'pending', savedAt: 1000 });
+    await vi.waitFor(() => expect(connection.roomStorage?.state).toBe('pending'));
+    socket.deliver({ type: 'storage', state: 'failed', savedAt: 1000 });
+    await vi.waitFor(() => expect(connection.roomStorage).toEqual({ state: 'failed', savedAt: 1000 }));
+
+    socket.close(1006);
+    expect(connection.roomStorageConnected).toBe(false);
+    connection.send([{ eventName: 'UPDATE_GAME_OBJECT', data: { identifier: 'piece' } }]);
+    expect(connection.hasUnsentRoomChanges).toBe(true);
+
+    connection.close();
+    expect(connection.roomStorage).toBeNull();
+    expect(connection.hasUnsentRoomChanges).toBe(false);
   });
 
   describe('asked back by the server', () => {

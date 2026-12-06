@@ -1,0 +1,65 @@
+@let state = save.state();
+@if (state !== 'hidden') {
+  <div
+    class="rounded-ui border-ui-border-panel bg-ui-panel shadow-ui-md relative border px-2 py-0.5 text-xs"
+    data-testid="room-save-indicator"
+    [attr.data-state]="state"
+  >
+    @if (state === 'failed') {
+      <button
+        type="button"
+        class="text-ui-danger"
+        data-testid="room-save-failed"
+        [attr.aria-expanded]="detailsOpen()"
+        (click)="toggleDetails()"
+      >
+        {{ 'feature.lobby.roomSave.failed' | transloco }}
+      </button>
+      @if (detailsOpen()) {
+        <div
+          class="rounded-ui border-ui-border-panel bg-ui-panel shadow-ui-md absolute top-full right-0 mt-1 max-h-52 w-64 space-y-2 overflow-auto border p-2"
+          data-testid="room-save-details"
+        >
+          @if (save.tableFailed()) {
+            <p class="m-0" data-testid="room-save-table-failure">
+              {{ 'feature.lobby.roomSave.tableFailed' | transloco }}
+            </p>
+            @if (save.canAcknowledge()) {
+              <button type="button" data-testid="room-save-acknowledge" (click)="acknowledge()">
+                {{ 'feature.lobby.roomSave.acknowledge' | transloco }}
+              </button>
+            }
+          }
+          @if (save.failedUploads().length) {
+            <p class="m-0 font-semibold">{{ 'feature.lobby.roomSave.uploadFailed' | transloco }}</p>
+            <ul class="m-0 space-y-2 p-0">
+              @for (file of save.failedUploads(); track file.key) {
+                <li class="flex items-center justify-between gap-2" data-testid="room-save-upload-failure">
+                  <div class="min-w-0 wrap-break-word">
+                    <div>{{ file.name }}</div>
+                    <div class="text-ui-muted">
+                      {{ 'feature.lobby.roomSave.uploadReason.' + file.reason | transloco }}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="shrink-0"
+                    data-testid="room-save-retry"
+                    [disabled]="file.retrying || !save.canRetryUploads()"
+                    (click)="retry(file.store, file.identifier)"
+                  >
+                    {{ 'feature.lobby.roomSave.retry' | transloco }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    } @else {
+      <span aria-live="polite">
+        {{ 'feature.lobby.roomSave.' + state | transloco: { time: (save.savedAt() | date: 'HH:mm') } }}
+      </span>
+    }
+  </div>
+}

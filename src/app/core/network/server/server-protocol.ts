@@ -208,6 +208,16 @@ export interface WelcomeMessage {
    * it, a single PUT takes each kind up to its limit.
    */
   assetUpload?: AssetUploadPolicy;
+  storage?: RoomStorageStatus;
+}
+
+export interface RoomStorageStatus {
+  state: 'pending' | 'saved' | 'failed';
+  savedAt: number | null;
+}
+
+export interface StorageMessage extends RoomStorageStatus {
+  type: 'storage';
 }
 
 /** How a room server whose requests carry only so much takes the room's pictures and sounds. */
@@ -329,6 +339,7 @@ export type ServerMessage =
   | TimeMessage
   | InviteMessage
   | AssetTokenMessage
+  | StorageMessage
   | SeenMessage
   | ErrorMessage;
 
@@ -685,6 +696,8 @@ export function readServerMessage(value: unknown): ServerMessage | null {
         isOptionalServerRole(value['keptRole'])
         ? (value as unknown as AssetTokenMessage)
         : null;
+    case 'storage':
+      return readRoomStorageStatus(value) ? (value as unknown as StorageMessage) : null;
     case 'seen':
       return typeof value['serverTime'] === 'number' &&
         Array.isArray(value['members']) &&
@@ -698,6 +711,20 @@ export function readServerMessage(value: unknown): ServerMessage | null {
     default:
       return null;
   }
+}
+
+/** A storage status reported on its own or in the welcome, if the server supports it. */
+export function readRoomStorageStatus(value: unknown): RoomStorageStatus | null {
+  if (!isRecord(value)) return null;
+  const { state, savedAt } = value;
+  if (state !== 'pending' && state !== 'saved' && state !== 'failed') return null;
+  if (
+    savedAt !== null &&
+    (typeof savedAt !== 'number' || !Number.isSafeInteger(savedAt) || savedAt < 0 || savedAt > 8.64e15)
+  ) {
+    return null;
+  }
+  return { state, savedAt };
 }
 
 /** The way the welcome says pictures and sounds go up, or null for a single PUT or a shape it has not. */

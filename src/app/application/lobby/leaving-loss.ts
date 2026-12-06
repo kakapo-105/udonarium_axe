@@ -19,11 +19,8 @@ export function leavingLoss(): LeavingLoss[] {
   const losses: LeavingLoss[] = [];
   if (!Network.isAuthorityOpen && Network.authorityPeerId !== null) losses.push('unsent');
   else if (Network.hasSendsPending) losses.push('sending');
-  if (
-    ImageStorage.instance.hasUploadsPending ||
-    AudioStorage.instance.hasUploadsPending ||
-    ModelStorage.instance.hasUploadsPending
-  ) {
+  const stores = [ImageStorage.instance, AudioStorage.instance, ModelStorage.instance];
+  if (stores.some((store) => store.hasUploadsPending || store.failedUploads.length > 0)) {
     losses.push('uploads');
   }
   return losses;

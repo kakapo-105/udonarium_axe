@@ -1,9 +1,20 @@
 import { Logger } from '@axe/core/logging/logger';
-import { AssetAccess, Connection, ConnectionCallback, ServerCredentialSource } from '@axe/core/network/connection';
+import {
+  AssetAccess,
+  Connection,
+  ConnectionCallback,
+  roomStorageUpdated$,
+  ServerCredentialSource,
+} from '@axe/core/network/connection';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import { PeerLink } from '@axe/core/network/peer-link';
 import { IRoomInfo } from '@axe/core/network/room-info';
-import { CreateRoomResponse, InviteMessage, ServerRole } from '@axe/core/network/server/server-protocol';
+import {
+  CreateRoomResponse,
+  InviteMessage,
+  RoomStorageStatus,
+  ServerRole,
+} from '@axe/core/network/server/server-protocol';
 import { Transport, transportOf } from '@axe/core/network/transport';
 import { setZeroTimeout } from '@axe/core/util/zero-timeout';
 
@@ -239,6 +250,15 @@ export class Network {
   get hasSendsPending(): boolean {
     return this.connection?.sendsPending ?? false;
   }
+  get roomStorage(): RoomStorageStatus | null {
+    return this.connection?.roomStorage ?? null;
+  }
+  get roomStorageConnected(): boolean {
+    return this.connection?.roomStorageConnected ?? false;
+  }
+  get hasUnsentRoomChanges(): boolean {
+    return this.connection?.hasUnsentRoomChanges ?? false;
+  }
   get serverClockOffset(): number | null {
     return this.connection?.serverClockOffset ?? null;
   }
@@ -420,6 +440,7 @@ export class Network {
     if (this.connection) this.connection.close();
     this.connection = null;
     this.connectionClassPromise = null;
+    roomStorageUpdated$.emit();
     window.removeEventListener('pagehide', this.callbackPageHide);
     window.removeEventListener('pageshow', this.callbackPageShow);
     window.removeEventListener('beforeunload', this.callbackBeforeUnload);

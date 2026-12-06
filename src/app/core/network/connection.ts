@@ -1,3 +1,4 @@
+import { EventChannel } from '@axe/core/event/event-channel';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { PeerLink } from '@axe/core/network/peer-link';
 import { IRoomInfo } from '@axe/core/network/room-info';
@@ -5,6 +6,7 @@ import {
   AssetUploadPolicy,
   CreateRoomResponse,
   InviteMessage,
+  RoomStorageStatus,
   ServerRole,
 } from '@axe/core/network/server/server-protocol';
 
@@ -19,6 +21,8 @@ export type PeerReconnectState = 'retrying' | 'recovered' | 'failed' | 'resumed'
  * before that, or let out, to come back only when its reader asks.
  */
 export type IdleState = 'soon' | 'back' | 'left';
+
+export const roomStorageUpdated$ = new EventChannel<void>();
 
 export class ConnectionCallback {
   onOpen!: (peer: IPeerContext) => void;
@@ -90,6 +94,9 @@ export interface Connection {
   readonly authorityPeerId?: string;
   /** Whether the link to the room server is up just now; false while it is down and being tried again. */
   readonly authorityOpen?: boolean;
+  readonly roomStorage?: RoomStorageStatus | null;
+  readonly roomStorageConnected?: boolean;
+  readonly hasUnsentRoomChanges?: boolean;
   /** How far the room server's clock runs ahead of this one, once it has let the seat in. */
   readonly serverClockOffset?: number;
   /** The key a room server finds the open room by; SkyWay rooms have none. */

@@ -389,6 +389,7 @@ export function describeSharedAssetStorage<
         (storage as unknown as { uploading: Set<string> }).uploading.clear();
         (storage as unknown as { upAgain: Set<string> }).upAgain.clear();
         (storage as unknown as { gaveUp: Set<string> }).gaveUp.clear();
+        (storage as unknown as { uploadFailures: Map<string, unknown> }).uploadFailures.clear();
         (storage as unknown as { addedUnnamed: Set<string> }).addedUnnamed.clear();
         (storage as unknown as { clearLastTries(): void }).clearLastTries();
         (storage as unknown as { pausedUploads: Set<string> }).pausedUploads.clear();
@@ -793,6 +794,7 @@ export function describeSharedAssetStorage<
         await vi.advanceTimersByTimeAsync(ASSET_RETRY_DELAY_MS * 8);
         expect(upload).toHaveBeenCalledTimes(4);
         expect(storage.hasUploadsPending).toBe(true);
+        expect(storage.failedUploads).toEqual([expect.objectContaining({ identifier: heldId, reason: 'failed' })]);
 
         storage.uploadMissedToAssetStore();
         await vi.advanceTimersByTimeAsync(0);
@@ -804,6 +806,27 @@ export function describeSharedAssetStorage<
         expect(upload).toHaveBeenCalledTimes(5);
         expect(storage.hasUploadsPending).toBe(true);
       });
+
+      it.each(['refused', 'full'] as const)(
+        'keeps a %s upload visible for manual retry without retrying it automatically',
+        async (reason) => {
+          vi.useFakeTimers(fakeTimers());
+          vi.spyOn(Network.instance, 'serverRole', 'get').mockReturnValue('pl');
+          vi.spyOn(Network.instance, 'roomKey', 'get').mockReturnValue(ROOM_KEY);
+          storage.add(file.create(contextOf(heldId)));
+          finishUpload(reason);
+
+          await vi.advanceTimersByTimeAsync(ASSET_RETRY_DELAY_MS * 8);
+          expect(upload).toHaveBeenCalledTimes(1);
+          expect(storage.failedUploads).toEqual([expect.objectContaining({ identifier: heldId, reason })]);
+
+          upload.mockResolvedValue('stored');
+          storage.retryFailedUpload(heldId);
+          await vi.advanceTimersByTimeAsync(0);
+          expect(upload).toHaveBeenCalledTimes(2);
+          expect(storage.failedUploads).toEqual([]);
+        }
+      );
 
       it('stops counting one still to go up once the room is found to hold it, or it is deleted', async () => {
         vi.useFakeTimers(fakeTimers());
