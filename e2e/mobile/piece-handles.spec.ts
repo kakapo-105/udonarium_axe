@@ -1,6 +1,6 @@
 import { expect, Locator, test } from '@playwright/test';
 
-import { closePanels, waitMobileShell } from '../helpers';
+import { waitMobileReady, waitMobileShell, whenTableIdle } from '../helpers';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -56,40 +56,46 @@ test.describe('character pieces seen on a phone', () => {
   test('brings out the handles of the piece last touched, and only of that one, and puts them away on a tap on the table', async ({
     page,
   }) => {
-    await waitMobileShell(page);
-    await closePanels(page);
+    await waitMobileReady(page);
+    await page.waitForFunction(() => !!window.__axeTable);
+    await whenTableIdle(page);
 
     const pieces = page
       .locator('game-character')
       .filter({ has: page.locator('[data-part="picture"]') })
       .filter({ has: page.getByTestId('roll-grab-head') });
     await expect(pieces.nth(1)).toBeAttached({ timeout: 10000 });
-    const view = page.viewportSize()!;
-    let touched: Locator | null = null;
-    let other: Locator | null = null;
-    let middle = { x: 0, y: 0 };
-    for (const piece of await pieces.all()) {
-      const box = await piece.locator('[data-part="picture"]').boundingBox();
-      const at = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
-      const inView = !!at && at.x > 40 && at.x < view.width - 40 && at.y > 120 && at.y < view.height - 120;
-      if (inView && !touched) {
-        touched = piece;
-        middle = at!;
-      } else if (!other) {
-        other = piece;
-      }
-    }
-    expect(touched, 'a piece with a picture to tip in view').not.toBeNull();
+    const pictureToTap = () =>
+      pieces.evaluateAll((candidates) => {
+        const table = document.querySelector('#app-table-layer')!;
+        for (const [index, piece] of candidates.entries()) {
+          const box = piece.querySelector('[data-part="picture"]')!.getBoundingClientRect();
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          const front = document.elementFromPoint(x, y);
+          if (!front || !table.contains(front)) continue;
+          const picked = window.__axeTable.pressedAt(x, y);
+          const id = piece.getAttribute('data-object-id');
+          if (id && (picked === id || (picked === null && front.closest('game-character') === piece))) {
+            return { index, x, y };
+          }
+        }
+        return null;
+      });
+    await expect.poll(pictureToTap, { message: 'a piece with a picture to tip in view' }).not.toBeNull();
+    const { index, x, y } = (await pictureToTap())!;
+    const touched = pieces.nth(index);
+    const other = pieces.nth(index === 0 ? 1 : 0);
     const lookOf = (piece: Locator) =>
       piece
         .getByTestId('roll-grab-head')
         .evaluate((handle) => `${getComputedStyle(handle).opacity} ${getComputedStyle(handle).pointerEvents}`)
         .catch(() => 'gone');
-    await expect.poll(() => lookOf(touched!), { timeout: 5000 }).toBe('0 none');
+    await expect.poll(() => lookOf(touched), { timeout: 5000 }).toBe('0 none');
 
-    await page.touchscreen.tap(middle.x, middle.y);
-    await expect.poll(() => lookOf(touched!), { timeout: 5000 }).toBe('1 auto');
-    expect(await lookOf(other!)).toBe('0 none');
+    await page.touchscreen.tap(x, y);
+    await expect.poll(() => lookOf(touched), { timeout: 5000 }).toBe('1 auto');
+    expect(await lookOf(other)).toBe('0 none');
 
     const bare = await page.evaluate(() => {
       const hooks = window.__axeTable;
@@ -98,7 +104,7 @@ test.describe('character pieces seen on a phone', () => {
         for (let x = 40; x < innerWidth - 40; x += 30) {
           const front = document.elementFromPoint(x, y);
           const bare = !!front && table.contains(front) && !front.closest('game-character, [data-object-id]');
-          if (bare && hooks.drawnAt(x, y) === null && hooks.pickAt(x, y) === null) {
+          if (bare && hooks.drawnAt(x, y) === null && hooks.pressedAt(x, y) === null) {
             return { x, y };
           }
         }
@@ -107,6 +113,6 @@ test.describe('character pieces seen on a phone', () => {
     });
     expect(bare, 'a bare spot of the table in view').not.toBeNull();
     await page.touchscreen.tap(bare!.x, bare!.y);
-    await expect.poll(() => lookOf(touched!), { timeout: 5000 }).toBe('0 none');
+    await expect.poll(() => lookOf(touched), { timeout: 5000 }).toBe('0 none');
   });
 });

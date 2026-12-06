@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { idle, putAwayTutorial, waitAppReady, whenTableIdle } from './helpers';
+import { idle, pointerOff, putAwayTutorial, waitAppReady, whenTableIdle } from './helpers';
 
 /** Where a point of the floor, in table pixels, is drawn on the page. */
 function onPage(page: Page, x: number, y: number) {
@@ -32,6 +32,7 @@ test.describe('the ruler', () => {
     await expect(reading).toContainText('直線 5.0マス');
     await expect(reading).toContainText('マス数 4');
 
+    await pointerOff(page);
     await band.getByTestId('ruler-leave').click();
     await expect(page.locator('table-ruler')).toHaveCount(1, { timeout: 10000 });
     await expect(reading).toHaveCount(0);
