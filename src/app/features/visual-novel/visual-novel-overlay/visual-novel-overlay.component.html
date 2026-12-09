@@ -14,9 +14,8 @@
 
 <div class="sr-only" aria-live="polite" aria-atomic="true">{{ announcedLine() }}</div>
 <div
-  [class.max-w-[calc(100%-4.5rem)]]="hasDock()"
-  [class.flex-wrap]="hasDock()"
   class="rounded-ui pointer-events-auto absolute top-4 right-16 z-40 flex items-center gap-0.5 border border-solid border-white/25 bg-black/70 px-1.5 py-1 text-white/85 shadow-lg backdrop-blur-md [&_i]:text-[17px]"
+  data-screen-edge
 >
   <button
     type="button"
@@ -101,7 +100,7 @@
   >
     <i class="material-icons">history</i>
   </button>
-  <div [class.relative]="!hasDock()">
+  <div class="relative">
     <button
       type="button"
       class="rounded-ui flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent transition-colors hover:bg-white/15"
@@ -114,7 +113,6 @@
     </button>
     @if (isPopover('shortcutHelp')) {
       <div
-        [class.max-w-full]="hasDock()"
         class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md absolute top-[calc(100%+8px)] right-0 z-20 w-64 border border-solid p-2 [backdrop-filter:blur(24px)_saturate(1.5)]"
       >
         <div class="text-ui-muted mb-1 text-[11px] font-semibold">
@@ -134,6 +132,7 @@
 <button
   type="button"
   class="rounded-ui pointer-events-auto absolute top-4 right-4 z-40 flex size-9 cursor-pointer items-center justify-center border border-solid border-white/25 bg-black/70 text-white/85 shadow-lg backdrop-blur-md transition-colors hover:bg-red-500/70 [&_i]:text-[19px]"
+  data-screen-edge
   [title]="'feature.visualNovel.exit' | transloco"
   [attr.aria-label]="'feature.visualNovel.exit' | transloco"
   (click)="exit()"
@@ -144,6 +143,7 @@
 @if (director.isDirected()) {
   <div
     class="rounded-ui pointer-events-auto absolute top-5 right-5 z-40 flex items-center gap-1.5 border border-solid border-white/25 bg-black/70 px-3 py-1 text-xs text-white/90 shadow-lg backdrop-blur-md [&_i]:text-[15px]"
+    data-screen-edge
   >
     <i class="material-icons">co_present</i>
     @if (director.isDirector()) {
@@ -173,6 +173,7 @@
 @if (isSkipping()) {
   <div
     class="vn-auto-badge bg-ui-accent-solid pointer-events-none absolute top-5 left-20 z-40 flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold text-white shadow-lg"
+    data-screen-edge
   >
     <i class="material-icons text-sm!">fast_forward</i>
     {{ 'feature.visualNovel.skipping' | transloco }}
@@ -182,6 +183,7 @@
 @if (autoPlay()) {
   <div
     class="vn-auto-badge bg-ui-accent-solid animate-vn-pulse pointer-events-none absolute top-5 left-20 z-40 flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold text-white shadow-lg"
+    data-screen-edge
   >
     <i class="material-icons text-sm!">play_arrow</i>
     AUTO
@@ -191,36 +193,63 @@
 <div class="pointer-events-none absolute inset-x-0 top-[10dvh] bottom-0 overflow-hidden">
   @for (chara of stageCharacters(); track chara.id) {
     <div
-      class="absolute -translate-x-1/2 transition-[left,scale,filter] duration-300"
+      class="absolute bottom-0 -translate-x-1/2 transition-[left,scale,filter] duration-300"
       [class]="
         chara.isActive
-          ? classes('z-10 brightness-100 saturate-100', portraitEmoteClass())
+          ? classes('z-10 scale-105 brightness-100 saturate-100', portraitEmoteClass())
           : 'scale-100 brightness-[0.55] saturate-[0.85]'
       "
       [class.animate-vn-leave]="chara.isLeaving && isLeavingLine()"
       [style.left.%]="chara.left"
-      [style.bottom.dvh]="portraitBottom"
-      [style.scale]="chara.isActive ? speakingPortraitScale : null"
     >
       <div [class]="portraitAnimationClass()">
         @if (stageModels().get(chara.id); as piece) {
-          <model-preview
-            class="block drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-            [class]="
-              classes(isCompact() ? 'h-[46dvh] w-[30dvh]' : 'h-[56dvh] w-[36dvh]', chara.isActive ? speakClass() : '')
-            "
-            data-testid="vn-stage-model"
-            [bare]="true"
-            [turnable]="false"
-            [turned]="chara.isFlipped ? modelTurnDeg : -modelTurnDeg"
-            [speaking]="chara.isActive && isTyping()"
-            [target]="$any(piece)"
+          @if (stageLooks().get(chara.id); as effects) {
+            <ui-effect-picture
+              class="drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              [class]="chara.isActive ? speakClass() : ''"
+              [effects]="effects"
+              [moving]="!settings.reduceMotion()"
+            >
+              <model-preview
+                class="block"
+                [class]="portraitSize().model"
+                data-testid="vn-stage-model"
+                [bare]="true"
+                [turnable]="false"
+                [turned]="chara.isFlipped ? modelTurnDeg : -modelTurnDeg"
+                [speaking]="chara.isActive && isTyping()"
+                [target]="$any(piece)"
+              />
+            </ui-effect-picture>
+          } @else {
+            <model-preview
+              class="block drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              [class]="classes(portraitSize().model, chara.isActive ? speakClass() : '')"
+              data-testid="vn-stage-model"
+              [bare]="true"
+              [turnable]="false"
+              [turned]="chara.isFlipped ? modelTurnDeg : -modelTurnDeg"
+              [speaking]="chara.isActive && isTyping()"
+              [target]="$any(piece)"
+            />
+          }
+        } @else if (stageLooks().get(chara.id); as effects) {
+          <ui-effect-picture
+            class="drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+            [class]="classes(chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')"
+            [src]="chara.url"
+            [alt]="chara.name"
+            [effects]="effects"
+            [moving]="!settings.reduceMotion()"
+            [pictureClass]="classes('w-auto max-w-none', portraitSize().picture)"
           />
         } @else {
           <img
             class="w-auto max-w-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-            [style.height.dvh]="portraitHeight()"
-            [class]="classes(chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')"
+            [class]="
+              classes(portraitSize().picture, chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')
+            "
             [src]="chara.url | safe: 'resourceUrl'"
             [alt]="chara.name"
           />
@@ -255,19 +284,17 @@
 
 @if (bubbleAnchor(); as anchor) {
   <div
-    class="vn-balloon pointer-events-auto absolute z-30 w-max max-w-[min(26rem,78cqw)] cursor-pointer transition-[left,bottom,translate] duration-300 select-none"
-    [style.--vn-speaker-x]="anchor.left + 'cqw'"
-    [style.left.%]="anchor.left"
-    [style.--vn-balloon-bottom]="anchor.bottom"
-    [style.bottom]="anchor.bottom"
+    class="vn-balloon pointer-events-auto absolute z-30 cursor-pointer transition-[left,bottom] duration-300 select-none"
+    data-testid="vn-balloon"
+    [appVnBalloon]="anchor"
     [class]="bubbleAnimationClass()"
     [class.animate-vn-leave]="isLeavingLine()"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
       <div
-        class="relative w-full min-w-[min(8rem,78cqw)] wrap-break-word text-gray-900"
+        class="vn-balloon-box relative flex w-max min-w-32 flex-col wrap-break-word text-gray-900"
         [class]="classes(bubbleBoxClass(), bubbleEnterClass(), bubbleTextSizeClass())"
       >
         @if (isShoutShape()) {
@@ -280,19 +307,19 @@
             >{{ mark.char }}</span
           >
         }
-        <span
-          class="vn-bubble-scroll relative z-10 block max-h-[max(20dvh,calc(100dvh-var(--vn-balloon-bottom)-3rem))] overflow-y-auto overscroll-contain"
-        >
+        <span class="relative z-10 flex min-h-0 flex-col">
           @if (speakerName().length > 0) {
-            <span class="block text-[11px] font-bold text-gray-500">{{ speakerName() }}</span>
+            <span class="block shrink-0 text-[11px] font-bold text-gray-500">{{ speakerName() }}</span>
           }
-          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-          @if (isTyping()) {
-            <span class="animate-blinking">▏</span>
-          }
-          @if (!isTyping() && !isLatest()) {
-            <span class="ml-1 inline-block animate-bounce text-gray-400">▼</span>
-          }
+          <span [appVnMessageText]="isTyping()">
+            <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+            @if (isTyping()) {
+              <span class="animate-blinking">▏</span>
+            }
+            @if (!isTyping() && !isLatest()) {
+              <span class="ml-1 inline-block animate-bounce text-gray-400">▼</span>
+            }
+          </span>
         </span>
       </div>
     }
@@ -303,7 +330,7 @@
   <div
     class="pointer-events-auto absolute inset-x-[4%] bottom-[15dvh] z-30 cursor-pointer select-none"
     [class.animate-vn-leave]="isLeavingLine()"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
@@ -324,13 +351,15 @@
             >{{ mark.char }}</span
           >
         }
-        <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-        @if (isTyping()) {
-          <span class="animate-blinking">▏</span>
-        }
-        @if (!isTyping() && !isLatest()) {
-          <span class="ml-1 inline-block animate-bounce text-white/70">▼</span>
-        }
+        <span class="max-h-[40dvh]" [appVnMessageText]="isTyping()">
+          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+          @if (isTyping()) {
+            <span class="animate-blinking">▏</span>
+          }
+          @if (!isTyping() && !isLatest()) {
+            <span class="ml-1 inline-block animate-bounce text-white/70">▼</span>
+          }
+        </span>
       </div>
     }
   </div>
@@ -340,24 +369,26 @@
   <div
     class="pointer-events-auto absolute inset-x-0 top-[8dvh] bottom-[14dvh] z-30 cursor-pointer px-[8%] select-none"
     [class.animate-vn-leave]="isLeavingLine()"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
       <div
-        class="rounded-ui-lg h-full overflow-y-auto border border-solid border-white/15 bg-black/65 px-8 py-6 wrap-break-word text-white/95 backdrop-blur-sm contain-paint"
+        class="rounded-ui-lg flex h-full flex-col border border-solid border-white/15 bg-black/65 px-8 py-6 wrap-break-word text-white/95 backdrop-blur-sm contain-paint"
         [class]="narrationTextSizeClass()"
       >
         @if (speakerName().length > 0) {
-          <span class="text-ui-accent mb-2 block text-sm font-bold">{{ speakerName() }}</span>
+          <span class="text-ui-accent mb-2 block shrink-0 text-sm font-bold">{{ speakerName() }}</span>
         }
-        <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-        @if (isTyping()) {
-          <span class="animate-blinking">▏</span>
-        }
-        @if (!isTyping() && !isLatest()) {
-          <span class="ml-1 inline-block animate-bounce text-white/70">▼</span>
-        }
+        <span [appVnMessageText]="isTyping()">
+          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+          @if (isTyping()) {
+            <span class="animate-blinking">▏</span>
+          }
+          @if (!isTyping() && !isLatest()) {
+            <span class="ml-1 inline-block animate-bounce text-white/70">▼</span>
+          }
+        </span>
       </div>
     }
   </div>
@@ -366,7 +397,7 @@
 @if (narrationKind(); as kind) {
   <div
     class="pointer-events-auto absolute inset-x-0 top-[32dvh] z-30 cursor-pointer select-none"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
@@ -382,13 +413,13 @@
         </div>
       } @else if (kind === 'location') {
         <div class="vn-enter-location flex w-full flex-col items-center gap-4 bg-black/55 px-8 py-10 backdrop-blur-xs">
-          <div class="h-px w-[min(40rem,70cqw)] bg-white/50"></div>
+          <div class="h-px w-[min(40rem,70vw)] bg-white/50"></div>
           <div
-            class="px-4 text-center text-[clamp(1.8rem,4.5cqw,3.2rem)] font-semibold tracking-[0.3em] wrap-break-word text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
+            class="px-4 text-center text-[clamp(1.8rem,4.5vw,3.2rem)] font-semibold tracking-[0.3em] wrap-break-word text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
           >
             <ruby-text [parts]="currentFullParts()" />
           </div>
-          <div class="h-px w-[min(40rem,70cqw)] bg-white/50"></div>
+          <div class="h-px w-[min(40rem,70vw)] bg-white/50"></div>
           @if (!isLatest()) {
             <span class="animate-bounce text-white/70">▼</span>
           }
@@ -398,13 +429,15 @@
           class="vn-enter-narration w-full bg-black/45 px-[12%] py-6 text-center tracking-wider wrap-break-word text-white/95 backdrop-blur-xs"
           [class]="narrationTextSizeClass()"
         >
-          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-          @if (isTyping()) {
-            <span class="animate-blinking">▏</span>
-          }
-          @if (!isTyping() && !isLatest()) {
-            <span class="ml-2 inline-block animate-bounce text-white/70">▼</span>
-          }
+          <span class="max-h-[36dvh]" [appVnMessageText]="isTyping()">
+            <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+            @if (isTyping()) {
+              <span class="animate-blinking">▏</span>
+            }
+            @if (!isTyping() && !isLatest()) {
+              <span class="ml-2 inline-block animate-bounce text-white/70">▼</span>
+            }
+          </span>
         </div>
       }
     }
@@ -414,7 +447,7 @@
 @if (diceCommand(); as command) {
   <div
     class="pointer-events-auto absolute top-[6dvh] left-1/2 z-30 -translate-x-1/2 cursor-pointer select-none"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
@@ -437,7 +470,7 @@
 @if (systemSpeaker(); as system) {
   <div
     class="pointer-events-auto absolute top-[4dvh] left-1/2 z-30 -translate-x-1/2 cursor-pointer select-none"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
@@ -453,7 +486,7 @@
           />
         }
         <div
-          class="relative mt-1 w-max max-w-120 min-w-40 rounded-2xl border-2 border-solid border-amber-300/80 bg-white/95 px-6 py-3 text-center wrap-break-word text-gray-900 shadow-[0_0_28px_rgba(252,211,77,0.45)] has-data-dice-wide:max-w-[min(55rem,calc(84cqw+3rem),calc(72vh+3rem))]"
+          class="relative mt-1 w-max max-w-120 min-w-40 rounded-2xl border-2 border-solid border-amber-300/80 bg-white/95 px-6 py-3 text-center wrap-break-word text-gray-900 shadow-[0_0_28px_rgba(252,211,77,0.45)] has-data-dice-wide:max-w-[min(55rem,calc(84vw+3rem),calc(72vh+3rem))]"
           [class]="bubbleTextSizeClass()"
         >
           <span class="flex items-center justify-center gap-1.5">
@@ -479,13 +512,15 @@
               </span>
             }
           </span>
-          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-          @if (isTyping()) {
-            <span class="animate-blinking">▏</span>
-          }
-          @if (!isTyping() && !isLatest()) {
-            <span class="ml-1 inline-block animate-bounce text-gray-400">▼</span>
-          }
+          <span class="max-h-[40dvh]" [appVnMessageText]="isTyping()">
+            <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+            @if (isTyping()) {
+              <span class="animate-blinking">▏</span>
+            }
+            @if (!isTyping() && !isLatest()) {
+              <span class="ml-1 inline-block animate-bounce text-gray-400">▼</span>
+            }
+          </span>
           @if (system.kind === 'dice') {
             <div class="text-left">
               <dice-roll-stage [messageIdentifier]="message.identifier" layout="grid" />
@@ -511,7 +546,7 @@
 
   <div
     class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md pointer-events-auto mx-auto mt-2 flex max-w-4xl flex-col gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)]"
-    [class.relative]="hasDock()"
+    data-screen-edge
   >
     @if (!isCompact() || isControlsOpen()) {
       <div class="flex w-full flex-wrap items-center gap-1">
@@ -523,7 +558,7 @@
             [(ngModel)]="chatTabIdentifier"
           >
             @for (tab of chatTabOptions(); track tab.identifier) {
-              <option [value]="tab.identifier">{{ tab.name }}</option>
+              <option [value]="tab.identifier">{{ tabNames.nameOf(tab) }}</option>
             }
           </select>
         }
@@ -683,7 +718,7 @@
           </button>
         }
         @if (mayEditTable()) {
-          <div [class.relative]="!hasDock()">
+          <div class="relative">
             <button
               type="button"
               class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
@@ -695,11 +730,7 @@
               <i class="material-icons">volume_up</i>
             </button>
             @if (isPopover('soundBoard')) {
-              <visual-novel-sound-board
-                [class.[&>div]:max-w-full]="hasDock()"
-                (attach)="attachSe($event)"
-                (played)="closePopovers()"
-              />
+              <visual-novel-sound-board (attach)="attachSe($event)" (played)="closePopovers()" />
             }
           </div>
         }
@@ -720,7 +751,7 @@
             </button>
           </span>
         }
-        <div [class.relative]="!hasDock()">
+        <div class="relative">
           <button
             type="button"
             class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
@@ -733,8 +764,6 @@
           </button>
           @if (isPopover('palette')) {
             <div
-              data-testid="vn-palette-popover"
-              [class.max-w-full]="hasDock()"
               class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md absolute bottom-[calc(100%+8px)] left-0 z-20 max-h-80 w-80 overflow-y-auto border border-solid p-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] contain-paint"
             >
               <div class="text-ui-muted px-1 pb-1 text-[11px] font-semibold">

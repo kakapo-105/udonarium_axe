@@ -48,7 +48,7 @@ describe('the sprites a character is drawn with', () => {
 
     expect(sprites.map(({ id }) => id)).toEqual(['hero#pedestal', 'hero#picture']);
     expect(sprites[0]).toMatchObject({ hidden: true, pickable: false });
-    expect(sprites[1]).toMatchObject({ seeThrough: false, castsShadow: false });
+    expect(sprites[1]).toMatchObject({ seeThrough: false, throwsNoShadow: true });
   });
 
   it('keeps a character without a picture movable by its invisible footprint', () => {
@@ -175,6 +175,43 @@ describe('the sprites a character is drawn with', () => {
     expect(across.z).toBeCloseTo(Math.SQRT1_2, 6);
     expect(shadow.facing).toEqual(pedestal.facing);
     expect(picture.facing).toBe('eye');
+  });
+});
+
+describe('the effects laid on a character’s picture', () => {
+  const north = surfaceFrame('north-wall', dims);
+  const effectsOf = (layout: CharacterLayout) =>
+    characterSprites(layout).map((sprite) => [sprite.id.split('#')[1], sprite.pictureEffects]);
+
+  it('are carried by its picture alone, written family by family, moving it as a picture standing on the floor', () => {
+    expect(effectsOf({ ...character, dropShadow: true, pictureEffects: 'MOTION:SWAY color:mono' })).toEqual([
+      ['pedestal', undefined],
+      ['shadow', undefined],
+      ['picture', { code: 'color:mono motion:sway', lying: false }],
+    ]);
+  });
+
+  it('move it as a picture lying flat on a wall, a board, or a table seen from straight above', () => {
+    const onWall = characterSprites({ ...character, frame: north, onFloor: false, pictureEffects: 'glow:red' })[1];
+    const fromAbove = characterSprites({ ...character, seenFromAbove: true, pictureEffects: 'glow:red' })[1];
+
+    expect(onWall.pictureEffects).toEqual({ code: 'glow:red', lying: true });
+    expect(fromAbove.pictureEffects).toEqual({ code: 'glow:red', lying: true });
+  });
+
+  it('are none where none this version knows is named, nor where none is given', () => {
+    expect(characterSprites({ ...character, pictureEffects: 'aura:gold' })[1].pictureEffects).toBeUndefined();
+    expect(characterSprites({ ...character, pictureEffects: '' })[1].pictureEffects).toBeUndefined();
+    expect(characterSprites(character)[1]).not.toHaveProperty('pictureEffects');
+  });
+
+  it('fade the shadow as they fade the picture, and nothing else of them reaches it', () => {
+    const shadowOf = (pictureEffects: string) =>
+      characterSprites({ ...character, dropShadow: true, pictureEffects })[1].opacity;
+
+    expect(shadowOf('fade:ghost motion:hop')).toBeCloseTo(0.7 * 0.45, 9);
+    expect(shadowOf('color:silhouette blink:blink motion:float')).toBe(0.7);
+    expect(shadowOf('')).toBe(0.7);
   });
 });
 

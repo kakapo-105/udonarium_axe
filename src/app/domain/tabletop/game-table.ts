@@ -4,6 +4,7 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutInMultiDirectionMode } from '@axe/domain/tabletop/cut-in-multi-direction';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { DEFAULT_FOG_COLOR, DEFAULT_FOG_MODE, FogMode } from '@axe/domain/tabletop/fog/fog-mode';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { GridSnapStyle } from '@axe/domain/tabletop/grid-snap-style';
@@ -29,7 +30,6 @@ import { ROOM_RULE_DEFAULTS } from '@axe/domain/tabletop/room-rules';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { DEFAULT_TABLE_FACING_MARK, TableFacingMark } from '@axe/domain/tabletop/table-facing-mark';
-import { TableImage } from '@axe/domain/tabletop/table-image';
 import {
   DEFAULT_TABLETOP_DISPLAY_SETTINGS as DISPLAY_DEFAULTS,
   TabletopDisplaySettings,
@@ -89,6 +89,13 @@ export class GameTable extends ObjectNode {
   @SyncVar() mode2d: boolean = false;
   /** Whether the GM chose the recommendation rather than leaving the table's default. */
   @SyncVar() viewRecommendationExplicit: boolean = false;
+  /**
+   * How the master advises the seats looking at this table from straight above to show it, as the
+   * words `topDownLookOfWords` reads; read and written through `topDownAdviceOf` and
+   * `adviseTopDownLook`. It has no default, so a table that advises nothing, one saved before there
+   * was any such advice among them, carries no attribute for it.
+   */
+  @SyncVar() topDownLook: string;
   /**
    * The piece whose first-person view the master is sharing with everyone, or nothing.
    *
@@ -237,17 +244,21 @@ export class GameTable extends ObjectNode {
       .sort((a, b) => a.order - b.order);
   }
 
-  /** The pictures laid on the floor of this table. */
-  get images(): TableImage[] {
-    return this.children.filter((object): object is TableImage => object instanceof TableImage);
-  }
-
   /** The masks covering parts of this table. */
   get masks(): GameTableMask[] {
     return this.children.filter((o): o is GameTableMask => o instanceof GameTableMask);
   }
 
-  /** Sets both parts of a recommendation before sending the table to peers. */
+  /**
+   * Every picture hanging under this table to lie on its floor, in the order the table holds them, but
+   * none put out of sight. Where more than a table may hold came to hang here, it lays those in front
+   * alone (`laidFloorPicturesOf`).
+   */
+  get floorPictures(): FloorPicture[] {
+    return this.children.filter((o): o is FloorPicture => o instanceof FloorPicture);
+  }
+
+  /** Stores the view explicitly chosen by the game master. */
   recommendView(flat: boolean): void {
     GameTable.batch(() => {
       this.mode2d = flat;
@@ -273,6 +284,29 @@ export class GameTable extends ObjectNode {
   }
 
   /** Reads the table back from a save, with no view shared whatever the file says. */
+  override parseInnerXml(element: Element): void {
+    // The fork used the same coordinates and data tree, with different names for the
+    // object, its stacking order and its opacity field.
+    for (const legacy of Array.from(element.getElementsByTagName('table-image'))) {
+      const picture = element.ownerDocument.createElementNS(null, 'floor-picture');
+      for (const { name, value } of Array.from(legacy.attributes)) {
+        if (name !== 'playersCanMove') picture.setAttribute(name === 'zIndex' ? 'zindex' : name, value);
+      }
+      picture.append(...Array.from(legacy.childNodes));
+      const data = Array.from(picture.children).find((child) => child.getAttribute('name') === 'table-image');
+      data?.setAttribute('name', 'floor-picture');
+      const opacity = picture.querySelector('data[name="common"] > data[name="opacityPercent"]');
+      if (opacity) {
+        opacity.setAttribute('name', 'opacity');
+        opacity.setAttribute('type', 'numberResource');
+        opacity.setAttribute('currentValue', opacity.textContent?.trim() || '100');
+        opacity.textContent = '100';
+      }
+      legacy.replaceWith(picture);
+    }
+    super.parseInnerXml(element);
+  }
+
   override parseAttributes(attributes: NamedNodeMap) {
     super.parseAttributes(attributes);
     this.attributes[SHARED_VIEW_ATTRIBUTE] = '';

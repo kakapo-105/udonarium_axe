@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, type Signal, untracked } from '@angular/core';
+import { PictureLookService } from '@axe/application/character/picture-look.service';
 import { EffectReactionService } from '@axe/application/effect/effect-reaction.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
@@ -17,14 +18,17 @@ import { type CoinLook, coinSizeOf, drawCoin } from '@axe/application/tabletop/p
 import { type DiceLook, drawDie } from '@axe/application/tabletop/piece-drawings/dice-drawing';
 import { drawMask, drawRange } from '@axe/application/tabletop/piece-drawings/flat-piece-drawings';
 import { drawLight } from '@axe/application/tabletop/piece-drawings/light-drawing';
-import { drawModel, type ModelSources } from '@axe/application/tabletop/piece-drawings/model-drawing';
+import {
+  drawModel,
+  type ModelDrawLook,
+  type ModelSources,
+} from '@axe/application/tabletop/piece-drawings/model-drawing';
 import {
   type DrawnPlace,
   type GridLook,
   type PieceDrawing,
   type PiecePictures,
 } from '@axe/application/tabletop/piece-drawings/piece-drawing';
-import { drawTableImage } from '@axe/application/tabletop/piece-drawings/table-image-drawing';
 import { drawTextNote } from '@axe/application/tabletop/piece-drawings/text-note-drawing';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceMotionsService, type PlayingPose } from '@axe/application/tabletop/piece-motions.service';
@@ -35,6 +39,7 @@ import { StandingGroundService } from '@axe/application/tabletop/standing-ground
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import {
   type TransientPlacement,
   TransientPlacementService,
@@ -54,6 +59,7 @@ import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import type { EffectJolt } from '@axe/domain/effect/effect-reaction';
 import type { ModelMotionFile } from '@axe/domain/media/model-motion-files';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { FloorPicture, floorPictureBoxOf } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { pieceGroundLiftAt, standingTopPxAt } from '@axe/domain/tabletop/ground/piece-ground-lift';
@@ -63,7 +69,6 @@ import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { asTableFacingMark } from '@axe/domain/tabletop/table-facing-mark';
-import { TABLE_IMAGE_LIFT_PX, TableImage } from '@axe/domain/tabletop/table-image';
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
 import { boardSurfaceOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -123,6 +128,14 @@ interface TableShape {
   readonly wallHeight: number;
 }
 
+/**
+ * What every character's model is drawn with alike: the size of a cell, the character the camera
+ * looks through, and whether it throws no shadow.
+ */
+interface ModelLook extends ModelDrawLook {
+  readonly bare: boolean;
+}
+
 /** A block on the table in view with the box its footprint fills, as the floor's axes have it. */
 interface PlacedBlock {
   readonly terrain: Terrain;
@@ -156,7 +169,9 @@ export class TablePiecesService {
   private readonly vision = inject(VisionService);
   private readonly links = inject(PieceLinksService);
   private readonly partPictures = inject(PiecePartPicturesService);
+  private readonly pictureLooks = inject(PictureLookService);
   private readonly eyes = inject(TableEyeService);
+  private readonly topDownLook = inject(TopDownLookService);
   private readonly ground = inject(StandingGroundService);
   private readonly transient = inject(TransientPlacementService);
   private readonly rolePermission = inject(RolePermissionService);
@@ -176,7 +191,6 @@ export class TablePiecesService {
    * effects being played throw it, and acting what they ask its model to act.
    */
   readonly models = computed<readonly TableWorldModel[]>(() => {
-    if (this.tabletop.ccfoliaModeActive()) return [];
     const drawn = this.drawnNow(this.standingModels());
     const jolts = this.reactions.jolts();
     const acts = this.modelActs.acts();
@@ -195,18 +209,38 @@ export class TablePiecesService {
     return this.modelDrawing(this.tabletop.characters);
   });
 
-  private readonly modelDrawing = this.drawingOf<GameCharacter, TableWorldModel, GridLook>({
+  private readonly modelDrawing = this.drawingOf<GameCharacter, TableWorldModel, ModelLook>({
     look: () => {
       this.objectChange.fileVersion();
-      return this.gridLook();
+      return this.modelLook();
     },
     shown: (character) => {
       const model = pieceModelOf(character);
       if (!model) return false;
       return this.modelUrlOf(model.identifier) !== '' && this.characterShown(character);
     },
-    draw: (character, place, moving, { gridSize }) => drawModel(character, place, moving, gridSize, this.modelSources),
+    draw: (character, place, moving, look) => {
+      const drawn = drawModel(character, place, moving, look, this.modelSources);
+      return look.bare ? drawn.map((model) => ({ ...model, throwsNoShadow: true })) : drawn;
+    },
   });
+
+  /**
+   * How big a cell is, the character the camera looks through, which is drawn as faint as its picture
+   * would be, and whether the characters' models are drawn throwing no shadow, as the characters are.
+   */
+  private readonly modelLook = computed<ModelLook>(
+    () => {
+      const followed = this.eyes.followed();
+      return {
+        gridSize: this.gridLook().gridSize,
+        lookedThrough: followed?.near ? followed.owner : '',
+        bare: this.topDownLook.bare(),
+        pictureOnly: this.tabletop.ccfoliaModeActive(),
+      };
+    },
+    { equal: sameFields }
+  );
 
   /** What this seat holds of the models the characters are drawn as. */
   private readonly modelSources: ModelSources = {
@@ -217,6 +251,8 @@ export class TablePiecesService {
       if (!faces.painted) return {};
       return faces.cut ? { ownCopy: true, cutFaces: faces.cut } : { ownCopy: true };
     },
+    pictureLookOf: (character) => this.pictureLookShown(character),
+    seenAs: (character) => this.links.seenAs(character),
   };
 
   /** The pictures the pieces are drawn from, as this seat holds them. */
@@ -241,7 +277,7 @@ export class TablePiecesService {
    */
   private readonly tableShape = computed<TableShape>(
     () => {
-      const table = this.tabletop.currentTableVersion();
+      const table = this.tabletop.currentTableFields();
       return {
         gridSize: table.gridSize,
         gridType: table.gridType,
@@ -254,7 +290,7 @@ export class TablePiecesService {
   );
 
   /** Which table is in view, by its identifier, for the pieces of each kind to be listed afresh on another. */
-  private readonly tableInView = computed(() => this.tabletop.currentTableVersion().identifier);
+  private readonly tableInView = this.tabletop.tableInView;
 
   /**
    * The blocks on the table in view, each with the box its footprint fills, kept as they were while
@@ -355,11 +391,13 @@ export class TablePiecesService {
    * Whether this seat is shown a thing on the table in view, as the canvas draws it for this seat: what
    * a box drawn over the table may take in. A block is shown as {@link isBlockShown} says, a character
    * where this seat can see it and it is drawn as itself rather than as part of a body, a thing lying on
-   * the floor where the fog does not keep the ground under it from this seat, and a mask or a range
-   * wherever it lies. Nothing of any other kind is.
+   * the floor where the fog does not keep the ground under it from this seat, a picture laid on the floor
+   * where the fog does not lie over the whole of it, and a mask or a range wherever it lies. Nothing of
+   * any other kind is.
    */
   isShown(object: TabletopObject): boolean {
     if (object instanceof Terrain) return this.isBlockShown(object);
+    if (object instanceof FloorPicture) return this.floorPictureShown(object);
     if (object instanceof GameCharacter) return this.characterShown(object);
     if (object instanceof DiceSymbol) return this.dieShown(object);
     if (object instanceof Card) return this.cardShown(object);
@@ -397,6 +435,12 @@ export class TablePiecesService {
     if (!model) return false;
     this.objectChange.fileVersion();
     return this.modelUrlOf(model.identifier) !== '';
+  }
+
+  /** Whether this seat is shown a picture laid on the floor: anywhere but wholly where the fog keeps the ground from it. */
+  private floorPictureShown(picture: FloorPicture): boolean {
+    const box = floorPictureBoxOf(picture, this.tableShape().gridSize);
+    return !this.vision.isFloorBoxHiddenByFog(box, Number(picture.rotate) || 0);
   }
 
   /** Whether this seat is shown a character: one it can see, drawn as itself rather than as part of a body. */
@@ -451,7 +495,6 @@ export class TablePiecesService {
 
   /** Every sprite of every piece drawn on the table in view, where it stands. */
   private readonly standing = computed<readonly TableWorldSprite[]>(() => [
-    ...this.tableImageSprites(),
     ...this.boardSprites(),
     ...this.lightSprites(),
     ...this.maskSprites(),
@@ -546,7 +589,7 @@ export class TablePiecesService {
     () => {
       this.objectChange.fileVersion();
       return new Set(
-        tableWallSettings(this.tabletop.currentTableVersion())
+        tableWallSettings(this.tabletop.currentTableFields())
           .filter((wall) => wall.shown && this.images.getEmptyOr(wall.imageIdentifier).url)
           .map((wall) => wall.surface)
       );
@@ -568,7 +611,7 @@ export class TablePiecesService {
 
   private readonly characterLook = computed<CharacterLook>(
     () => {
-      const table = this.tabletop.currentTableVersion();
+      const table = this.tabletop.currentTableFields();
       const mode2d = this.tabletop.mode2d();
       this.objectChange.versionOf('Config')();
       const rules = this.roomRules.rulesFor(table);
@@ -576,12 +619,13 @@ export class TablePiecesService {
       return {
         gridSize: table.gridSize,
         mode2d,
-        pictureOnly: this.tabletop.ccfoliaModeActive(),
         facesEye: this.tabletop.imageBillboard() || mode2d || this.eyes.scene() !== null,
         fitsInCell: mode2d && rules.pieceImageInCell,
         turnsWithPiece:
           mode2d && !this.tabletop.display().multiAngleEnabled && asTableFacingMark(rules.facingMark) === 'turn',
         lookedThrough: followed?.near ? followed.owner : '',
+        bare: this.topDownLook.bare(),
+        pictureOnly: this.tabletop.ccfoliaModeActive(),
       };
     },
     { equal: sameFields }
@@ -600,14 +644,26 @@ export class TablePiecesService {
     draw: (character, place, _moving, look) => {
       const model = pieceModelOf(character);
       return drawCharacter(character, place, look, {
-        pedestal: look.pictureOnly ? null : this.pictures.pageOf(character.identifier),
+        pedestal: this.pictures.pageOf(character.identifier),
         picture:
           this.partPictures.pictureOf(character) ?? this.pictures.sized(this.pictures.urlOf(character.imageFile)),
         lean: look.mode2d || !place.onFloor ? null : this.leanUnder(character, look.gridSize, place),
         modelled: !!model && place.onFloor && this.modelUrlOf(model.identifier) !== '',
+        pictureLook: this.pictureLookShown(character),
+        seenAs: this.links.seenAs(character),
       });
     },
   });
+
+  /**
+   * The effects a character's picture shows this seat on the table, as a code `readPictureEffects`
+   * reads, those laid by hand and the looks of the states it wears alike: what the table draws on a
+   * piece's picture, and on whatever else stands for the piece on it, asks here. Read while the piece
+   * is drawn, it draws the piece again as they change (see {@link PictureLookService}).
+   */
+  private pictureLookShown(character: GameCharacter): string {
+    return this.pictureLooks.lookOf(character);
+  }
 
   /** The white boards, drawn from the pictures the page takes of their faces. */
   private readonly boardSprites = computed(() => {
@@ -651,26 +707,6 @@ export class TablePiecesService {
     },
     shown: (light) => this.lightShown(light),
     draw: (light, place, _moving, { gridSize }) => drawLight(light, place, gridSize, this.pictures),
-  });
-
-  private readonly tableImageSprites = computed(() => {
-    this.tabletop.currentTableVersion();
-    this.objectChange.collectionOf(TableImage.aliasName)();
-    this.objectChange.fileVersion();
-    const frame = this.surfaces.frameOf('floor');
-    if (!frame) return [];
-    const { gridSize } = this.gridLook();
-    this.transient.version();
-    const images = this.tabletop.tableImages.filter((image) => {
-      this.objectChange.versionOf(image.identifier)();
-      return image.isVisibleOnTable;
-    });
-    return images
-      .sort((a, b) => a.zIndex - b.zIndex)
-      .flatMap((image) => {
-        const moving = this.transient.placementOf(image.identifier);
-        return drawTableImage(image, frame, gridSize, moving ?? image.location, TABLE_IMAGE_LIFT_PX);
-      });
   });
 
   /** The map masks, drawn from the pictures the page takes of them cut to their open cells. */
@@ -738,7 +774,7 @@ export class TablePiecesService {
     () => {
       this.theme.resolved();
       return {
-        gridSize: this.tabletop.currentTableVersion().gridSize,
+        gridSize: this.tabletop.currentTableFields().gridSize,
         thick: !this.tabletop.mode2d(),
         plate: this.theme.cssColor(STACK_PLATE_COLOUR_PROPERTY, STACK_PLATE_COLOUR),
       };
@@ -790,7 +826,7 @@ export class TablePiecesService {
     () => {
       this.theme.resolved();
       return {
-        gridSize: this.tabletop.currentTableVersion().gridSize,
+        gridSize: this.tabletop.currentTableFields().gridSize,
         facesEye: this.tabletop.imageBillboard() || this.tabletop.mode2d() || this.eyes.scene() !== null,
         owned: this.theme.cssColor(OWNED_FRAME_COLOUR_PROPERTY, DICE_FRAME_COLOUR),
         seesHidden: this.rolePermission.canSeeHidden(),
@@ -1053,7 +1089,7 @@ export class TablePiecesService {
   rollPivotOf(character: GameCharacter): { x: number; y: number; z: number } | null {
     const place = untracked(() => this.placeOf(character, this.transient.placementOf(character.identifier)));
     if (!place) return null;
-    const gridSize = untracked(this.tabletop.currentTableVersion).gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     return characterRollPivot({
       ...place,
       sizePx: Math.max(0, character.size) * gridSize,

@@ -1,8 +1,7 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
+import { AudioPlayer } from '@axe/core/storage/audio-player';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { LoopPlayer } from '@axe/core/storage/loop-player';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -16,6 +15,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { readDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
 import { MiniJukeboxComponent } from '@axe/features/media/mini-jukebox/mini-jukebox.component';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 function addBackgroundSound(identifier: string, name: string): void {
@@ -30,16 +30,14 @@ function addBackgroundSound(identifier: string, name: string): void {
 
 describe('MiniJukeboxComponent', () => {
   let fixture: ComponentFixture<MiniJukeboxComponent>;
-  const insets = signal({ left: 0, right: 0 });
 
   const line = (): HTMLElement | null =>
     fixture.nativeElement.querySelector('[data-testid="mini-jukebox-background-sounds"]');
 
   beforeEach(() => {
-    insets.set({ left: 0, right: 0 });
     TestBed.configureTestingModule({
       imports: [MiniJukeboxComponent],
-      providers: [...TEST_PROVIDERS, { provide: PanelDockService, useValue: { insets } }],
+      providers: [...TEST_PROVIDERS],
     });
     if (!ObjectStore.instance.get<Jukebox>('Jukebox')) new Jukebox('Jukebox').initialize();
     vi.spyOn(LoopPlayer.prototype, 'start').mockImplementation(() => {});
@@ -52,25 +50,19 @@ describe('MiniJukeboxComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('moves inside the workspace when the right dock opens and returns when it closes', async () => {
-    const width = 300;
-    const right = window.innerWidth;
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
-    vi.spyOn(document.body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, right, window.innerHeight));
+  it('stands at the top right of the table, and shrinks to an icon at its foot, beside panels docked at the side', async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    dockStandIns({ right: 300 });
+    fixture.detectChanges();
     await fixture.whenStable();
-    const player: HTMLElement = fixture.nativeElement.querySelector('.player');
-    vi.spyOn(player, 'getBoundingClientRect').mockImplementation(
-      () => new DOMRect(parseFloat(player.style.left), parseFloat(player.style.top), width, 100)
-    );
-    const initialLeft = player.style.left;
-    const dockWidth = 420;
-    insets.set({ left: 0, right: dockWidth });
-    await fixture.whenStable();
-    expect(player.getBoundingClientRect().right).toBe(right - dockWidth);
+    const player = fixture.nativeElement.querySelector('.player') as HTMLElement;
 
-    insets.set({ left: 0, right: 0 });
-    await fixture.whenStable();
-    expect(player.style.left).toBe(initialLeft);
+    expect(player.style.left).toBe(`${980 - player.offsetWidth - 37}px`);
+
+    fixture.componentInstance.toggleMinimize();
+    expect(player.style.left).toBe('916px');
+    expect(player.style.top).toBe('736px');
   });
 
   it('keeps the last sound played picked out once the jukebox stops', async () => {
@@ -217,6 +209,47 @@ describe('MiniJukeboxComponent', () => {
       expect(line()).toBeNull();
     });
   });
+
+  describe('the line of the jingle', () => {
+    const jingleLine = (): HTMLElement | null =>
+      fixture.nativeElement.querySelector('[data-testid="mini-jukebox-jingle"]');
+
+    function addMusic(identifier: string, name: string): void {
+      const audio = AudioFile.createEmpty(identifier, name);
+      const context = (audio as unknown as { context: Record<string, unknown> }).context;
+      context['blob'] = new Blob(['x']);
+      context['url'] = 'blob:x';
+      AudioStorage.instance.add(audio);
+    }
+
+    afterEach(() => {
+      ObjectStore.instance.get<Jukebox>('Jukebox')?.stop();
+    });
+
+    it('names the jingle sounding, as the panel does, and skips it for the room', async () => {
+      vi.spyOn(AudioPlayer.prototype, 'play').mockImplementation(() => {});
+      vi.spyOn(AudioPlayer.prototype, 'stop').mockImplementation(() => {});
+      const t = TestBed.inject(TRANSLATE_FN);
+      addMusic('town', 'Town');
+      addMusic('fanfare', 'Fanfare');
+      const jukebox = ObjectStore.instance.get<Jukebox>('Jukebox')!;
+      jukebox.play('town');
+      jukebox.playJingle('fanfare');
+      await fixture.whenStable();
+
+      expect(jingleLine()?.querySelector('[data-testid="mini-jukebox-jingle-name"]')?.textContent?.trim()).toBe(
+        'Fanfare'
+      );
+      expect(jingleLine()?.title).toBe(t('feature.media.jukebox.jingleThenResume', { name: 'Town' }));
+
+      jingleLine()!.querySelector<HTMLButtonElement>('[data-testid="mini-jukebox-jingle-skip"]')!.click();
+      await fixture.whenStable();
+
+      expect(jukebox.isPlaying).toBe(true);
+      expect(jingleLine()).toBeNull();
+    });
+  });
+
   describe('the DJ deck', () => {
     const toggle = () =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(

@@ -1,5 +1,6 @@
 import { Card } from '@axe/domain/card/card';
 import { Disclosable, normalizeDisclosureMode } from '@axe/domain/disclosure/disclosure';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { buildRangeShapeThumbnail, ThumbnailCell } from '@axe/domain/tabletop/range-shape-editor-utils';
 import { surfaceOf, TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -19,7 +20,6 @@ export const OBJECT_LIST_TYPES: readonly ObjectListTypeConfig[] = [
   { key: 'dice-symbol', alias: 'dice-symbol', icon: 'casino', labelKey: 'feature.gmObjectList.typeDice' },
   { key: 'coin', alias: 'coin', icon: 'savings', labelKey: 'feature.gmObjectList.typeCoin' },
   { key: 'text-note', alias: 'text-note', icon: 'sticky_note_2', labelKey: 'feature.gmObjectList.typeNote' },
-  { key: 'table-image', alias: 'table-image', icon: 'image', labelKey: 'feature.tableImage.title' },
   { key: 'terrain', alias: 'terrain', icon: 'terrain', labelKey: 'feature.gmObjectList.typeTerrain' },
   { key: 'range', alias: 'range', icon: 'radar', labelKey: 'feature.gmObjectList.typeRange' },
   { key: 'table-ruler', alias: 'table-ruler', icon: 'straighten', labelKey: 'feature.gmObjectList.typeRuler' },
@@ -34,6 +34,12 @@ export const OBJECT_LIST_TYPES: readonly ObjectListTypeConfig[] = [
     alias: 'table-ambience',
     icon: 'blur_on',
     labelKey: 'feature.gmObjectList.typeAmbience',
+  },
+  {
+    key: 'floor-picture',
+    alias: 'floor-picture',
+    icon: 'wallpaper',
+    labelKey: 'feature.gmObjectList.typeFloorPicture',
   },
 ];
 
@@ -74,16 +80,19 @@ export function isDisclosable(object: TabletopObject): object is TabletopObject 
   return hasProp(object, 'disclosureMode');
 }
 
-/** The picture for the row: a character's piece, the face of a card, the table view of terrain. Empty for anything else. */
+/**
+ * The picture for the row: a character's piece, the face of a card, the table view of terrain, the
+ * picture a picture laid on the floor lays. Empty for anything else.
+ */
 export function resolveObjectImageUrl(object: TabletopObject, typeKey: string): string {
   if (object instanceof Card) return object.frontImage?.url ?? '';
+  if (object instanceof FloorPicture) return object.imageFile.url;
   if (object instanceof Terrain) {
     const wall = object.wallImage;
     const floor = object.floorImage;
     return (object.hasWall && wall ? wall : (floor ?? wall))?.url ?? '';
   }
-  if (typeKey === 'table-image' || typeKey === 'character' || typeKey === 'dice-symbol' || typeKey === 'coin')
-    return object.imageFile?.url ?? '';
+  if (typeKey === 'character' || typeKey === 'dice-symbol' || typeKey === 'coin') return object.imageFile?.url ?? '';
   return '';
 }
 

@@ -15,7 +15,6 @@ async function setChatSetting(page: Page, name: string, value: string) {
 test('ruby laid out 1:2:1, together in the middle and from the first letter', async ({ page }) => {
   await prepare(page);
   // Match the reference's floating chat width so only ruby layout affects the line.
-  await page.getByTestId('panel-undock').click();
   await page.addStyleTag({ content: '[data-testid="ui-panel"]:has(chat-window) { width: 640px !important; }' });
   await page.evaluate(() => document.documentElement.style.setProperty('--chat-font-size', '24px'));
   await waitChatEditor(page);

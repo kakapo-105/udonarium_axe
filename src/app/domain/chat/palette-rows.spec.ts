@@ -1,7 +1,7 @@
 import {
   isPaletteTabLine,
   paletteCommandGroups,
-  paletteHeadingTree,
+  paletteHeadingLabel,
   paletteRowsOf,
   paletteTabsOf,
 } from '@axe/domain/chat/palette-rows';
@@ -13,22 +13,6 @@ describe('reading a palette line for what it is', () => {
     expect(rows.map((row) => row.kind)).toEqual(['heading', 'heading', 'command']);
     expect(rows[0].headingName).toBe('戦闘');
     expect(rows[1].headingName).toBe('移動');
-  });
-
-  it('reads a ■ line as a heading beneath the top-level heading above it', () => {
-    const rows = paletteRowsOf(['◆戦闘', '■攻撃', '2d6 攻撃']);
-
-    expect(rows.map((row) => row.kind)).toEqual(['heading', 'heading', 'command']);
-    expect(rows.map((row) => row.headingLevel)).toEqual([1, 2, undefined]);
-    expect(rows[1].headingName).toBe('攻撃');
-    expect(rows[1].headingParent).toBe('戦闘');
-  });
-
-  it('gives a ■ heading written before any top-level heading no parent', () => {
-    const [row] = paletteRowsOf(['■準備']);
-
-    expect(row.headingLevel).toBe(2);
-    expect(row.headingParent).toBeUndefined();
   });
 
   it('tells a variable from a line to say', () => {
@@ -58,13 +42,6 @@ describe('reading a palette line for what it is', () => {
     expect(paletteCommandGroups(['1d100', '◆戦闘', '2d6'])).toEqual([
       { tab: '', heading: '', lines: ['1d100'] },
       { tab: '', heading: '戦闘', lines: ['2d6'] },
-    ]);
-  });
-
-  it('names a group under a ■ heading together with the top-level heading above it', () => {
-    expect(paletteCommandGroups(['◆戦闘', '■攻撃', '2d6', '■防御', '1d6'])).toEqual([
-      { tab: '', heading: '戦闘 / 攻撃', lines: ['2d6'] },
-      { tab: '', heading: '戦闘 / 防御', lines: ['1d6'] },
     ]);
   });
 
@@ -123,26 +100,96 @@ describe('parting a palette into tabs', () => {
   });
 });
 
-describe('nesting the headings for the headings menu', () => {
-  function tree(lines: string[]) {
-    return paletteHeadingTree(paletteRowsOf(lines)).map((node) => ({
-      name: node.name,
-      line: node.lineIndex,
-      children: node.children.map((child) => `${child.lineIndex}:${child.name}`),
-    }));
-  }
+describe('reading a square line as a sub-heading', () => {
+  const kinds = (lines: string[]) => paletteRowsOf(lines).map((row) => row.kind);
+  const parentOf = (lines: string[], index: number) => paletteRowsOf(lines)[index].parent?.lineIndex;
 
-  it('puts each ■ heading under the top-level heading above it', () => {
-    expect(tree(['◆戦闘', '■攻撃', '2d6', '■防御', '◆技能', '1d100'])).toEqual([
-      { name: '戦闘', line: 0, children: ['1:攻撃', '3:防御'] },
-      { name: '技能', line: 4, children: [] },
+  it('reads a square line under a diamond heading as a sub-heading, with nothing else written to ask for it', () => {
+    const lines = ['◆戦闘', '■攻撃', '2d6+3', '■HP{HP}/{HP^}'];
+
+    expect(kinds(lines)).toEqual(['heading', 'heading', 'command', 'heading']);
+    expect(paletteCommandGroups(lines)).toEqual([{ tab: '', heading: '戦闘 / 攻撃', lines: ['2d6+3'] }]);
+  });
+
+  it('says every square line of a palette parted by squares alone, with no diamond or dashed heading', () => {
+    const lines = ['■攻撃', '2d6+3', '■防御', '2d6 回避', '◆◆探索', '■目星', 'CC<=50'];
+
+    expect(kinds(lines)).toEqual(['command', 'command', 'command', 'command', 'tab', 'command', 'command']);
+    expect(paletteCommandGroups(lines)).toEqual([
+      { tab: '', heading: '', lines: ['■攻撃', '2d6+3', '■防御', '2d6 回避'] },
+      { tab: '探索', heading: '', lines: ['■目星', 'CC<=50'] },
     ]);
   });
 
-  it('keeps a ■ heading written before any top-level heading at the top level', () => {
-    expect(tree(['■準備', '1d6', '//----戦闘----', '■攻撃'])).toEqual([
-      { name: '準備', line: 0, children: [] },
-      { name: '戦闘', line: 2, children: ['3:攻撃'] },
+  it('reads a line setting a variable named for sub-headings as a variable, the squares read the same with it or not', () => {
+    const lines = ['◆戦闘', '■攻撃', '2d6'];
+
+    expect(kinds(['//小見出し=■', ...lines])).toEqual(['variable', ...kinds(lines)]);
+    expect(kinds(['//小見出し=■', '■攻撃'])).toEqual(['variable', 'command']);
+    expect(paletteCommandGroups(['//小見出し=■', ...lines])).toEqual(paletteCommandGroups(lines));
+  });
+
+  it('sets a square line under the heading above it, written with a diamond, dashes or three diamonds', () => {
+    const lines = ['◆戦闘', '■攻撃', '2d6', '■防御', '//---技能---', '■探索', '◆◆◆飾り', '■小'];
+    const rows = paletteRowsOf(lines);
+
+    expect(rows.map((row) => row.kind)).toEqual([
+      'heading',
+      'heading',
+      'command',
+      'heading',
+      'heading',
+      'heading',
+      'heading',
+      'heading',
+    ]);
+    expect([1, 3, 5, 7].map((index) => rows[index].parent?.lineIndex)).toEqual([0, 0, 4, 6]);
+    expect(rows[0].parent).toBeUndefined();
+  });
+
+  it('keeps the space after the square, half or full width, out of the name', () => {
+    const rows = paletteRowsOf(['◆戦闘', '■ 攻撃', '■　防御 ', '■■重ね']);
+
+    expect(rows.slice(1).map((row) => row.headingName)).toEqual(['攻撃', '防御', '■重ね']);
+  });
+
+  it('says a square line with no heading above it in its tab, as before the first heading or after a tab', () => {
+    const lines = ['■前', '◆戦闘', '■攻撃', '◆◆探索', '■タブの頭', '◆調べる', '■目星'];
+
+    expect(kinds(lines)).toEqual(['command', 'heading', 'heading', 'tab', 'command', 'heading', 'heading']);
+    expect(parentOf(lines, 6)).toBe(5);
+  });
+
+  it('says a line of nothing but squares and spaces, and a square set in from the start of the line', () => {
+    expect(kinds(['◆戦闘', '■', '■■■■', '■　 ', ' ■攻撃', '　■攻撃'])).toEqual([
+      'heading',
+      'command',
+      'command',
+      'command',
+      'command',
+      'command',
+    ]);
+  });
+
+  it('sets a square line after another under the same heading, not under the square line', () => {
+    const lines = ['◆戦闘', '■攻撃', '■防御'];
+
+    expect(parentOf(lines, 2)).toBe(0);
+  });
+
+  it('names a sub-heading away from the palette after the heading it stands under', () => {
+    const rows = paletteRowsOf(['◆ 戦闘 ', '■攻撃', '◆', '■防御']);
+
+    expect(rows.map(paletteHeadingLabel)).toEqual(['戦闘', '戦闘 / 攻撃', '', '防御']);
+  });
+
+  it('gathers the lines under a sub-heading under both headings, and offers no sub-heading to send', () => {
+    const lines = ['◆◆戦闘', '◆攻撃', '2d6 命中', '■ダメージ', 'k20', '■追加', '◆防御', '2d6 回避'];
+
+    expect(paletteCommandGroups(lines)).toEqual([
+      { tab: '戦闘', heading: '攻撃', lines: ['2d6 命中'] },
+      { tab: '戦闘', heading: '攻撃 / ダメージ', lines: ['k20'] },
+      { tab: '戦闘', heading: '防御', lines: ['2d6 回避'] },
     ]);
   });
 });

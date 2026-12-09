@@ -11,7 +11,6 @@ import { DoubleTap } from '@axe/ui/tabletop/double-tap';
 export interface MovableSetup<T extends TabletopObject> {
   readonly target: Signal<T | null | undefined>;
   readonly collideLayers?: readonly string[];
-  readonly floorOnly?: boolean;
   readonly snapStyle?: GridSnapStyle | ((t: T) => GridSnapStyle | undefined);
   readonly snapOrigin?: (t: T) => { x: number; y: number } | undefined;
   /** Where the piece goes when snapped from a place, ahead of the table's own snap; see {@link MovableOption}. */
@@ -23,6 +22,8 @@ export interface MovableSetup<T extends TabletopObject> {
   readonly freeOfGrid?: (t: T) => boolean;
   /** Where the piece turns about, for one that does not turn about its middle; see {@link RotableOption}. */
   readonly turnsAbout?: (t: T) => TurnAbout | null;
+  /** Whether the piece lies on the floor alone; see `MovableOption.floorOnly`. */
+  readonly floorOnly?: boolean;
 }
 
 function applyMovableOption<T extends TabletopObject>(
@@ -34,7 +35,6 @@ function applyMovableOption<T extends TabletopObject>(
   const snapOrigin = opts.snapOrigin?.(piece);
   signal.set({
     tabletopObject: piece,
-    floorOnly: opts.floorOnly,
     collideLayers: opts.collideLayers ? [...opts.collideLayers] : undefined,
     snapStyle,
     snapOrigin,
@@ -42,6 +42,7 @@ function applyMovableOption<T extends TabletopObject>(
     layerName: opts.layerName,
     footprint: opts.footprint ? () => opts.footprint!(piece) : undefined,
     freeOfGrid: opts.freeOfGrid ? () => opts.freeOfGrid!(piece) : undefined,
+    floorOnly: opts.floorOnly,
   });
 }
 

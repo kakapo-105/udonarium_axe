@@ -1,4 +1,3 @@
-import { TABLE_IMAGE_ALIAS } from '@axe/domain/tabletop/table-image';
 import { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 
 /**
@@ -9,9 +8,9 @@ import { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
  */
 export function lyingDrawOrder(sprites: readonly TableWorldSprite[]): Map<number, number> {
   const lying = sprites
-    .map((sprite, index) => ({ order: sprite.order, index, floorImage: sprite.kind === TABLE_IMAGE_ALIAS }))
-    .filter((entry) => entry.order !== undefined)
-    .sort((a, b) => Number(b.floorImage) - Number(a.floorImage) || a.order! - b.order! || a.index - b.index);
+    .map((sprite, index) => ({ order: sprite.order, index }))
+    .filter((entry): entry is { order: number; index: number } => entry.order !== undefined)
+    .sort((a, b) => a.order - b.order || a.index - b.index);
   return new Map(lying.map(({ index }, place) => [index, place]));
 }
 

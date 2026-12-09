@@ -11,6 +11,7 @@ import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { SCENE_NO_PICTURE } from '@axe/domain/scene/board-scene-parts';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import {
   ImportedRoom,
@@ -26,7 +27,6 @@ import {
   RoomGridGeometry,
 } from '@axe/domain/tabletop/import/ccfolia-room-layout';
 import { parseCcfoliaRoom } from '@axe/domain/tabletop/import/ccfolia-room-parser';
-import { TableImage } from '@axe/domain/tabletop/table-image';
 
 const IMAGE_TAG = 'ココフォリア';
 const DEFAULT_GRID_SIZE = 50;
@@ -126,6 +126,8 @@ export class CcfoliaRoomImportService {
     const visiblePanels = room.panels.filter((panel) => panel.visible);
     const usablePanels = visiblePanels.filter((panel) => images.has(panel.imageFileName));
 
+    const laidPanels = usablePanels.slice(0, MAX_FLOOR_PICTURES);
+
     const scenes = room.scenes.length > 0 ? room.scenes : [sceneOfRoom(room)];
     const selected = Math.max(
       scenes.findIndex((scene) => scene.foregroundFileName === room.foregroundFileName),
@@ -133,8 +135,8 @@ export class CcfoliaRoomImportService {
     );
     const tables =
       shape === 'scenes'
-        ? [this.createTable(scenes[selected], room, images, geometry, usablePanels)]
-        : scenes.map((scene) => this.createTable(scene, room, images, geometry, usablePanels));
+        ? [this.createTable(scenes[selected], room, images, geometry, laidPanels)]
+        : scenes.map((scene) => this.createTable(scene, room, images, geometry, laidPanels));
     const shown = shape === 'scenes' ? tables[0] : tables[selected];
     if (shape === 'scenes') {
       const firstOrder = BoardScene.nextOrder();
@@ -153,11 +155,11 @@ export class CcfoliaRoomImportService {
       tableName: shown.name,
       tableCount: tables.length,
       sceneCount: shape === 'scenes' ? scenes.length : 0,
-      panelCount: usablePanels.length,
+      panelCount: laidPanels.length,
       pieceCount: room.pieces.length,
       hiddenPanelCount: room.panels.length - visiblePanels.length,
       missingImageCount,
-      skipped: room.skipped,
+      skipped: { ...room.skipped, panels: room.skipped.panels + usablePanels.length - laidPanels.length },
     };
   }
 
@@ -234,11 +236,11 @@ function sceneOfRoom(room: ImportedRoom): ImportedRoomScene {
   };
 }
 
-function createPanelImage(panel: ImportedRoomPanel, imageIdentifier: string, geometry: RoomGridGeometry): TableImage {
-  const image = TableImage.create(panel.memo.trim(), imageIdentifier, panel.width, panel.height);
+function createPanelImage(panel: ImportedRoomPanel, imageIdentifier: string, geometry: RoomGridGeometry): FloorPicture {
+  const image = FloorPicture.create(panel.memo.trim(), imageIdentifier, panel.width, panel.height);
   image.isLock = panel.locked;
   image.rotate = panel.angle;
-  image.zIndex = panel.z;
+  image.zindex = panel.z;
 
   const position = roomCellToTablePosition(panel.x, panel.y, geometry);
   image.location.x = position.x;

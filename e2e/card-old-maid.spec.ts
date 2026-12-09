@@ -26,7 +26,6 @@ test.describe('card handling for old maid', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('ui-lang', 'ja'));
     await waitAppReady(page);
-    await page.getByTestId('panel-undock').click();
     await createCardStack(page);
     await openHandRail(page);
   });

@@ -14,7 +14,7 @@ import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { ChatTabPermission } from '@axe/domain/chat/chat-tab-permission';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { FilterType, GameTable } from '@axe/domain/tabletop/game-table';
 import { setTableBgmSetting, tableBgmSettingOf } from '@axe/domain/tabletop/table-bgm';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';

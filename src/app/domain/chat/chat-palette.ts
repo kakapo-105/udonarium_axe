@@ -6,9 +6,11 @@ import { aimedAtBonusesOf } from '@axe/domain/character/aimed-at-buff';
 import { parseBuffStrength } from '@axe/domain/character/buff-badge';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
+import { aimSetsAsMarked } from '@axe/domain/chat/aim-set';
 import { CHARACTER_REFERENCE, readReferenceName } from '@axe/domain/chat/chat-reference';
 import { withInlineStampsAsSpaces } from '@axe/domain/chat/inline-stamp';
-import { isPaletteTabLine } from '@axe/domain/chat/palette-rows';
+import { paletteRowsOf } from '@axe/domain/chat/palette-rows';
+import { isTargetCountReference } from '@axe/domain/chat/target-count';
 import { isTargetNumberReference } from '@axe/domain/chat/target-number';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 import { createCalcPass, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
@@ -59,51 +61,13 @@ export class ChatPalette extends ObjectNode {
   }
 
   /**
-   * Reads a palette line as a heading, `//---name---` or `◆name`, giving its name and line number,
-   * or null when it is not one.
+   * Every heading in the palette with its line number, sub-headings among them, for jumping to a
+   * part of a long palette; read as the palette's lines are read for drawing (see `paletteRowsOf`).
    */
-  isPaletteIndex(line: string, no: number): PaletteIndex | null {
-    const index: PaletteIndex = {
-      name: '',
-      line: 0,
-    };
-
-    if (isPaletteTabLine(line)) return null;
-
-    // takes the heading out of the form the piece-building sites write
-    const matchRes1 = line.match(/^\/\/--[-]+(.*)$/);
-    const matchRes2 = line.match(/^◆(.*)$/);
-    if (matchRes1) {
-      index.name = matchRes1[1].replace(/-+$/, '');
-      index.line = no;
-      return index;
-    }
-
-    if (matchRes2) {
-      index.name = matchRes2[1];
-      index.line = no;
-      return index;
-    }
-
-    return null;
-  }
-
-  /** Every heading in the palette with its line number, for jumping to a part of a long palette. */
   get paletteIndex(): PaletteIndex[] {
-    let count = 0;
-    let ret;
-    const indexList: PaletteIndex[] = [];
-    const palettString = this.value as string;
-    const palettes = palettString.split('\n');
-
-    for (const line of palettes) {
-      ret = this.isPaletteIndex(line, count);
-      if (ret) {
-        indexList.push(ret);
-      }
-      count++;
-    }
-    return indexList;
+    return paletteRowsOf((this.value as string).split('\n')).flatMap((row) =>
+      row.kind === 'heading' ? [{ name: row.headingName ?? '', line: row.lineIndex }] : []
+    );
   }
 
   /** Every palette line containing the text, variable definitions included, in order. */
@@ -180,24 +144,21 @@ export class ChatPalette extends ObjectNode {
 
   /**
    * Fills in a palette line as `evaluate` does, but takes references to image fields out of the
-   * text and returns those pictures as attachments to send with it. `targetCount` answers
-   * `{tcount}`; see {@link evaluateReferences}.
+   * text and returns those pictures as attachments to send with it.
    */
   evaluateWithAttachments(
     line: PaletteLine | string,
     extendVariables?: DataElement,
-    target?: GameCharacter,
-    targetCount?: number
+    target?: GameCharacter
   ): PaletteEvaluationResult {
-    return this.evaluateInternal(line, extendVariables, target, true, targetCount);
+    return this.evaluateInternal(line, extendVariables, target, true);
   }
 
   private evaluateInternal(
     line: PaletteLine | string,
     extendVariables: DataElement | undefined,
     target: GameCharacter | undefined,
-    collectImageAttachments: boolean,
-    targetCount?: number
+    collectImageAttachments: boolean
   ): PaletteEvaluationResult {
     return evaluateReferences(
       typeof line === 'string' ? line : line.palette,
@@ -205,8 +166,7 @@ export class ChatPalette extends ObjectNode {
       extendVariables,
       target,
       collectImageAttachments,
-      false,
-      targetCount
+      false
     );
   }
 
@@ -245,9 +205,6 @@ export class BuffPalette extends ChatPalette {}
 
 @SyncObject('dice-table-palette')
 export class DiceTablePalette extends ChatPalette {}
-
-/** The reference a line aimed at the table's marked pieces uses for how many of them there are. */
-export const TARGET_COUNT_REFERENCE = 'tcount';
 
 /**
  * The palettes another fork keeps beside a character's own, a tab apiece, each named by its first
@@ -290,9 +247,7 @@ function isHiddenNameElement(element: DataElement): boolean {
  * Fills in the references in a line of text.
  *
  * `{name}` reads from the speaker, `t{name}` from the target it is aimed at, and a reference
- * standing for an image is taken out of the line and sent alongside it instead. `{tcount}` is
- * the number of targets when `targetCount` is given, but only when neither a palette variable
- * nor the sheet already answers that name, so a sheet that keeps its own `tcount` reads as before.
+ * standing for an image is taken out of the line and sent alongside it instead.
  * A `{name}` of the speaker's in a number worked out takes what the target's buffs give whoever
  * aims at it as well, `相手の物理特攻+2` adding 2 to `{物理特攻}` (see {@link aimedAtBonusesOf}).
  * Once the references are in, each `if(condition, then, else)` is worked out; see {@link fillInConditions}.
@@ -311,7 +266,6 @@ export function evaluateReferences(
    * from the speaker before it is aimed at anyone, whose `t{}` a target may yet answer.
    */
   keepUnfilled: boolean | 'always' = false,
-  targetCount?: number,
   /**
    * The speaker's references left as typed, for each target to fill in with what its buffs give
    * whoever aims at it as well: those a line is first filled in with from the speaker alone.
@@ -377,7 +331,6 @@ export function evaluateReferences(
       if (variable.name === name) return withAimedAtBonus(variable.value, name, useMax, formula);
     }
     const element = extendVariables ? findReferencedElement(extendVariables, name) : null;
-    if (!element && targetCount != null && name === TARGET_COUNT_REFERENCE) return `${targetCount}`;
     return withAimedAtBonus(element ? evaluateElementText(element, useMax, formula) : null, name, useMax, formula);
   };
 
@@ -392,8 +345,7 @@ export function evaluateReferences(
       const { name, useMax } = readReferenceName(raw);
       const filled = fillReference(match, name, useMax, formulaPlace(line, offset));
       if (filled == null) {
-        // The number to beat is filled in as the line is sent, from the rolls in its tab.
-        if (!/^[tTｔＴ]/.test(match) && isTargetNumberReference(name)) return match;
+        if (isFilledAsSent(match, name)) return match;
         return keepUnfilled === 'always' || (keepUnfilled && !dropsUnanswered(line, offset)) ? match : '';
       }
       // Only a reference that was answered can bring more of them in, so only that keeps the pass going.
@@ -403,6 +355,15 @@ export function evaluateReferences(
     if (limit < loop) isContinue = false;
   }
   return { text: fillInConditions(evaluate), attachmentImageIdentifiers };
+}
+
+/**
+ * Whether a reference the speaker's sheet and palette leave unanswered is one the line is filled in
+ * with as it is sent, and so is kept as typed until then: the number to beat, from the rolls in the
+ * line's tab, and how many pieces the line goes to. A `t{}` one reads the target's own item.
+ */
+function isFilledAsSent(match: string, name: string): boolean {
+  return !/^[tTｔＴ]/.test(match) && (isTargetNumberReference(name) || isTargetCountReference(name));
 }
 
 /**
@@ -532,7 +493,6 @@ export function evaluateCharacterReferences(
   speaker: GameCharacter | null,
   target?: GameCharacter,
   keepUnfilled: boolean | 'always' = true,
-  targetCount?: number,
   leftForTargets?: ReadonlySet<string>
 ): PaletteEvaluationResult {
   return evaluateReferences(
@@ -542,7 +502,6 @@ export function evaluateCharacterReferences(
     target,
     true,
     keepUnfilled,
-    targetCount,
     leftForTargets
   );
 }
@@ -587,11 +546,13 @@ export function withoutAimMarks(line: string): string {
 }
 
 /**
- * Whether the line is aimed at the pieces marked on the table: it names a status of theirs with a
- * `t{}` reference, holds a command aimed at them, read as the commands are carried out, a secret
- * one and one a stamp put right before it starts among them, or a `t:` standing on its own.
+ * Whether the line is aimed at targets: it names a status of theirs with a `t{}` reference, holds a
+ * command aimed at them, read as the commands are carried out, a secret one and one a stamp put
+ * right before it starts among them, or a `t:` standing on its own, the marks of a set or a draw
+ * read as the `t` mark they stand for (see `readAimMarks`).
  */
-export function textTargetsCharacter(line: string): boolean {
+export function textTargetsCharacter(typed: string): boolean {
+  const line = aimSetsAsMarked(typed);
   if (/[tTｔＴ][{｛]\s*([^{}｛｝]+)\s*[}｝]/.test(withInlineStampsAsSpaces(line))) return true;
   if (aimMarkSites(line).length > 0) return true;
   const words = resourceCommandSites(line);

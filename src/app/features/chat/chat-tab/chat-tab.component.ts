@@ -20,6 +20,7 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
@@ -82,6 +83,7 @@ export class ChatTabComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly names = inject(PieceNameService);
+  private readonly vision = inject(VisionService);
   private readonly panelService = inject(PanelService);
   private readonly objectStore = inject(ObjectStore);
   private readonly uiSignalService = inject(UiSignalService);
@@ -382,7 +384,7 @@ export class ChatTabComponent {
 
   private resolveWritingSpeaker(peerId: string, speakerIdentifier?: string): WritingSpeaker {
     const object = speakerIdentifier ? this.objectStore.get(speakerIdentifier) : null;
-    if (object instanceof GameCharacter) {
+    if (object instanceof GameCharacter && this.vision.mayBeListed(object)) {
       return {
         peerId,
         speakerIdentifier,

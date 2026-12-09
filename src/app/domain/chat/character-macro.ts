@@ -1,6 +1,7 @@
 import { aimedAtBonusesOf } from '@axe/domain/character/aimed-at-buff';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
+import { AimMarks, aimSetsAsMarked, readLineAimMarks } from '@axe/domain/chat/aim-set';
 import { ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import {
   aimsAtOnce,
@@ -44,32 +45,44 @@ export interface AimedLine {
 }
 
 /**
- * Reads how a line is aimed; see {@link AimedLine}. The speaker's references named in
- * `leftForTargets` are left for each target to fill in, with what its buffs give whoever aims at it
- * (see {@link aimedAtNamesOf}).
+ * Reads how a line is aimed; see {@link AimedLine}. The marks of a set or a draw are read as the `t`
+ * mark they stand for, as typed and as a reference brings them in (see `readAimMarks`). The
+ * speaker's references named in `leftForTargets` are left for each target to fill in, with what its
+ * buffs give whoever aims at it (see {@link aimedAtNamesOf}).
  */
 export function aimLine(
   line: string,
   speaker: GameCharacter | null,
   leftForTargets: ReadonlySet<string> = new Set()
 ): AimedLine {
-  const holdsReference = /[{｛]/.test(line);
+  const typed = aimSetsAsMarked(line);
+  const holdsReference = /[{｛]/.test(typed);
   const whole = holdsReference
-    ? evaluateCharacterReferences(line, speaker, undefined, 'always')
-    : { text: line, attachmentImageIdentifiers: [] };
+    ? evaluateCharacterReferences(typed, speaker, undefined, 'always')
+    : { text: typed, attachmentImageIdentifiers: [] };
   const filled =
     holdsReference && leftForTargets.size > 0
-      ? evaluateCharacterReferences(line, speaker, undefined, 'always', undefined, leftForTargets)
+      ? evaluateCharacterReferences(typed, speaker, undefined, 'always', leftForTargets)
       : whole;
-  const targeted = textTargetsCharacter(line) || textTargetsCharacter(whole.text);
-  const said = targeted ? withoutAimMarks(filled.text) : filled.text;
+  const filledText = aimSetsAsMarked(filled.text);
+  const targeted = textTargetsCharacter(typed) || textTargetsCharacter(whole.text);
+  const said = targeted ? withoutAimMarks(filledText) : filledText;
   return {
     targeted,
-    atOnce: targeted && (aimsAtOnce(line) || aimsAtOnce(filled.text)),
+    atOnce: targeted && (aimsAtOnce(typed) || aimsAtOnce(filledText)),
     filled: said,
     repeated: targeted ? DiceBot.deleteMyselfResourceBuff(said) : said,
     attachmentImageIdentifiers: filled.attachmentImageIdentifiers,
   };
+}
+
+/**
+ * How the marks of a line aim it, read as typed and as the speaker's references fill it in, where a
+ * `{全体攻撃}` may read `2d6 ta:範囲` (see `readLineAimMarks`).
+ */
+export function aimMarksOfLine(line: string, speaker: GameCharacter | null): AimMarks {
+  const filled = /[{｛]/.test(line) ? evaluateCharacterReferences(line, speaker, undefined, 'always').text : line;
+  return readLineAimMarks(line, filled);
 }
 
 /**
@@ -123,8 +136,7 @@ export function aimedAt(
  * A line aimed at the pieces marked on the table, as typed or through a reference of the
  * speaker's (see {@link aimLine}), is filled in from the speaker and then worked out once for each
  * of them, and from the second onwards the commands that would act on the speaker are taken out,
- * or the speaker would take the same damage once per target. `{tcount}` in such a line
- * is the number of targets.
+ * or the speaker would take the same damage once per target.
  */
 export function buildMacroMessage(
   character: GameCharacter,
@@ -143,8 +155,8 @@ export function buildMacroMessage(
   };
   const evaluate = (text: string, target?: GameCharacter): PaletteEvaluationResult =>
     palette
-      ? palette.evaluateWithAttachments(text, character.rootDataElement ?? undefined, target, targets.length)
-      : evaluateCharacterReferences(text, character, target, true, targets.length);
+      ? palette.evaluateWithAttachments(text, character.rootDataElement ?? undefined, target)
+      : evaluateCharacterReferences(text, character, target);
 
   const aimed = aimLine(line, character, aimedAtNamesOf(targets));
   if (!aimed.targeted) {

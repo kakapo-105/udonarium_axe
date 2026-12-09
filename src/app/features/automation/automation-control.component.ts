@@ -20,6 +20,7 @@ import { WIDGET_AUTOMATION } from '@axe/application/ui/widget-place';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -44,9 +45,9 @@ export class AutomationControlComponent {
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   protected readonly widgetName = WIDGET_AUTOMATION;
   /** Bottom-right until it is dragged somewhere else, where it then opens from. */
-  protected readonly fallback = (element: HTMLElement) => ({
-    left: window.innerWidth - element.offsetWidth - EDGE_MARGIN,
-    top: window.innerHeight - element.offsetHeight - EDGE_MARGIN,
+  protected readonly fallback = (element: HTMLElement, range: TableRange) => ({
+    left: range.right - element.offsetWidth - EDGE_MARGIN,
+    top: range.bottom - element.offsetHeight - EDGE_MARGIN,
   });
 
   constructor() {

@@ -13,7 +13,6 @@ test.describe('a piece in stealth', () => {
 
   test("leaves a player's table and inventory, and stays marked on the game master's", async ({ page }) => {
     await waitAppReady(page);
-    await page.getByTestId('panel-undock').click();
     await setRole(page, 'GM');
     const lurker = piece(page, 'キャラクターA');
     await expect(lurker.getByTestId('piece-name')).toBeVisible({ timeout: 10000 });

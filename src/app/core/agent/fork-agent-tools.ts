@@ -1049,7 +1049,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
         opacityPercent: { type: 'number', minimum: 0, maximum: 100 },
         zIndex: { type: 'number' },
         isLock: { type: 'boolean' },
-        playersCanMove: { type: 'boolean' },
+        playersCanMove: { type: 'boolean', description: 'For compatibility. Only false is accepted.' },
       },
       required: ['identifier'],
       additionalProperties: false,

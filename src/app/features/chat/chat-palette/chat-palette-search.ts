@@ -11,7 +11,11 @@ export interface PaletteSearchSegment {
 /** A palette line a search found, with the heading it sits under and where the words stand in it. */
 export interface PaletteSearchResult {
   row: PaletteRow;
-  /** The heading the line is written under, or empty for a line before the first heading. */
+  /**
+   * The heading the line is written under, as {@link paletteHeadingLabel} names it, a sub-heading
+   * after the heading it stands under; the tab where no heading comes after the tab's line, or empty
+   * for a line before the first heading.
+   */
   heading: string;
   segments: PaletteSearchSegment[];
 }

@@ -15,6 +15,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { parseTurnHistory } from '@axe/domain/tabletop/turn-history';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
+import { sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('TurnChatCommandService', () => {
@@ -349,7 +350,7 @@ describe('TurnChatCommandService', () => {
   describe('a player taking a turn in a free phase', () => {
     beforeEach(() => {
       openFreePhase();
-      beSeat(PeerRole.Player);
+      sitAsPlayerInRoom(MY_USER);
     });
 
     it('takes the turn for the piece speaking, as a click on the piece does', () => {

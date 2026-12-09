@@ -212,7 +212,7 @@ export const FORK_BRIDGE_TOOLS: readonly ForkBridgeToolDefinition[] = [
     name: 'image_place',
     title: 'Place a table image',
     description:
-      'Put a flat image on the floor of the table in view. Give image (an identifier or file name already in the room) or imageFile (a file in UDONARIUM_IMAGE_DIR). x and y mark the top-left in cells, width and height are in cells, and rotate is in degrees. The default long side is 4 cells, higher zIndex draws in front of other images, and playersCanMove is off by default. Game master only.',
+      'Put a flat image on the floor of the table in view. Give image (an identifier or file name already in the room) or imageFile (a file in UDONARIUM_IMAGE_DIR). x and y mark the top-left in cells, width and height are in cells, and rotate is in degrees. The default long side is 4 cells, higher zIndex draws in front of other images, and floor pictures follow the room’s board permissions. Game master only.',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -228,7 +228,7 @@ export const FORK_BRIDGE_TOOLS: readonly ForkBridgeToolDefinition[] = [
         opacityPercent: { type: 'number', minimum: 0, maximum: 100 },
         zIndex: { type: 'number' },
         isLock: { type: 'boolean' },
-        playersCanMove: { type: 'boolean' },
+        playersCanMove: { type: 'boolean', description: 'For compatibility. Only false is accepted.' },
       },
       required: ['x', 'y'],
       additionalProperties: false,

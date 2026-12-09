@@ -3,231 +3,358 @@ import { expect, Locator, Page, test } from '@playwright/test';
 import {
   chatInput,
   closeFabMenu,
+  dragDockEdge,
   expectChatText,
-  openChatSettingsMenuItem,
   openPanel,
-  spotOnPiece,
+  openPanelFrom,
+  openSeatDisplay,
+  panelAtRest,
   waitAppReady,
   whenAppReady,
 } from './helpers';
 
-const board = (page: Page) => page.locator('#app-table-layer');
-const chat = (page: Page) => page.getByTestId('ui-panel').filter({ has: page.locator('chat-window') });
-
-async function dockAt(panel: Locator, side: 'left' | 'right') {
-  await panel.getByTestId('panel-dock').click();
-  await panel.getByTestId('panel-dock-to-' + side).click();
-  await expect(panel).toHaveAttribute('data-panel-dock', side);
+/** The frame of the panel a component stands in. */
+function frameOf(page: Page, selector: string): Locator {
+  return page.locator('[data-testid="ui-panel"]', { has: page.locator(selector) });
 }
 
-async function drag(page: Page, x: number, y: number, toX: number, toY: number) {
-  await page.mouse.move(x, y);
+/** Carries a frame by its bar, taken near its left edge, to a point near an edge of the screen, and lets it go there. */
+async function carryTo(page: Page, frame: Locator, to: { x: number; y: number }): Promise<void> {
+  const grip = (await frame.getByTestId('panel-titlebar').first().boundingBox())!;
+  await page.mouse.move(grip.x + 40, grip.y + grip.height / 2);
   await page.mouse.down();
-  await page.mouse.move(toX, toY, { steps: 12 });
+  await page.mouse.move(to.x + 120, to.y, { steps: 12 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await expect(page.getByTestId('panel-dock-band')).toBeVisible();
   await page.mouse.up();
 }
 
-test.describe('panel docks', () => {
+test.describe('docking a panel at an edge of the screen', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
-  });
-
-  test('reserves a right column by default and restores the floating box on undock', async ({ page }) => {
-    await expect(chat(page)).toHaveAttribute('data-panel-dock', 'right');
-    const table = (await board(page).boundingBox())!;
-    const panel = (await chat(page).boundingBox())!;
-    const projectedX = () => page.evaluate(() => window.__axeTable.project(500, 350, 0)!.x);
-    const offsetFromCenter = (await projectedX()) - (table.x + table.width / 2);
-    expect(table.x + table.width).toBeLessThanOrEqual(panel.x);
-    expect(panel.x + panel.width).toBe(page.viewportSize()!.width);
-
-    const input = chatInput(page);
-    await input.fill('書きかけ');
-    await chat(page).getByTestId('panel-undock').click();
-    await expect(chat(page)).not.toHaveAttribute('data-panel-dock');
-    await expect(board(page)).toHaveCSS('width', page.viewportSize()!.width + 'px');
-    await expect
-      .poll(async () => Math.abs((await projectedX()) - page.viewportSize()!.width / 2 - offsetFromCenter))
-      .toBeLessThan(1);
-    await expectChatText(input, '書きかけ');
-    await expect(chat(page)).toHaveCSS('width', '660px');
-    await expect(chat(page)).toHaveCSS('left', '80px');
-
-    await page.reload();
-    await whenAppReady(page);
-    await expect(chat(page)).not.toHaveAttribute('data-panel-dock');
-  });
-
-  test('fits compact controls in the right dock and restores the full toolbar when switched off', async ({ page }) => {
-    const panel = chat(page);
-    const column = page.getByTestId('panel-dock-right');
-    await expect(column).toHaveCSS('width', '420px');
-    const selects = panel.getByTestId('chat-input-selects');
-    const controls = selects.locator('ng-select, button');
-    await expect(controls).toHaveCount(4);
-    const expectOneRow = async () => {
-      const centers = await controls.evaluateAll((elements) =>
-        elements.map((element) => {
-          const rect = element.getBoundingClientRect();
-          return rect.top + rect.height / 2;
-        })
-      );
-      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2);
-    };
-    await expectOneRow();
-    await expect(selects.getByText('▶', { exact: true })).toBeVisible();
-
-    const edits = panel.getByTestId('chat-input-edits');
-    const syntax = edits.getByTestId('chat-toolbar-group-dice');
-    const color = edits.getByTestId('chat-input-color');
-    const stamp = edits.getByTestId('chat-input-stamp');
-    await expect(syntax).toBeVisible();
-    const syntaxBox = (await syntax.boundingBox())!;
-    for (const button of [color, stamp]) {
-      await expect(button).toBeVisible();
-      expect((await button.boundingBox())!.y).toBeCloseTo(syntaxBox.y, 0);
-    }
-    for (const key of ['bold', 'italic', 'style', 'ruby']) {
-      await expect(edits.getByTestId('chat-toolbar-' + key)).toHaveCount(0);
-    }
-
-    const grip = page.getByTestId('dock-width-right');
-    const resize = async (delta: number, width: string) => {
-      const box = (await grip.boundingBox())!;
-      const x = box.x + box.width / 2;
-      await drag(page, x, 100, x - delta, 100);
-      await expect(column).toHaveCSS('width', width);
-      await expectOneRow();
-    };
-    await resize(-120, '300px');
-    await resize(380, '680px');
-    await resize(-260, '420px');
-
-    const input = chatInput(panel);
-    await input.click();
-    await input.press('ControlOrMeta+b');
-    await page.keyboard.type('コンパクト表示から送信');
-    const send = panel.getByTestId('chat-input-avatar-column').getByTestId('chat-input-send');
-    await send.click();
-    await expect(panel.locator('chat-message .chat-deco-bold').last()).toHaveText('コンパクト表示から送信');
-
-    await openChatSettingsMenuItem(page, 'チャット設定');
-    const preference = page.getByTestId('chat-compact-display');
-    await expect(preference).toBeChecked();
-    await preference.uncheck();
-    await expect(panel.locator('[data-testid="chat-input-frame"] + [data-testid="chat-input-send"]')).toBeVisible();
-    for (const key of ['bold', 'italic', 'style', 'ruby']) {
-      await expect(edits.getByTestId('chat-toolbar-' + key)).toBeVisible();
-    }
-    await page.reload();
-    await whenAppReady(page);
-    await expect(edits.getByTestId('chat-toolbar-bold')).toBeVisible();
-  });
-
-  test('restores a resized dock and its collapsed state', async ({ page }) => {
-    const side = page.getByTestId('panel-dock-right');
-    const grip = (await page.getByTestId('dock-width-right').boundingBox())!;
-    const width = (await side.boundingBox())!.width;
-    await drag(page, grip.x + grip.width / 2, 100, grip.x + grip.width / 2 - 80, 100);
-    await expect(side).toHaveCSS('width', width + 80 + 'px');
-    await page.getByTestId('dock-toggle-right').click();
-    await expect(chat(page)).toBeHidden();
-    await expect(side).toHaveCSS('width', '26px');
-
-    await page.reload();
-    await expect(chat(page)).toHaveAttribute('data-panel-dock', 'right');
-    await expect(chat(page)).toBeHidden();
-    await page.getByTestId('dock-toggle-right').click();
-    await whenAppReady(page);
-    await expect(side).toHaveCSS('width', width + 80 + 'px');
-  });
-
-  test('docks a group as one panel and resizes it against another panel', async ({ page }) => {
     await page
-      .getByTestId('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
+      .locator('ui-panel', { has: page.locator('peer-menu') })
       .getByTestId('panel-close')
       .dispatchEvent('click');
+    await closeFabMenu(page);
+  });
+
+  test('docks a panel carried by its bar to the left edge beside the table, and puts it back where it floated', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
+    const panel = page.locator('[data-testid="ui-panel"]', { has: page.locator('game-table-setting') });
+    const table = page.locator('#app-table-layer');
+    const band = page.getByTestId('panel-dock-band');
+    const floating = (await panel.boundingBox())!;
+    const grip = (await panel.getByTestId('panel-titlebar').boundingBox())!;
+
+    await page.mouse.move(grip.x + 40, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(120, 300, { steps: 12 });
+    await expect(band).toHaveCount(0);
+    await page.mouse.move(4, 300, { steps: 4 });
+    await expect(band).toBeVisible();
+    await page.mouse.up();
+
+    await expect.poll(async () => (await panel.boundingBox())?.x).toBe(0);
+    const docked = (await panel.boundingBox())!;
+    expect(docked.height).toBe(page.viewportSize()!.height);
+    await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(docked.width, 0);
+    await expect(band).toHaveCount(0);
+
+    await panel.getByTestId('panel-undock').click();
+
+    await expect.poll(async () => (await panel.boundingBox())?.x).toBeCloseTo(floating.x, 0);
+    expect((await panel.boundingBox())!.width).toBeCloseTo(floating.width, 0);
+    await expect.poll(async () => (await table.boundingBox())?.x).toBe(0);
+  });
+
+  test('docks panels one under another in a column where each is let go of, sharing it evenly, a line between each two shared out by a drag, and gives the rest all of it as one comes off', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
+    await openPanel(page, 'インベントリ');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const inventory = frameOf(page, 'game-object-inventory');
+    const chat = frameOf(page, 'chat-window');
+    const height = page.viewportSize()!.height;
+    const third = Math.round(height / 3);
+
+    await carryTo(page, inventory, { x: 4, y: 200 });
+    await expect.poll(async () => (await inventory.boundingBox())?.height).toBe(height);
+    await carryTo(page, setting, { x: 4, y: height - 100 });
+    await carryTo(page, chat, { x: 4, y: height / 2 });
+
+    await expect.poll(async () => (await chat.boundingBox())?.y).toBeCloseTo(third, 0);
+    expect((await inventory.boundingBox())!.y).toBe(0);
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(height - third, 0);
+    const lines = page.getByTestId('panel-dock-split');
+    await expect(lines).toHaveCount(2);
+
+    const line = (await lines.first().boundingBox())!;
+    await page.mouse.move(line.x + line.width / 2, line.y + line.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(line.x + line.width / 2, line.y + line.height / 2 - 100, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await inventory.boundingBox())?.height).toBeCloseTo(third - 100, 0);
+    await expect.poll(async () => (await chat.boundingBox())?.y).toBeCloseTo(third - 100, 0);
+    expect((await setting.boundingBox())!.y).toBeCloseTo(height - third, 0);
+
+    await chat.getByTestId('panel-undock').click();
+
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(height / 2, 0);
+    await expect(lines).toHaveCount(1);
+  });
+
+  test('shows the list of the tables or the detail of one in a column made narrow, and both side by side once it floats again', async ({
+    page,
+  }) => {
+    await frameOf(page, 'chat-window').getByTestId('panel-close').dispatchEvent('click');
     await openPanel(page, 'テーブル設定');
     await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const list = setting.getByTestId('list-detail-list');
+    const detail = setting.getByTestId('list-detail-detail');
+    const back = setting.getByTestId('list-detail-back');
 
-    const settings = page.getByTestId('ui-panel').filter({ has: page.locator('game-table-setting') });
-    const source = (await settings.getByTestId('panel-titlebar').boundingBox())!;
-    const target = (await chat(page).getByTestId('panel-titlebar').boundingBox())!;
-    await drag(page, source.x + 25, source.y + 13, target.x + 50, target.y + 13);
-    await expect(chat(page).getByRole('tab')).toHaveCount(2);
-    await chat(page).getByTestId('panel-undock').click();
-    await dockAt(chat(page), 'left');
-    await expect(chat(page).getByRole('tab')).toHaveCount(2);
+    await carryTo(page, setting, { x: 4, y: 300 });
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBe(0);
+    await dragDockEdge(page, 'left', { x: 200, y: 400 });
+    await expect.poll(async () => (await setting.boundingBox())?.width).toBeCloseTo(200, -1);
 
-    await openPanel(page, '画像');
+    await expect(list).toBeVisible();
+    await expect(detail).toBeHidden();
+
+    await list.getByRole('option').first().click();
+
+    await expect(detail).toBeVisible();
+    await expect(list).toBeHidden();
+    await expect(setting.getByTestId('table-cell-size-range')).toBeVisible();
+
+    await back.click();
+
+    await expect(list).toBeVisible();
+    await expect(detail).toBeHidden();
+
+    await setting.getByTestId('panel-undock').click();
+
+    await expect(list).toBeVisible();
+    await expect(detail).toBeVisible();
+    await expect(back).toBeHidden();
+  });
+
+  test('docks a panel carried to the bottom edge under the table, as high as it floated, and gives the table its height back once it comes off', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
     await closeFabMenu(page);
-    const files = page.getByTestId('ui-panel').filter({ has: page.locator('file-storage') });
-    await dockAt(files, 'left');
-    const original = (await chat(page).boundingBox())!;
-    const split = (await page.getByTestId('dock-split-left').boundingBox())!;
-    await drag(page, split.x + 100, split.y + split.height / 2, split.x + 100, split.y + split.height / 2 + 55);
-    await expect(chat(page)).toHaveCSS('height', original.height + 55 + 'px');
-    await expect(board(page)).toHaveCSS('left', '420px');
+    const setting = frameOf(page, 'game-table-setting');
+    const table = page.locator('#app-table-layer');
+    const screen = page.viewportSize()!;
+    const floating = (await setting.boundingBox())!;
+
+    await carryTo(page, setting, { x: screen.width / 2, y: screen.height - 4 });
+
+    const high = Math.min(Math.max(floating.height, 120), Math.floor(screen.height / 2));
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(screen.height - high, 0);
+    const docked = (await setting.boundingBox())!;
+    expect(docked.x).toBe(0);
+    expect(docked.width).toBe(screen.width);
+    await expect.poll(async () => (await table.boundingBox())?.height).toBeCloseTo(screen.height - high, 0);
+
+    await setting.getByTestId('panel-undock').click();
+
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(floating.y, 0);
+    await expect.poll(async () => (await table.boundingBox())?.height).toBe(screen.height);
   });
 
-  test('can pick a piece on the table after moving the dock to the left', async ({ page }) => {
-    await chat(page).getByTestId('panel-undock').click();
-    await dockAt(chat(page), 'left');
+  test('docks a panel at the top between the columns at the sides, and stands a second carried there beside it, the two sharing the band across', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
     await closeFabMenu(page);
-    const piece = page.locator('game-character').first();
-    const at = await spotOnPiece(piece);
-    const table = (await board(page).boundingBox())!;
-    expect(at.x).toBeGreaterThan(table.x);
-    expect(at.x).toBeLessThan(table.x + table.width);
-    await page.mouse.click(at.x, at.y, { button: 'right' });
-    await expect(page.locator('context-menu').getByText('詳細を表示', { exact: true })).toBeVisible();
+    const setting = frameOf(page, 'game-table-setting');
+    const chat = frameOf(page, 'chat-window');
+    const table = page.locator('#app-table-layer');
+    const screen = page.viewportSize()!;
+
+    await carryTo(page, setting, { x: 4, y: 300 });
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBe(0);
+    const column = (await setting.boundingBox())!;
+    await carryTo(page, chat, { x: screen.width / 2, y: 2 });
+
+    await expect.poll(async () => (await chat.boundingBox())?.y).toBe(0);
+    const band = (await chat.boundingBox())!;
+    expect(band.x).toBeCloseTo(column.width, 0);
+    expect(band.width).toBeCloseTo(screen.width - column.width, 0);
+    await expect.poll(async () => (await table.boundingBox())?.y).toBeCloseTo(band.height, 0);
+    expect((await setting.boundingBox())!.height).toBe(screen.height);
+
+    await setting.getByTestId('panel-undock').click();
+    await carryTo(page, setting, { x: screen.width - 200, y: 2 });
+
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBe(0);
+    await expect
+      .poll(async () => {
+        const box = await setting.boundingBox();
+        return box ? box.x + box.width : null;
+      })
+      .toBeCloseTo(screen.width, 0);
+    await expect.poll(async () => (await chat.boundingBox())?.width).toBeCloseTo(screen.width / 2, 0);
+    const left = (await chat.boundingBox())!;
+    const right = (await setting.boundingBox())!;
+    expect(left.x).toBe(0);
+    expect(right.x).toBeCloseTo(left.x + left.width, 0);
+    expect(right.x + right.width).toBeCloseTo(screen.width, 0);
+    expect(right.height).toBeCloseTo(left.height, 0);
+    await expect(page.getByTestId('panel-dock-split')).toHaveCount(1);
   });
 
-  test('opens docked chat in a separate window and restores its dock when it closes', async ({ page }) => {
-    const popup = page.waitForEvent('popup');
-    await chat(page).getByTestId('panel-control-open_in_new').click();
-    const window = await popup;
-    await expect(window.locator('chat-window')).toBeVisible();
-    await expect(page.getByTestId('panel-dock-right')).toHaveCount(0);
-    await window.close();
-    await expect(chat(page)).toHaveAttribute('data-panel-dock', 'right');
-  });
+  test('marks every edge a panel may be docked at once it is taken hold of, and docks it at the top let go of on the mark there', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const marks = page.getByTestId('panel-dock-mark');
+    const grip = (await setting.getByTestId('panel-titlebar').boundingBox())!;
 
-  test('pins the character roster to the upper left of the table area', async ({ page }) => {
-    await page.evaluate(() => {
-      const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}');
-      localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, roster: true }));
-      // A place saved before the roster was pinned is no longer used.
-      localStorage.setItem('ui-widget-layout', JSON.stringify({ roster: { left: innerWidth - 248, top: 140 } }));
-    });
-    await page.reload();
-    await whenAppReady(page);
-
-    const roster = page.getByTestId('character-roster');
-    await expect(roster).toBeVisible();
-    await expect(roster).toHaveCSS('top', '76px');
-    await chat(page).getByTestId('panel-undock').click();
-    await dockAt(chat(page), 'left');
-    const { x } = (await board(page).boundingBox())!;
-    expect(x).toBeGreaterThan(0);
-    await expect(roster).toHaveCSS('left', `${x + 134}px`);
-    const box = (await roster.boundingBox())!;
-
-    const header = roster.locator('header');
-    const start = (await header.boundingBox())!;
-    await page.mouse.move(start.x + 40, start.y + start.height / 2);
+    await expect(marks).toHaveCount(0);
+    await page.mouse.move(grip.x + 40, grip.y + grip.height / 2);
     await page.mouse.down();
-    await page.mouse.move(start.x + 400, start.y + 300, { steps: 5 });
+    await page.mouse.move(grip.x + 80, grip.y + grip.height / 2 + 40, { steps: 6 });
+    await expect(marks).toHaveCount(4);
+    const top = (await page.locator('[data-testid="panel-dock-mark"][data-side="top"]').boundingBox())!;
+    await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2, { steps: 12 });
+    await expect(page.locator('[data-testid="panel-dock-mark"][data-side="top"]')).toHaveAttribute('data-aimed', '');
+    await expect(page.getByTestId('panel-dock-band')).toBeVisible();
     await page.mouse.up();
-    await expect.poll(() => roster.boundingBox()).toMatchObject({ x: box.x, y: box.y });
+
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBe(0);
+    expect((await setting.boundingBox())!.width).toBe(page.viewportSize()!.width);
+    await expect(marks).toHaveCount(0);
   });
 
-  test('uses the floating panel on a narrow screen and restores the dock on returning', async ({ page }) => {
-    await page.setViewportSize({ width: 600, height: 800 });
-    await expect(chat(page)).not.toHaveAttribute('data-panel-dock');
-    await expect(page.getByTestId('panel-dock-right')).toHaveCount(0);
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(chat(page)).toHaveAttribute('data-panel-dock', 'right');
+  test('docks a panel at the edge chosen from the menu of its bar, and takes it off again from the same menu, without carrying it', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const bar = setting.getByTestId('panel-titlebar');
+    const menu = page.locator('context-menu');
+    const floating = (await setting.boundingBox())!;
+
+    await bar.click({ button: 'right', position: { x: 60, y: 10 } });
+    await expect(menu.getByText('上にドッキング', { exact: true })).toBeVisible();
+    await menu.getByText('左にドッキング', { exact: true }).click();
+
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBe(0);
+    expect((await setting.boundingBox())!.height).toBe(page.viewportSize()!.height);
+
+    await bar.click({ button: 'right', position: { x: 60, y: 10 } });
+    await expect(menu.getByText('左にドッキング', { exact: true })).toHaveCount(0);
+    await menu.getByText('ドッキング解除', { exact: true }).click();
+
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBeCloseTo(floating.x, 0);
+  });
+
+  test('puts the column of the chat away to a strip with one press and brings it out with one, keeping what was being typed', async ({
+    page,
+  }) => {
+    const chat = frameOf(page, 'chat-window');
+    const table = page.locator('#app-table-layer');
+    await carryTo(page, chat, { x: 4, y: 300 });
+    await expect.poll(async () => (await chat.boundingBox())?.x).toBe(0);
+    const docked = (await chat.boundingBox())!;
+    const input = chatInput(chat);
+    await input.fill('畳む前に書いていた文');
+    await expectChatText(input, '畳む前に書いていた文');
+
+    await page.locator('[data-testid="panel-dock-stow"][data-side="left"]').click();
+
+    const strip = page.locator('[data-testid="panel-dock-strip"][data-side="left"]');
+    await expect(strip).toBeVisible();
+    await expect(strip.getByTestId('panel-dock-strip-name')).toContainText(['チャット']);
+    await expect(chat).toBeHidden();
+    await expect.poll(async () => (await table.boundingBox())?.x).toBe(24);
+
+    await strip.click();
+
+    await expect(strip).toHaveCount(0);
+    await expect(chat).toBeVisible();
+    expect(await chat.boundingBox()).toEqual(docked);
+    await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(docked.width, 0);
+    await expectChatText(input, '畳む前に書いていた文');
+  });
+
+  test('keeps a panel docked in an arrangement of the panels, and docks it there again as the arrangement is brought back', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const table = page.locator('#app-table-layer');
+    await carryTo(page, setting, { x: 4, y: 300 });
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBe(0);
+    const docked = (await setting.boundingBox())!;
+
+    const display = await openSeatDisplay(page);
+    await openPanelFrom(page, display.getByTestId('fab-panel-layouts'));
+    await closeFabMenu(page);
+    const layouts = page.getByTestId('panel-layout-panel');
+    await panelAtRest(frameOf(page, 'panel-layout-panel'));
+    await layouts.getByTestId('panel-layout-keep').click();
+    await expect(layouts.getByTestId('panel-layout-row')).toHaveCount(1);
+
+    await setting.getByTestId('panel-undock').click();
+    await expect.poll(async () => (await table.boundingBox())?.x).toBe(0);
+
+    await layouts.getByTestId('panel-layout-apply').click();
+
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBe(0);
+    expect((await setting.boundingBox())!.width).toBeCloseTo(docked.width, 0);
+    expect((await setting.boundingBox())!.height).toBe(page.viewportSize()!.height);
+    await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(docked.width, 0);
+  });
+
+  test('docks the chat again where it was docked once the page is loaded afresh, and leaves it afloat once it was taken off', async ({
+    page,
+  }) => {
+    const chat = frameOf(page, 'chat-window');
+    const width = page.viewportSize()!.width;
+    const rightEdge = async () => {
+      const box = await chat.boundingBox();
+      return box ? box.x + box.width : null;
+    };
+    const loadAfresh = async () => {
+      await page.reload();
+      await whenAppReady(page);
+      await page
+        .locator('ui-panel', { has: page.locator('peer-menu') })
+        .getByTestId('panel-close')
+        .dispatchEvent('click');
+      await closeFabMenu(page);
+    };
+
+    await carryTo(page, chat, { x: width - 4, y: 300 });
+    await expect.poll(rightEdge).toBe(width);
+    await expect(chat.getByTestId('panel-undock')).toBeVisible();
+    const docked = (await chat.boundingBox())!;
+
+    await loadAfresh();
+
+    await expect.poll(rightEdge).toBe(width);
+    expect((await chat.boundingBox())!.width).toBeCloseTo(docked.width, 0);
+    expect((await chat.boundingBox())!.height).toBe(page.viewportSize()!.height);
+
+    await chat.getByTestId('panel-undock').click();
+    await expect(chat.getByTestId('panel-undock')).toHaveCount(0);
+    await loadAfresh();
+
+    await expect(chat.getByTestId('panel-undock')).toHaveCount(0);
+    expect(await rightEdge()).toBeLessThan(width);
   });
 });

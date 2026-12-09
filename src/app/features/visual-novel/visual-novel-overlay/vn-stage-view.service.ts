@@ -9,9 +9,9 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { VN_EMOTION_MARK_CHARS, vnEmoteOf, VnEmotionMark } from '@axe/domain/visual-novel/vn-emote';
 import { toPortraitSlot, toStageResetAt } from '@axe/domain/visual-novel/vn-portrait-position';
@@ -23,11 +23,19 @@ import {
   VnStageSource,
 } from '@axe/domain/visual-novel/vn-stage-cast';
 import { readableMessageName, readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
+import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';
 
-/** Where a piece that has left the scene is kept: out of sight, or in the graveyard. */
-const OFF_STAGE_LOCATIONS: ReadonlySet<string> = new Set([CONCEALED_LOCATION, 'graveyard']);
+/**
+ * How tall a portrait stands on the stage, in dvh, with the classes that draw it so - a picture,
+ * and a 3D model in its box - on a compact screen and on any other. A balloon put on the speaker
+ * is put by the same height.
+ */
+const PORTRAIT_SIZES = {
+  compact: { heightDvh: 46, picture: 'h-[46dvh]', model: 'h-[46dvh] w-[30dvh]' },
+  regular: { heightDvh: 56, picture: 'h-[56dvh]', model: 'h-[56dvh] w-[36dvh]' },
+} as const;
 
 const EMOTION_MARK_COLORS: Record<Exclude<VnEmotionMark, 'none'>, string> = {
   surprise: 'text-red-500',
@@ -58,9 +66,9 @@ export class VnStageViewService {
   private readonly language = inject(LanguageService);
   private readonly settings = inject(VisualNovelSettingsService);
   private readonly playback = inject(VisualNovelPlaybackService);
+  private readonly isCompact = inject(ViewportService).isCompact;
 
   constructor() {
-    // Automation reads who stands on this stage, for a seat a script plays to tell what its players see.
     inject(DestroyRef).onDestroy(
       inject(AutomationScreenService).lendNovelCast(() =>
         this.stageCharacters().map((character) => ({
@@ -174,9 +182,10 @@ export class VnStageViewService {
         vnPortraitPos: message.vnPortraitPos,
         isSystemMessage: message.isSystemMessage,
         isDicebot: message.isDicebot,
-        isGameCharacter: this.isGameCharacterSender(message.sendFrom ?? ''),
+        speaker: this.speakingPieceOf(message.sendFrom ?? ''),
         isDiceCommand: this.playback.isDiceCommandAt(i),
         emote: vnEmoteOf(message.vnEmote, readableMessageText(message, this.t)),
+        pictureEffects: `${message.pictureEffects ?? ''}`,
       });
     }
     return buildVnStage(
@@ -211,15 +220,15 @@ export class VnStageViewService {
   }
 
   /**
-   * Whether a line came from a piece still in play. One the master has put out of sight or sent to
-   * the graveyard has walked out of the scene, so it no longer stands on the stage, whatever it said.
+   * The piece a line was said as, followed so the stage changes as it is put out of sight, sent to
+   * the graveyard or brought back; null for a line not said as a piece.
    */
-  private isGameCharacterSender(identifier: string): boolean {
-    if (identifier.length < 1) return false;
-    const character = this.objectStore.get(identifier);
-    if (!(character instanceof GameCharacter)) return false;
-    this.objectChange.versionOf(character.identifier)();
-    return !OFF_STAGE_LOCATIONS.has(character.location.name);
+  private speakingPieceOf(identifier: string): GameCharacter | null {
+    if (identifier.length < 1) return null;
+    const piece = this.objectStore.get(identifier);
+    if (!(piece instanceof GameCharacter)) return null;
+    this.objectChange.versionOf(piece.identifier)();
+    return piece;
   }
 
   /**
@@ -237,6 +246,19 @@ export class VnStageViewService {
       if (model && this.modelStorage.get(model.identifier)?.isReady) modelled.set(character.id, piece);
     }
     return modelled;
+  });
+
+  /**
+   * The effects the portraits on the stage are drawn with, by the piece's identifier: those the line
+   * each stands for kept. One drawn with none is left out, and stands as it did before there were
+   * effects.
+   */
+  readonly stageLooks = computed<ReadonlyMap<string, string>>(() => {
+    const looks = new Map<string, string>();
+    for (const character of this.stageCharacters()) {
+      if (showsPictureLook(character.pictureEffects)) looks.set(character.id, character.pictureEffects);
+    }
+    return looks;
   });
 
   readonly activeStageCharacter = computed(
@@ -347,22 +369,23 @@ export class VnStageViewService {
     return layout;
   });
 
-  private readonly isCompact = inject(ViewportService).isCompact;
-  readonly portraitHeight = computed(() => (this.isCompact() ? 46 : 56));
-  readonly speakingPortraitScale = 1.05;
-  readonly portraitBottom = 0;
+  /** How tall the portraits stand on the stage, and the classes they are drawn with; see `PORTRAIT_SIZES`. */
+  readonly portraitSize = computed(() => PORTRAIT_SIZES[this.isCompact() ? 'compact' : 'regular']);
 
-  readonly bubbleAnchor = computed(() => {
+  /**
+   * Where the balloon of the line being read is drawn, over the speaker's portrait where the reader
+   * has it (see `VisualNovelSettingsService.balloonPlace`); null where the line is in no balloon.
+   */
+  readonly bubbleAnchor = computed((): VnBalloonAnchor | null => {
     if (this.speechLayout() !== 'bubble') return null;
     const active = this.activeStageCharacter();
     if (!active) return null;
-    // The image scales about its centre, so only half the increase is above its original top.
-    const heightFactor = (1 + this.speakingPortraitScale) / 2;
-    const tailHeight = this.currentEmote().shape === 'thought' ? 26 : 12;
-    return {
-      left: active.left,
-      bottom: `calc(${this.portraitHeight()}dvh * ${heightFactor} + ${this.portraitBottom}dvh + ${tailHeight}px)`,
-    };
+    return vnBalloonAnchor(
+      this.settings.balloonPlace(),
+      active.left,
+      this.portraitSize().heightDvh,
+      this.currentEmote().shape
+    );
   });
 
   readonly bubbleTextSizeClass = computed(() => {

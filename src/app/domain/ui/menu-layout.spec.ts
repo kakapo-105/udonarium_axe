@@ -139,10 +139,7 @@ describe('how a menu is arranged', () => {
       ]);
     });
 
-    it("offers this fork's user guide and character roster from the drawer", () => {
-      const widgets = DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === 'widgets') as MenuGroup;
-
-      expect(widgets.items.map((item) => item.command)).toContain('widgetRoster');
+    it("offers this fork's user guide from the drawer", () => {
       expect(DEFAULT_MENU_LAYOUTS.fab.nodes.map((node) => node.id)).toContain('manual');
     });
 
@@ -172,6 +169,20 @@ describe('how a menu is arranged', () => {
         'visualNovel',
         'firstPersonView',
         'ruler',
+      ]);
+    });
+
+    it('holds the list of the characters on the table among the game’s resources, after the inventory, and everyone’s hands after the hand', () => {
+      const resources = DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === 'gameResources') as MenuGroup;
+
+      expect(resources.items.map((item) => item.command)).toEqual([
+        'inventory',
+        'characterRoster',
+        'buffManager',
+        'statusAilment',
+        'diceTableSetting',
+        'handRail',
+        'handOverview',
       ]);
     });
 

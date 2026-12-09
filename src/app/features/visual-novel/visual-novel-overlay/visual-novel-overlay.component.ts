@@ -13,6 +13,7 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteHandle, ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { SystemAvatarKind } from '@axe/application/chat/system-avatar.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -24,13 +25,13 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
@@ -39,6 +40,7 @@ import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { isPaletteTabLine } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
+import { gameTypeRolled, PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -70,6 +72,12 @@ import { VisualNovelDirectorService } from '@axe/features/visual-novel/visual-no
 import { VisualNovelDisplayPanelComponent } from '@axe/features/visual-novel/visual-novel-display-panel/visual-novel-display-panel.component';
 import { VisualNovelEmotePanelComponent } from '@axe/features/visual-novel/visual-novel-emote-panel/visual-novel-emote-panel.component';
 import { VisualNovelEmoteSelectionService } from '@axe/features/visual-novel/visual-novel-emote-selection.service';
+import { VnBalloonDirective } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon.directive';
+import {
+  pressOnMessageTextScrollbar,
+  VnMessageTextDirective,
+  wheelScrollsMessageText,
+} from '@axe/features/visual-novel/visual-novel-overlay/vn-message-text.directive';
 import { VnStageViewService } from '@axe/features/visual-novel/visual-novel-overlay/vn-stage-view.service';
 import {
   closeVisualNovelPanels,
@@ -94,6 +102,7 @@ import {
   VisualNovelSoundBoardComponent,
 } from '@axe/features/visual-novel/visual-novel-sound-board/visual-novel-sound-board.component';
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
+import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ModelPreviewComponent } from '@axe/ui/components/piece-model-fields/model-preview.component';
 import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.component';
@@ -115,13 +124,11 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
   selector: 'visual-novel-overlay',
   templateUrl: './visual-novel-overlay.component.html',
   host: {
-    class: 'pointer-events-none fixed inset-y-0 z-160 block @container',
-    '[style.left.px]': 'dockInsets().left',
-    '[style.right.px]': 'dockInsets().right',
-    '[class.overflow-clip]': 'hasDock()',
+    class: 'pointer-events-none fixed inset-0 z-160 block',
     '(window:keydown)': 'onKeydown($event)',
     '(window:keyup)': 'onKeyup($event)',
     '(window:blur)': 'stopSkip()',
+    '(pointerdown)': 'notePress($event)',
   },
   // One of these to an overlay, as what the stage shows is worked out for the overlay drawing it.
   providers: [VnStageViewService],
@@ -137,13 +144,13 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     ModelPreviewComponent,
     DiceRollStageComponent,
     UiEmptyStateComponent,
+    EffectPictureComponent,
+    VnBalloonDirective,
+    VnMessageTextDirective,
   ],
 })
 export class VisualNovelOverlayComponent {
-  protected readonly dockInsets = inject(PanelDockService).insets;
-  protected readonly hasDock = computed(() => this.dockInsets().left > 0 || this.dockInsets().right > 0);
   protected readonly isCompact = inject(ViewportService).isCompact;
-  private readonly chatSpeaker = inject(ChatSpeakerService);
   private readonly rolePermission = inject(RolePermissionService);
   protected readonly keyboardInset = inject(KeyboardInsetService).inset;
   protected readonly isControlsOpen = signal(false);
@@ -158,12 +165,14 @@ export class VisualNovelOverlayComponent {
   private readonly names = inject(PieceNameService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly chatMessageService = inject(ChatMessageService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly turnCommands = inject(TurnChatCommandService);
   private readonly imageService = inject(ImageService);
   private readonly systemAvatarMenu = inject(SystemAvatarMenuService);
   private readonly paletteRegistry = inject(ChatPaletteRegistryService);
   private readonly panelService = inject(PanelService);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly tabNames = inject(ChatTabNameService);
   private readonly language = inject(LanguageService);
   private readonly vnMode = inject(VisualNovelModeService);
   readonly settings = inject(VisualNovelSettingsService);
@@ -204,6 +213,7 @@ export class VisualNovelOverlayComponent {
     }
   });
   private lastWheelTime = 0;
+  private pressedTextScrollbar = false;
 
   readonly text = signal('');
   readonly autoPlay = this.playback.autoPlay;
@@ -227,10 +237,9 @@ export class VisualNovelOverlayComponent {
   readonly slotIndexes = VN_STAGE_SLOT_INDEXES;
   /** The keys novel mode answers, less those for what this reader's role may not do. */
   readonly shortcutHelpItems = computed(() => {
-    this.objectChange.trackMyCursor();
-    const role = PeerCursor.myRole;
+    const seat = this.rolePermission.menuSeat();
     return keyboardShortcutsOf('visualNovel')
-      .filter((shortcut) => isAudienceOffered(shortcut.audience ?? 'anyone', role))
+      .filter((shortcut) => isAudienceOffered(shortcut.audience ?? 'anyone', seat))
       .map((shortcut) => ({ keys: shortcutKeysText(shortcut), labelKey: shortcut.labelKey }));
   });
 
@@ -247,15 +256,14 @@ export class VisualNovelOverlayComponent {
 
   /**
    * Whoever was chosen to speak, kept while they still can: a character for as long as it is in the
-   * room, and the reader themselves for as long as they are a game master. Anybody else gives way
-   * to the first character that can be spoken as.
+   * room and the room lets the reader speak as it, and the reader themselves for as long as they are
+   * a game master. Anybody else gives way to the first character that can be spoken as.
    */
   private readonly _sendFrom = linkedSignal<{ listed: GameCharacter[]; isGameMaster: boolean }, string>({
     source: () => ({ listed: this.listedCharacters(), isGameMaster: this.isGameMaster() }),
     computation: ({ listed, isGameMaster }, previous) => {
       const current = previous?.value ?? '';
-      const character = this.objectStore.get(current);
-      if (character instanceof GameCharacter && this.isSpeakable(character)) return current;
+      if (this.objectStore.get(current) instanceof GameCharacter && this.speakers.maySpeakAs(current)) return current;
       if (isGameMaster && current.length > 0 && current === PeerCursor.myCursor?.identifier) return current;
       return listed[0]?.identifier ?? '';
     },
@@ -268,34 +276,24 @@ export class VisualNovelOverlayComponent {
     return this._sendFrom();
   }
   set sendFrom(identifier: string) {
-    const character = this.objectStore.get(identifier);
-    if (
-      character instanceof GameCharacter
-        ? this.isSpeakable(character)
-        : this.isGameMaster() && identifier === PeerCursor.myCursor?.identifier
-    ) {
-      this._sendFrom.set(identifier);
-    }
+    this._sendFrom.set(identifier);
   }
 
+  private readonly gameTypeByUser = signal(false);
+
   /**
-   * The dice bot lines typed here are rolled with, falling back to the plain dice bot; it is the
-   * same setting the chat input uses.
+   * The dice bot lines typed here are rolled with: the setting the chat input uses, the plain dice bot
+   * standing for the room's default until one is picked here, as it does there.
    */
   get gameType(): string {
-    const picked = this.chatMessageService.gameType;
-    // Until someone picks a dice bot, the plain one stands for "the room's default", as in the chat input.
-    if ((picked.length === 0 || picked === 'DiceBot') && !this.isGameTypeByUser) {
-      // Read without making one: `Config.instance` would add a Config to the room while the template renders.
-      return this.objectStore.get<Config>('Config')?.defaultDiceBot || 'DiceBot';
-    }
-    return picked.length > 0 ? picked : 'DiceBot';
+    this.objectChange.versionOf('Config')();
+    const own = this.chatMessageService.gameType.length > 0 ? this.chatMessageService.gameType : PLAIN_GAME_TYPE;
+    return gameTypeRolled(own, this.gameTypeByUser(), this.objectStore.get<Config>('Config')?.defaultDiceBot);
   }
   set gameType(gameType: string) {
-    this.isGameTypeByUser = true;
+    this.gameTypeByUser.set(true);
     this.chatMessageService.gameType = gameType;
   }
-  private isGameTypeByUser = false;
 
   private readonly diceBotCatalog = inject(DiceBotCatalogService);
 
@@ -331,6 +329,8 @@ export class VisualNovelOverlayComponent {
   protected readonly stageModels = this.stage.stageModels;
   /** How far a model on the stage is turned from facing the reader, in degrees, and the other way once it is flipped. */
   protected readonly modelTurnDeg = 18;
+  /** The effects the portraits on the stage are drawn with, by the piece's identifier, for those drawn with any. */
+  protected readonly stageLooks = this.stage.stageLooks;
   readonly activeStageCharacter = this.stage.activeStageCharacter;
   readonly diceCommand = this.stage.diceCommand;
   readonly systemSpeaker = this.stage.systemSpeaker;
@@ -338,9 +338,7 @@ export class VisualNovelOverlayComponent {
   readonly speechVisible = this.stage.speechVisible;
   readonly speechLayout = this.stage.speechLayout;
   readonly bubbleAnchor = this.stage.bubbleAnchor;
-  protected readonly portraitHeight = this.stage.portraitHeight;
-  protected readonly speakingPortraitScale = this.stage.speakingPortraitScale;
-  protected readonly portraitBottom = this.stage.portraitBottom;
+  protected readonly portraitSize = this.stage.portraitSize;
   readonly bubbleTextSizeClass = this.stage.bubbleTextSizeClass;
   readonly narrationTextSizeClass = this.stage.narrationTextSizeClass;
   readonly speakClass = this.stage.speakClass;
@@ -382,8 +380,9 @@ export class VisualNovelOverlayComponent {
   }
 
   /**
-   * The characters this seat may speak as. A piece on the table it cannot see is left out, as in
-   * the chat; the one already chosen stays.
+   * The characters this seat may speak as. A piece the room keeps this seat from speaking as is left
+   * out, as in the chat, and so is a piece on the table it cannot see, though the one already chosen
+   * stays.
    */
   readonly gameCharacters = computed(() => this.speakableCharacters(this.sendFrom));
 
@@ -394,15 +393,13 @@ export class VisualNovelOverlayComponent {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     for (const character of all) this.objectChange.versionOf(character.identifier)();
+    const myPeerId = PeerCursor.myCursor?.peerId ?? '';
     return all.filter(
       (character) =>
-        this.isSpeakable(character) &&
-        (character.identifier === chosen || (this.vision.mayBeListed(character) && !this.names.isKept(character)))
+        allowsChat(character, myPeerId) &&
+        this.speakers.maySpeakAs(character.identifier) &&
+        (character.identifier === chosen || this.vision.mayBeNamed(character))
     );
-  }
-
-  private isSpeakable(character: GameCharacter): boolean {
-    return this.chatSpeaker.canSpeakAs(character) && allowsChat(character, PeerCursor.myCursor?.peerId ?? '');
   }
 
   /**
@@ -414,10 +411,11 @@ export class VisualNovelOverlayComponent {
    * window and coming back.
    */
   readonly speakerOptions = computed<{ identifier: string; name: string }[]>(() => {
-    const options = this.gameCharacters().map((character) => ({
-      identifier: character.identifier,
-      name: this.names.shown(character),
-    }));
+    const characters = this.gameCharacters();
+    const current = this.objectStore.get(this._sendFrom());
+    const cast =
+      current instanceof GameCharacter && !characters.includes(current) ? [current, ...characters] : characters;
+    const options = cast.map((character) => ({ identifier: character.identifier, name: this.names.shown(character) }));
     const cursor = PeerCursor.myCursor;
     if (this.isGameMaster() && cursor) {
       options.unshift({ identifier: cursor.identifier, name: cursor.name + this.t('feature.chat.input.you') });
@@ -703,11 +701,11 @@ export class VisualNovelOverlayComponent {
   toggleBacklog(): void {
     if (this.panelService.closeSingle(VN_BACKLOG_PANEL)) return;
     this.closePopovers();
-    const width = clamp(window.innerWidth - this.dockInsets().left - this.dockInsets().right - 48, 320, 700);
+    const width = clamp(window.innerWidth - 48, 320, 700);
     this.panelService.open<VisualNovelBacklogComponent>(VisualNovelBacklogComponent, {
       title: this.t('feature.visualNovel.log'),
       // Off to the side rather than over the middle, which is where the portraits stand.
-      left: Math.max(this.dockInsets().left + 8, window.innerWidth - this.dockInsets().right - width - 24),
+      left: Math.max(8, window.innerWidth - width - 24),
       top: 24,
       width,
       height: clamp(window.innerHeight - 220, 240, 560),
@@ -715,7 +713,6 @@ export class VisualNovelOverlayComponent {
       minHeight: 200,
       layer: Z_VISUAL_NOVEL_PANEL,
       single: VN_BACKLOG_PANEL,
-      stayOutsideDock: true,
     });
   }
 
@@ -747,7 +744,7 @@ export class VisualNovelOverlayComponent {
   toggleChatStream(): void {
     const tab = this.chatTab();
     if (!tab) return;
-    this.chatStreamPanel.toggle(tab, undefined, true);
+    this.chatStreamPanel.toggle(tab);
   }
 
   readonly isChatStreamOpen = computed(() => {
@@ -795,7 +792,6 @@ export class VisualNovelOverlayComponent {
       minHeight: 180,
       layer: Z_VISUAL_NOVEL_PANEL_ABOVE,
       single: name,
-      stayOutsideDock: true,
       minimizeToContent: true,
     });
   }
@@ -807,18 +803,11 @@ export class VisualNovelOverlayComponent {
    */
   private spotFor(event: Event | undefined, size: { width: number; height: number }) {
     const button = event?.currentTarget;
-    const { left, right } = this.dockInsets();
-    const viewport = { width: window.innerWidth - left - right, height: window.innerHeight };
-    if (!(button instanceof HTMLElement)) {
-      return { left: left + Math.round((viewport.width - size.width) / 2), top: 24 };
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    if (!isHtmlElement(button)) {
+      return { left: Math.round((viewport.width - size.width) / 2), top: 24 };
     }
-    const anchor = button.getBoundingClientRect();
-    const spot = spotBeside(
-      { left: anchor.left - left, right: anchor.right - left, top: anchor.top, bottom: anchor.bottom },
-      size,
-      viewport
-    );
-    return { left: spot.left + left, top: spot.top };
+    return spotBeside(button.getBoundingClientRect(), size, viewport);
   }
 
   /** Opens or closes the sound board balloon. */
@@ -838,7 +827,7 @@ export class VisualNovelOverlayComponent {
   private readonly paletteHandle: ChatPaletteHandle = {
     setCharacterById: (identifier: string) => {
       const object = this.objectStore.get(identifier);
-      if (object instanceof GameCharacter) this.sendFrom = identifier;
+      if (object instanceof GameCharacter && this.speakers.maySpeakAs(identifier)) this._sendFrom.set(identifier);
     },
   };
 
@@ -863,7 +852,7 @@ export class VisualNovelOverlayComponent {
       height: clamp(window.innerHeight - 320, 360, 600),
       layer: Z_VISUAL_NOVEL_PANEL,
       single: VN_SHEET_PANEL,
-      stayOutsideDock: true,
+      about: object,
     };
     const component = this.panelService.open<GameCharacterSheetComponent>(GameCharacterSheetComponent, option);
     component.tabletopObject = object;
@@ -900,19 +889,31 @@ export class VisualNovelOverlayComponent {
     this.closePopovers();
   }
 
+  /** Notes whether a press in novel mode falls on the scrollbar of the text of the line being read. */
+  protected notePress(event: PointerEvent): void {
+    this.pressedTextScrollbar = pressOnMessageTextScrollbar(event);
+  }
+
+  /**
+   * Turns a click on the message into reading on, as `userAdvance` does, unless the press it ends
+   * fell on the scrollbar of the line's text: pressing or dragging the scrollbar of a line too long
+   * for its box scrolls the line, and reads nothing on.
+   */
+  onMessageClick(): void {
+    const scrolling = this.pressedTextScrollbar;
+    this.pressedTextScrollbar = false;
+    if (scrolling) return;
+    this.userAdvance();
+  }
+
   /**
    * Turns the wheel over the message into reading: up goes back a line, down moves on, at most once
-   * every 160ms.
+   * every 160ms. Over the text of a line too long for its box, the wheel scrolls the line first, and
+   * reads on from either end of it.
    */
   onMessageWheel(event: WheelEvent): void {
     event.stopPropagation();
-    const scroll = event.target instanceof Element ? event.target.closest('.vn-bubble-scroll') : null;
-    if (
-      scroll &&
-      (event.deltaY < 0 ? scroll.scrollTop > 0 : scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1)
-    ) {
-      return;
-    }
+    if (wheelScrollsMessageText(event)) return;
     event.preventDefault();
     const now = performance.now();
     if (now - this.lastWheelTime < WHEEL_THROTTLE_MS) return;
@@ -929,7 +930,6 @@ export class VisualNovelOverlayComponent {
    * or during composition are left alone as the shortcut rules decide.
    */
   onKeydown(event: KeyboardEvent): void {
-    if (event.target instanceof Element && event.target.closest('[data-panel-dock], panel-dock-layer')) return;
     const action = visualNovelKeyDown(event.key, {
       composing: event.isComposing,
       typing: isTypingTarget(event.target),
@@ -989,10 +989,11 @@ export class VisualNovelOverlayComponent {
    *
    * The line goes through the speaker's chat palette first, and an attached sound is played once it
    * is sent. Auto play stops. Nothing is sent without a tab, with an empty line, or when this user
-   * may not speak in the tab; a speaker that no longer exists is replaced by the first character,
-   * or this user's cursor. A scene line plays the transition, and the input and attached sound are
-   * cleared. A round command the line opens with is said first and moves the round, and the rest
-   * is said after it with the staging and the sound (see `TurnChatCommandService.say`).
+   * may not speak in the tab; a speaker that no longer exists, or that the room no longer lets this
+   * user speak as, is replaced by the first character, or this user's cursor. A scene line plays the
+   * transition, and the input and attached sound are cleared. A round command the line opens with is
+   * said first and moves the round, and the rest is said after it with the staging and the sound
+   * (see `TurnChatCommandService.say`).
    */
   send(): void {
     this.stopAutoPlay();
@@ -1000,8 +1001,7 @@ export class VisualNovelOverlayComponent {
     const text = this.text().trim();
     if (!tab || text.length < 1 || !this.canSpeak()) return;
     let sendFrom = this._sendFrom();
-    if (!this.chatSpeaker.allowsSender(sendFrom)) return;
-    if (!this.objectStore.get(sendFrom)) {
+    if (!this.objectStore.get(sendFrom) || !this.speakers.maySpeakAs(sendFrom)) {
       sendFrom = this.gameCharacters()[0]?.identifier ?? PeerCursor.myCursor?.identifier ?? '';
       this._sendFrom.set(sendFrom);
     }

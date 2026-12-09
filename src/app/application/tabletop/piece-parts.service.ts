@@ -6,7 +6,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { pieceCentreOf, pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { writtenSeat } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -85,11 +85,12 @@ export class PiecePartsService {
    * none of them a part itself, and none where the piece rides, is ridden, has parts of its own, or
    * holds on to another or is held. A piece kept from the reader's sight, or whose name is kept from
    * them, is not offered, as the menu would name it.
-   * None for one who may not change the table.
+   * None for one who may not handle the piece (`RolePermissionService.canHandle`), and no body they may
+   * not handle, as the part comes to answer as its body.
    */
   bodiesFor(piece: GameCharacter): GameCharacter[] {
     if (!piece.isVisibleOnTable || !this.canBecomePart(piece)) return [];
-    return this.objectStore.getObjects<GameCharacter>(GameCharacter).filter((body) => this.canBeBody(piece, body));
+    return this.objectStore.getObjects(GameCharacter).filter((body) => this.canBeBody(piece, body));
   }
 
   /** Whether the link can be made without changing either piece first. */
@@ -98,7 +99,7 @@ export class PiecePartsService {
   }
 
   private canBecomePart(piece: GameCharacter): boolean {
-    if (!this.rolePermission.canEditTabletop() || piece.isWrittenAsPart) return false;
+    if (!this.rolePermission.canHandle(piece) || piece.isWrittenAsPart) return false;
     if (piece.partsAlong().length > 0 || this.isRidden(piece)) return false;
     // Concealment suspends the bonds on the table without clearing their written links.
     if (piece.location.name === CONCEALED_LOCATION) {
@@ -117,6 +118,7 @@ export class PiecePartsService {
   }
 
   private canBeBody(part: GameCharacter, body: GameCharacter): boolean {
+    if (!this.rolePermission.canHandle(body)) return false;
     if (body === part || body.isWrittenAsPart || body.ridingOn === part.identifier) return false;
     if (part.location.name !== body.location.name || !this.standsOn(part, body)) return false;
     if (body.location.name === CONCEALED_LOCATION) return this.rolePermission.canSeeHidden();
@@ -152,7 +154,7 @@ export class PiecePartsService {
    * while it is still in the room and a part of the body it was made a part of. Answers whether it was.
    */
   putBackLook(part: GameCharacter, body: GameCharacter, look: PartLookWritten): boolean {
-    if (!this.rolePermission.canEditTabletop()) return false;
+    if (!this.rolePermission.canHandle(part)) return false;
     if (this.objectStore.get(part.identifier) !== part || this.bodyOf(part) !== body) return false;
     GameObject.batch(() => {
       part.partLayer = look.layer;
@@ -165,13 +167,16 @@ export class PiecePartsService {
   /** Whether a part can be detached where it is, even if its old body has gone away. */
   canDetach(part: GameCharacter): boolean {
     return (
-      this.rolePermission.canEditTabletop() &&
+      this.rolePermission.canHandle(part) &&
       part.isWrittenAsPart &&
       (part.isVisibleOnTable || (part.location.name === CONCEALED_LOCATION && this.rolePermission.canSeeHidden()))
     );
   }
 
-  /** Takes a part off its body, leaving it where it stands. Answers whether it was a part. */
+  /**
+   * Takes a part off its body, leaving it standing where the body stands. Answers whether it was a part
+   * this reader may handle (`RolePermissionService.canHandle`), which a part answers for as its body.
+   */
   detach(part: GameCharacter): boolean {
     if (!this.canDetach(part)) return false;
     GameObject.batch(() => {

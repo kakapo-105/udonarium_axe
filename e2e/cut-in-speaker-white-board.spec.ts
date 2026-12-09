@@ -120,7 +120,6 @@ test.describe('the cut-in position of a portrait', () => {
 test.describe('enlarging a whiteboard', () => {
   test('spreads over the whole screen from the zoom button of the pop-up, and closes on a click', async ({ page }) => {
     await waitAppReady(page);
-    await page.getByTestId('panel-undock').click();
     await putAwayTutorial(page);
     const menu = await openTableContextMenu(page);
     await (await revealMenuEntry(page, menu, 'ホワイトボードを作成')).click();

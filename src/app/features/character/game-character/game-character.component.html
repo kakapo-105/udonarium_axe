@@ -34,153 +34,146 @@
       (rotable.ondragstart)="onMove()"
       (rotable.ondragend)="onMoved()"
     >
-      @if (!pictureOnly()) {
-        <div
-          class="pointer-events-auto"
-          data-part="pedestal"
-          data-testid="multi-angle-piece-motion-source"
-          [style.width.px]="size() * gridSize"
-          [style.height.px]="size() * gridSize"
-          [appHudPlace]="{ owner: id, part: 'pedestal', place: 'face' }"
-        >
-          <!-- Over the handle round it, so a press on the pedestal itself takes hold of the piece. -->
-          <div class="absolute inset-0" data-hud-box></div>
-          @if (inStealth()) {
-            <!-- Drawn only for the few who see a piece in stealth, to tell them the others do not. -->
-            <div
-              data-testid="stealth-mark"
-              class="border-ui-accent/70 pointer-events-none absolute inset-[-6%] rounded-full border-2 border-dashed"
-            >
-              <i
-                class="material-icons bg-ui-panel text-ui-accent shadow-ui-sm absolute -top-1.5 -right-1.5 rounded-full p-0.5 text-[13px]! leading-none"
-                aria-hidden="true"
-                >visibility_off</i
-              >
-            </div>
-          }
-          @if (hitFlash() === 'damage') {
-            <div
-              data-testid="hit-flash"
-              class="animate-hit-flash pointer-events-none absolute inset-0 rounded-full"
-              [style.background]="damageFlashFill"
-            ></div>
-          }
-          @if (hitFlash() === 'heal') {
-            <div
-              data-testid="heal-aura"
-              class="animate-heal-rise pointer-events-none absolute inset-0 rounded-full"
-              [style.background]="healAuraFill"
-            ></div>
-            <div
-              class="animate-heal-glow pointer-events-none absolute inset-0 rounded-full"
-              [style.background]="healGlowFill"
-            ></div>
-          }
-          @if (!isLock && canTurn() && canHandle()) {
-            <!-- The ring round the pedestal that turns the piece, pressed anywhere on it or by its knob on the
-               side the piece faces; the pedestal itself is cut out of it, so a press on it moves the piece. -->
-            <div
-              class="rotate-grab absolute z-[-1] cursor-grab active:cursor-grabbing"
-              data-testid="turn-ring"
-              [class.pointer-events-none!]="!handlesPressable()"
-              [ngStyle]="turnRing().grab"
-              [appTextTooltip]="'feature.character.turnHandle.hint' | transloco: { step: turnSnapStep() }"
-            ></div>
-            <div
-              class="pointer-events-none absolute z-[-1] opacity-0 transition-opacity group-hover:opacity-85 group-active:opacity-0"
-              [class.opacity-100!]="turning() === 'turn' || pressChosen()"
-              [ngStyle]="turnRing().ring"
-            >
-              <svg
-                class="absolute inset-0 size-full overflow-visible"
-                aria-hidden="true"
-                [attr.viewBox]="'0 0 ' + turnRing().radius * 2 + ' ' + turnRing().radius * 2"
-              >
-                <path
-                  [attr.d]="turnRing().arc"
-                  fill="none"
-                  stroke="rgba(0,0,0,0.55)"
-                  stroke-width="4"
-                  stroke-linecap="round"
-                />
-                <path
-                  [attr.d]="turnRing().arc"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.9)"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-              </svg>
-              @if (turning() === 'turn') {
-                @for (tick of turnTicks(); track $index) {
-                  <div
-                    class="bg-ui-accent absolute size-1.5 -translate-1/2 rounded-full shadow-[0_0_0_1px_rgba(0,0,0,0.6)]"
-                    data-testid="turn-tick"
-                    [style.left.px]="tick.x"
-                    [style.top.px]="tick.y"
-                  ></div>
-                }
-              }
-            </div>
-            @for (knob of turnRing().knobs; track $index) {
-              @if (knob.seen) {
-                <div
-                  class="rotate-grab border-ui-accent absolute flex -translate-1/2 cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100!"
-                  data-testid="turn-grab"
-                  [class.pointer-events-none!]="!handlesPressable()"
-                  [attr.data-facing]="knob.facing || null"
-                  [class.bg-ui-accent-solid]="knob.facing"
-                  [class.text-white]="knob.facing"
-                  [class.bg-ui-elevated]="!knob.facing"
-                  [class.text-ui-text]="!knob.facing"
-                  [class.opacity-100!]="turning() === 'turn' || pressChosen()"
-                  [style.left.px]="knob.x"
-                  [style.top.px]="knob.y"
-                  [style.width.px]="rollHandleSizePx()"
-                  [style.height.px]="rollHandleSizePx()"
-                  [attr.aria-label]="'feature.character.turnHandle.name' | transloco"
-                  [appTextTooltip]="'feature.character.turnHandle.hint' | transloco: { step: turnSnapStep() }"
-                >
-                  <svg
-                    class="pointer-events-none"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    [style.width.px]="rollHandleIconSizePx()"
-                    [style.height.px]="rollHandleIconSizePx()"
-                  >
-                    <path
-                      d="M4 13.5c0 2.5 3.6 4.5 8 4.5s8-2 8-4.5-3.6-4.5-8-4.5c-1.6 0-3.1.3-4.3.7"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                    />
-                    <path
-                      d="M9.6 6.2 6.9 9.5l4.1.9"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                </div>
-              }
-            }
-          }
-        </div>
-        @if (!isLock && canTurn() && turning() === 'turn') {
+      <div
+        class="pointer-events-auto"
+        data-part="pedestal"
+        data-testid="multi-angle-piece-motion-source"
+        [style.width.px]="size() * gridSize"
+        [style.height.px]="size() * gridSize"
+        [appHudPlace]="{ owner: id, part: 'pedestal', place: 'face' }"
+      >
+        <!-- Over the handle round it, so a press on the pedestal itself takes hold of the piece. -->
+        <div class="absolute inset-0" data-hud-box></div>
+        @if (inStealth()) {
+          <!-- Drawn only for the few who see a piece in stealth, to tell them the others do not. -->
           <div
-            class="pointer-events-none whitespace-nowrap"
-            [appHudPlace]="{ owner: id, part: 'pedestal', place: 'below' }"
+            data-testid="stealth-mark"
+            class="border-ui-accent/70 pointer-events-none absolute inset-[-6%] rounded-full border-2 border-dashed"
           >
-            <div
-              class="bg-ui-panel text-ui-text shadow-ui-sm mt-1 rounded-full px-2 py-0.5 text-xs/snug font-medium tabular-nums"
-              data-testid="turn-readout"
+            <i
+              class="material-icons bg-ui-panel text-ui-accent shadow-ui-sm absolute -top-1.5 -right-1.5 rounded-full p-0.5 text-[13px]! leading-none"
+              aria-hidden="true"
+              >visibility_off</i
             >
-              {{ turnAngle() }}°
-            </div>
           </div>
         }
+        @if (hitFlash() === 'damage') {
+          <div
+            data-testid="hit-flash"
+            class="animate-hit-flash pointer-events-none absolute inset-0 rounded-full"
+            [style.background]="damageFlashFill"
+          ></div>
+        }
+        @if (hitFlash() === 'heal') {
+          <div
+            data-testid="heal-aura"
+            class="animate-heal-rise pointer-events-none absolute inset-0 rounded-full"
+            [style.background]="healAuraFill"
+          ></div>
+          <div
+            class="animate-heal-glow pointer-events-none absolute inset-0 rounded-full"
+            [style.background]="healGlowFill"
+          ></div>
+        }
+        @if (!isLock && canTurn() && canHandle()) {
+          <!-- The ring round the pedestal that turns the piece, pressed anywhere on it or by its knob on the
+               side the piece faces; the pedestal itself is cut out of it, so a press on it moves the piece. -->
+          <div
+            class="rotate-grab absolute z-[-1] cursor-grab active:cursor-grabbing"
+            data-testid="turn-ring"
+            [class.pointer-events-none!]="!handlesPressable()"
+            [ngStyle]="turnRing().grab"
+            [appTextTooltip]="'feature.character.turnHandle.hint' | transloco: { step: turnSnapStep() }"
+          ></div>
+          <div
+            class="pointer-events-none absolute z-[-1] opacity-0 transition-opacity group-hover:opacity-85 group-active:opacity-0"
+            [class.opacity-100!]="turning() === 'turn' || pressChosen()"
+            [ngStyle]="turnRing().ring"
+          >
+            <svg
+              class="absolute inset-0 size-full overflow-visible"
+              aria-hidden="true"
+              [attr.viewBox]="'0 0 ' + turnRing().radius * 2 + ' ' + turnRing().radius * 2"
+            >
+              <path
+                [attr.d]="turnRing().arc"
+                fill="none"
+                stroke="rgba(0,0,0,0.55)"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+              <path
+                [attr.d]="turnRing().arc"
+                fill="none"
+                stroke="rgba(255,255,255,0.9)"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+            @if (turning() === 'turn') {
+              @for (tick of turnTicks(); track $index) {
+                <div
+                  class="bg-ui-accent absolute size-1.5 -translate-1/2 rounded-full shadow-[0_0_0_1px_rgba(0,0,0,0.6)]"
+                  data-testid="turn-tick"
+                  [style.left.px]="tick.x"
+                  [style.top.px]="tick.y"
+                ></div>
+              }
+            }
+          </div>
+          @for (knob of turnRing().knobs; track $index) {
+            @if (knob.seen) {
+              <div
+                class="rotate-grab border-ui-accent absolute flex -translate-1/2 cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100!"
+                data-testid="turn-grab"
+                [class.pointer-events-none!]="!handlesPressable()"
+                [attr.data-facing]="knob.facing || null"
+                [class.bg-ui-accent-solid]="knob.facing"
+                [class.text-white]="knob.facing"
+                [class.bg-ui-elevated]="!knob.facing"
+                [class.text-ui-text]="!knob.facing"
+                [class.opacity-100!]="turning() === 'turn' || pressChosen()"
+                [style.left.px]="knob.x"
+                [style.top.px]="knob.y"
+                [style.width.px]="rollHandleSizePx()"
+                [style.height.px]="rollHandleSizePx()"
+                [attr.aria-label]="'feature.character.turnHandle.name' | transloco"
+                [appTextTooltip]="'feature.character.turnHandle.hint' | transloco: { step: turnSnapStep() }"
+              >
+                <svg
+                  class="pointer-events-none"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  [style.width.px]="rollHandleIconSizePx()"
+                  [style.height.px]="rollHandleIconSizePx()"
+                >
+                  <path
+                    d="M4 13.5c0 2.5 3.6 4.5 8 4.5s8-2 8-4.5-3.6-4.5-8-4.5c-1.6 0-3.1.3-4.3.7"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M9.6 6.2 6.9 9.5l4.1.9"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+            }
+          }
+        }
+      </div>
+      @if (!isLock && canTurn() && turning() === 'turn' && !labelsBelow()) {
+        <div
+          class="pointer-events-none whitespace-nowrap"
+          [appHudPlace]="{ owner: id, part: 'pedestal', place: 'below' }"
+        >
+          <ng-container *ngTemplateOutlet="turnReadoutView"></ng-container>
+        </div>
       }
       @if (multiAngleOrbitVisible()) {
         <div
@@ -536,29 +529,6 @@
           </div>
         }
       }
-      @if (
-        pictureOnly() && !ridingMount() && (labelsInRidingCard() || (name() && !hideName()) || pieceGauges().length > 0)
-      ) {
-        <div
-          class="pointer-events-none whitespace-nowrap"
-          data-testid="ccfolia-piece-label"
-          [style.font-size.px]="hudDecorFontSizePx"
-          [appHudPlace]="{ owner: id, part: labelledPart(), place: 'below' }"
-        >
-          <div class="flex flex-col items-center gap-[0.3em] pt-[0.3em]">
-            @if (labelsInRidingCard()) {
-              <ng-container *ngTemplateOutlet="ridingCardView"></ng-container>
-            } @else {
-              @if (name() && !hideName()) {
-                <ng-container *ngTemplateOutlet="pieceNameView"></ng-container>
-              }
-              @if (pieceGauges().length > 0) {
-                <ng-container *ngTemplateOutlet="pieceGaugesView"></ng-container>
-              }
-            }
-          </div>
-        </div>
-      }
       <div
         class="pointer-events-none whitespace-nowrap"
         [style.font-size.px]="hudDecorFontSizePx"
@@ -580,6 +550,8 @@
                 @if (shown.stamp) {
                   @defer (on immediate) {
                     <ui-stamp [stampId]="shown.stamp" [size]="hudSpeechStampPx" />
+                  } @error {
+                    <ng-container appReloadNotice />
                   }
                 }
                 @if (shown.text) {
@@ -674,75 +646,121 @@
                 }
               </div>
             }
-            @if (!pictureOnly() && labelsInRidingCard()) {
-              <ng-container *ngTemplateOutlet="ridingCardView"></ng-container>
+            @if (!pictureOnly() && labelsInRidingCard() && !labelsBelow()) {
+              <ng-container
+                *ngTemplateOutlet="labelCardView; context: { $implicit: ridingCard(), testId: 'riding-label' }"
+              ></ng-container>
             }
-            @if (partCardInOrbit().length > 0) {
-              <div
-                data-testid="part-label-card"
-                class="box-border flex flex-col items-center rounded-[0.9em] bg-black/35 px-[0.6em] py-[0.35em]"
-              >
-                @for (label of partCardInOrbit(); track label.identifier; let first = $first) {
-                  @if (!first) {
-                    <div class="my-[0.35em] h-[0.1em] w-full shrink-0 bg-white/40"></div>
-                  }
-                  <ng-container *ngTemplateOutlet="ridingLabelView; context: { $implicit: label }"></ng-container>
-                }
-              </div>
+            @if (partCardInOrbit().length > 0 && !labelsBelow()) {
+              <ng-container
+                *ngTemplateOutlet="labelCardView; context: { $implicit: partCardInOrbit(), testId: 'part-label-card' }"
+              ></ng-container>
             }
-            @if (
-              !pictureOnly() &&
-              pieceGauges().length > 0 &&
-              !multiAngleResourceBuffOrbitEnabled() &&
-              !ridingMount() &&
-              !labelsInRidingCard()
-            ) {
-              <ng-container *ngTemplateOutlet="pieceGaugesView"></ng-container>
+            @if (!pictureOnly() && gaugesShown() && !labelsBelow()) {
+              <ng-container *ngTemplateOutlet="gaugesView"></ng-container>
             }
           </div>
-          @if (
-            !pictureOnly() &&
-            name() &&
-            !hideName() &&
-            !multiAngleNameOrbitEnabled() &&
-            !ridingMount() &&
-            !labelsInRidingCard()
-          ) {
-            <ng-container *ngTemplateOutlet="pieceNameView"></ng-container>
+          @if (!pictureOnly() && nameShown() && !labelsBelow()) {
+            <ng-container *ngTemplateOutlet="nameView"></ng-container>
+          }
+          @if (!isLock && canTurn() && turning() === 'turn' && labelsBelow()) {
+            <ng-container *ngTemplateOutlet="turnReadoutView"></ng-container>
           }
         </div>
       </div>
+      @if (pictureOnly() && (nameShown() || gaugesShown() || labelsInRidingCard())) {
+        <div
+          class="pointer-events-none flex flex-col items-center gap-[0.3em] pt-[0.3em] whitespace-nowrap"
+          data-testid="ccfolia-piece-label"
+          [style.font-size.px]="hudDecorFontSizePx"
+          [appHudPlace]="{ owner: id, part: labelledPart(), place: 'below' }"
+        >
+          @if (labelsInRidingCard()) {
+            <ng-container
+              *ngTemplateOutlet="
+                labelCardView;
+                context: { $implicit: ridingCardBelow(), testId: 'riding-label', flipped: true }
+              "
+            ></ng-container>
+          } @else {
+            @if (nameShown()) {
+              <ng-container *ngTemplateOutlet="nameView"></ng-container>
+            }
+            @if (gaugesShown()) {
+              <ng-container *ngTemplateOutlet="gaugesView"></ng-container>
+            }
+          }
+        </div>
+      } @else if (!pictureOnly() && hangsBelow()) {
+        <!-- What hangs under the piece seen from straight above, nearest it first: the name, the bars, the cards. -->
+        <div
+          class="pointer-events-none whitespace-nowrap"
+          [style.font-size.px]="hudDecorFontSizePx"
+          [appHudPlace]="{ owner: id, part: labelledPart(), place: 'below', clears: footOutline() }"
+        >
+          <div
+            data-testid="piece-under"
+            class="flex flex-col items-center gap-[0.3em] pt-[0.3em]"
+            [class.animate-hit-shake]="hitFlash() === 'damage' && !defeatReaction()"
+          >
+            @if (nameShown()) {
+              <ng-container *ngTemplateOutlet="nameView"></ng-container>
+            }
+            <div class="flex flex-col items-start gap-[0.3em]">
+              @if (gaugesShown()) {
+                <ng-container *ngTemplateOutlet="gaugesView"></ng-container>
+              }
+              @if (partCardInOrbit().length > 0) {
+                <ng-container
+                  *ngTemplateOutlet="
+                    labelCardView;
+                    context: { $implicit: partCardBelow(), testId: 'part-label-card', flipped: true }
+                  "
+                ></ng-container>
+              }
+              @if (labelsInRidingCard()) {
+                <ng-container
+                  *ngTemplateOutlet="
+                    labelCardView;
+                    context: { $implicit: ridingCardBelow(), testId: 'riding-label', flipped: true }
+                  "
+                ></ng-container>
+              }
+            </div>
+          </div>
+        </div>
+      }
     </div>
   </div>
-  @if (!pictureOnly()) {
-    <div
-      class="pointer-events-none fixed top-0 left-0 opacity-0"
-      [style.width.px]="size() * gridSize"
-      [style.height.px]="size() * gridSize"
-    >
-      <div class="absolute inset-0 backface-hidden" #pedestal data-part="pedestal">
-        @if (showFacingArrow()) {
-          <!-- Pictured with the pedestal, so the canvas lays it on the floor and a picture standing
+  <div
+    class="pointer-events-none fixed top-0 left-0 opacity-0"
+    [style.width.px]="size() * gridSize"
+    [style.height.px]="size() * gridSize"
+  >
+    <div class="absolute inset-0 backface-hidden" #pedestal data-part="pedestal">
+      @if (showFacingArrow()) {
+        <!-- Pictured with the pedestal, so the canvas lays it on the floor and a picture standing
              in front of it hides it, as it hides a mark painted on the floor. -->
-          <svg
-            data-testid="facing-arrow"
-            class="pointer-events-none absolute left-1/2 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]"
-            [style.width.px]="facingArrowSizePx()"
-            [style.height.px]="facingArrowSizePx()"
-            [style.top.px]="-(facingArrowSizePx() / 2 + facingArrowOffsetPx())"
-            [style.margin-left.px]="-facingArrowSizePx() / 2"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-          >
-            <path
-              d="M12 1.5 L22.5 22.5 L12 17 L1.5 22.5 Z"
-              fill="#00e5ff"
-              stroke="#ffffff"
-              stroke-width="2.6"
-              stroke-linejoin="round"
-            />
-          </svg>
-        }
+        <svg
+          data-testid="facing-arrow"
+          class="pointer-events-none absolute left-1/2 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]"
+          [style.width.px]="facingArrowSizePx()"
+          [style.height.px]="facingArrowSizePx()"
+          [style.top.px]="-(facingArrowSizePx() / 2 + facingArrowOffsetPx())"
+          [style.margin-left.px]="-facingArrowSizePx() / 2"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path
+            d="M12 1.5 L22.5 22.5 L12 17 L1.5 22.5 Z"
+            fill="#00e5ff"
+            stroke="#ffffff"
+            stroke-width="2.6"
+            stroke-linejoin="round"
+          />
+        </svg>
+      }
+      @if (!pictureOnly() && !pedestalBare()) {
         @if (!this.gameCharacter()!.hideInventory) {
           <div
             class="absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#ffcc80] backface-hidden"
@@ -760,42 +778,46 @@
           class="absolute box-border size-full rounded-[25px] border-2 border-solid border-[#212121] backface-hidden"
           [ngStyle]="pedestalOuterStyle()"
         ></div>
-        @if (isTargeted()) {
-          <div
-            data-testid="target-ring"
-            class="animate-target-ring pointer-events-none absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#ff3b30] filter-[drop-shadow(0_0_5px_rgba(255,59,48,0.95))] backface-hidden"
-            [ngStyle]="pedestalStyleTargeted()"
-          ></div>
-        }
-        @if (isSharedView()) {
-          <div
-            data-testid="shared-view-ring"
-            class="pointer-events-none absolute box-border size-full rounded-[25px] border-4 border-solid border-[#ffd54f] filter-[drop-shadow(0_0_6px_rgba(255,213,79,0.95))] backface-hidden"
-            [ngStyle]="pedestalStyleSharedView()"
-            [title]="'feature.firstPerson.sharedBadge' | transloco"
-          ></div>
-        }
-      </div>
+      }
+      @if (isTargeted()) {
+        <div
+          data-testid="target-ring"
+          class="animate-target-ring pointer-events-none absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#ff3b30] filter-[drop-shadow(0_0_5px_rgba(255,59,48,0.95))] backface-hidden"
+          [ngStyle]="pedestalStyleTargeted()"
+        ></div>
+      }
+      @if (isSharedView()) {
+        <div
+          data-testid="shared-view-ring"
+          class="pointer-events-none absolute box-border size-full rounded-[25px] border-4 border-solid border-[#ffd54f] filter-[drop-shadow(0_0_6px_rgba(255,213,79,0.95))] backface-hidden"
+          [ngStyle]="pedestalStyleSharedView()"
+          [title]="'feature.firstPerson.sharedBadge' | transloco"
+        ></div>
+      }
     </div>
-  }
+  </div>
 }
 
 <ng-template #buffsView let-mode="mode" let-badges="badges" let-rows="rows" let-count="count">
   @switch (mode) {
     @case ('detail') {
-      <div
-        class="animate-buff-swap flex w-max flex-col items-start justify-end whitespace-nowrap [-webkit-font-smoothing:antialiased] [text-rendering:optimizeLegibility]"
-      >
-        @for (childElement of rows; track childElement.identifier) {
-          <div
-            class="block w-max whitespace-nowrap"
-            game-data-element-buff
-            [gameDataElement]="childElement"
-            [isEdit]="false"
-            [isPieceMode]="true"
-          ></div>
-        }
-      </div>
+      @defer (on immediate) {
+        <div
+          class="animate-buff-swap flex w-max flex-col items-start justify-end whitespace-nowrap [-webkit-font-smoothing:antialiased] [text-rendering:optimizeLegibility]"
+        >
+          @for (childElement of rows; track childElement.identifier) {
+            <div
+              class="block w-max whitespace-nowrap"
+              game-data-element-buff
+              [gameDataElement]="childElement"
+              [isEdit]="false"
+              [isPieceMode]="true"
+            ></div>
+          }
+        </div>
+      } @error {
+        <ng-container appReloadNotice />
+      }
     }
     @case ('count') {
       <span
@@ -818,29 +840,7 @@
   }
 </ng-template>
 
-<ng-template #ridingCardView>
-  <div
-    data-testid="riding-label"
-    class="box-border flex flex-col items-center rounded-[0.9em] bg-black/35 px-[0.6em] py-[0.35em]"
-  >
-    @for (label of ridingCard(); track label.identifier; let first = $first) {
-      @if (!first) {
-        <div class="my-[0.35em] h-[0.1em] w-full shrink-0 bg-white/40"></div>
-      }
-      <ng-container *ngTemplateOutlet="ridingLabelView; context: { $implicit: label }"></ng-container>
-    }
-  </div>
-</ng-template>
-
-<ng-template #pieceGaugesView>
-  <div class="pointer-events-auto flex flex-col items-center gap-[0.15em]">
-    @for (row of gaugeRows(); track row.gauge.identifier) {
-      <ng-container *ngTemplateOutlet="gaugeRowView; context: { $implicit: row }"></ng-container>
-    }
-  </div>
-</ng-template>
-
-<ng-template #pieceNameView>
+<ng-template #nameView>
   <div class="pointer-events-auto" [style.font-size.px]="hudNameFontSizePx">
     @if (this.gameCharacter()!.nonTalkFlag) {
       <div
@@ -881,19 +881,47 @@
   </div>
 </ng-template>
 
+<ng-template #gaugesView>
+  <div class="pointer-events-auto flex flex-col items-center gap-[0.15em]">
+    @for (row of gaugeRows(); track row.gauge.identifier) {
+      <ng-container *ngTemplateOutlet="gaugeRowView; context: { $implicit: row }"></ng-container>
+    }
+  </div>
+</ng-template>
+
+<ng-template #labelCardView let-labels let-testId="testId" let-flipped="flipped">
+  <div
+    class="box-border flex flex-col items-center rounded-[0.9em] bg-black/35 px-[0.6em] py-[0.35em]"
+    [attr.data-testid]="testId"
+  >
+    @for (label of labels; track label.identifier; let first = $first) {
+      @if (!first) {
+        <div class="my-[0.35em] h-[0.1em] w-full shrink-0 bg-white/40"></div>
+      }
+      <ng-container *ngTemplateOutlet="ridingLabelView; context: { $implicit: label, flipped: flipped }"></ng-container>
+    }
+  </div>
+</ng-template>
+
+<ng-template #turnReadoutView>
+  <div
+    class="bg-ui-panel text-ui-text shadow-ui-sm mt-1 rounded-full px-2 py-0.5 text-xs/snug font-medium tabular-nums"
+    data-testid="turn-readout"
+  >
+    {{ turnAngle() }}°
+  </div>
+</ng-template>
+
 <ng-template #gaugeRowView let-row>
   @let gauge = row.gauge;
   <div
     class="flex w-[14em] items-center gap-[0.3em] whitespace-nowrap"
     data-testid="piece-gauge"
     [attr.title]="gauge.name"
-    [class.order-last]="pictureOnly()"
   >
     <span
-      class="shrink-0 text-center text-[0.9em] leading-none text-white/80 [text-shadow:0_0.1em_0.2em_#000]"
-      [class.w-[0.85em]]="!pictureOnly()"
-      [class.w-[2.5em]]="pictureOnly()"
-      [class.truncate]="pictureOnly()"
+      class="w-[0.85em] shrink-0 text-center text-[0.9em] leading-none text-white/80 [text-shadow:0_0.1em_0.2em_#000]"
+      [class.w-auto]="pictureOnly()"
       >{{ pictureOnly() ? gauge.name : gauge.initial }}</span
     >
     <span
@@ -911,7 +939,8 @@
   </div>
 </ng-template>
 
-<ng-template #ridingLabelView let-label>
+<!-- Flipped, as it hangs under the piece, the name comes first and what is over it in a label under it. -->
+<ng-template #ridingLabelView let-label let-flipped="flipped">
   <div
     class="ring-ui-accent flex flex-col items-center gap-[0.15em] rounded-[0.6em]"
     data-testid="riding-label-piece"
@@ -930,6 +959,7 @@
         class="flex size-[1.6em] items-center justify-center rounded-full leading-none font-bold text-[#1b1b1b]"
         [style.background]="pickColor()"
         [style.font-size.em]="ridingNameEm"
+        [style.order]="flipped ? 2 : null"
       >
         {{ label.pick }}
       </div>
@@ -938,6 +968,7 @@
       <div
         data-testid="riding-label-buffs"
         class="flex w-max justify-start"
+        [style.order]="flipped ? 1 : null"
         [attr.data-buff-view]="label.buffView"
         [ngClass]="
           label.buffView === 'detail'
@@ -961,6 +992,7 @@
         class="bg-ui-panel text-ui-text box-border max-w-[24em] truncate rounded-[1.6em] px-[0.6em] py-[0.2em]"
         data-testid="riding-label-name"
         [style.font-size.em]="ridingNameEm"
+        [style.order]="flipped ? -1 : null"
       >
         <i class="material-icons text-ui-muted inline align-middle text-[1em]!">{{ label.icon }}</i>
         {{ label.name }}
@@ -970,6 +1002,7 @@
         class="bg-ui-panel text-ui-text pointer-events-auto box-border rounded-[1.6em] px-[0.6em] py-[0.2em]"
         data-testid="piece-name"
         [style.font-size.em]="ridingNameEm"
+        [style.order]="flipped ? -1 : null"
       >
         <div class="max-w-[24em] truncate">
           {{ label.name }}

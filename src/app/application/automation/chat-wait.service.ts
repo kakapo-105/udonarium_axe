@@ -101,13 +101,6 @@ export class ChatWaitService {
     this.moving.delete(piece.identifier);
   }
 
-  /**
-   * Runs `say`, which speaks for automation there and then, and counts every line it put in any tab
-   * as already handed over, so a wait does not answer automation with its own words.
-   *
-   * Nothing from anyone else can arrive while code runs without yielding, so exactly the lines `say`
-   * made are counted, whoever's name is on them and whatever the network knows about the sender.
-   */
   /** The identifiers of the lines in a tab now, to tell afterwards which came since. */
   linesOf(tab: ChatTab): Set<string> {
     return new Set(tab.chatMessages.map((message) => message.identifier));

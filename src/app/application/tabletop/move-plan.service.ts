@@ -5,6 +5,7 @@ import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone
 import { InterruptOutcome, MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import {
   kindToChangeTo,
+  mayWalkPlan,
   MoveKindBand,
   moveKindBandOf,
   pieceOfPlan,
@@ -202,11 +203,13 @@ export class MovePlanService {
     // A move being worked out is one the whole table waits on, so it is drawn on every screen
     // rather than only the mover's. It leaves the room's sight the moment the move is over.
     effect(() => this.tellTheRoom(this.held()));
-    // A seat made a guest while it worked a move out drops it, moving nothing.
+    // A seat no longer let walk the piece it worked a move out for, as one made a guest or kept to its
+    // own pieces, drops it, moving nothing.
     effect(() => {
       this.objectChange.trackMyCursor();
-      if (!this.rolePermission.canEditTabletop() && untracked(this.held) && !this.walking)
-        untracked(() => this.close());
+      if (!this.isPlanning()) return;
+      const plan = untracked(this.held);
+      if (plan && !this.walking && !this.mayWalk(plan)) untracked(() => this.close());
     });
   }
 
@@ -236,6 +239,11 @@ export class MovePlanService {
   /** Whether the piece is walking a settled way, during which nothing else may be asked of it. */
   get isWalking(): boolean {
     return this.walking;
+  }
+
+  /** Whether this reader may still walk the piece the move is for (`mayWalkPlan`). */
+  private mayWalk(plan: MovePlan): boolean {
+    return mayWalkPlan(this.objectStore, plan, this.ride, this.rolePermission);
   }
 
   /**
@@ -632,7 +640,7 @@ export class MovePlanService {
    */
   async run(beforeStep?: () => void): Promise<boolean> {
     const plan = this.held();
-    if (!plan || this.walking || !this.rolePermission.canEditTabletop()) return false;
+    if (!plan || this.walking || !this.mayWalk(plan)) return false;
     const way = this.wholeWay();
     const inPlace = way.length < 2;
     if (inPlace && !this.movesWithinSquare()) return false;
@@ -662,7 +670,7 @@ export class MovePlanService {
       const landing = outcome ? null : chosen;
       const steps = way.slice(1, end + 1);
       let standingZ = character.posZ;
-      if (inPlace && landing && this.rolePermission.canEditTabletop()) {
+      if (inPlace && landing && this.mayWalk(plan)) {
         standingZ = await this.pieceStep.stepOnto(character, table, plan.grid, -1, landing, true, standingZ);
       }
       const leaping = this.leaps(plan, character);
@@ -672,9 +680,7 @@ export class MovePlanService {
         : undefined;
       let expectedVersion = character.version;
       for (const [index, cell] of steps.entries()) {
-        if (!this.rolePermission.canEditTabletop()) break;
-        // A caller walking on someone's behalf checks it may still do so before each step, and a
-        // piece changed or replaced by anyone else meanwhile stops the walk where it stands.
+        if (!this.mayWalk(plan)) break;
         if (beforeStep) {
           beforeStep();
           if (character.version !== expectedVersion || this.objectStore.get(character.identifier) !== character) {
@@ -697,7 +703,7 @@ export class MovePlanService {
       // A walk cut short by the caller would otherwise leave the move open and holding the table's clicks.
       if (!walked && this.held()) this.close();
     }
-    if (!this.rolePermission.canEditTabletop()) {
+    if (!this.mayWalk(plan)) {
       this.close();
       return false;
     }

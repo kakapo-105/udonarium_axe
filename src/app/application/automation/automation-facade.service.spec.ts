@@ -1817,7 +1817,7 @@ describe('AutomationFacadeService', () => {
 
     describe('exploring the board', () => {
       function door(name = '扉'): Terrain {
-        const terrain = Terrain.create(name, 1, 0.2, 2, '', '');
+        const terrain = Terrain.create(name, 1, 0.2, 2, '', 'door-wall');
         terrain.doorStyle = DoorStyle.SWING;
         terrain.location = { ...terrain.location, x: 100, y: 50 };
         table.appendChild(terrain);
@@ -1868,7 +1868,7 @@ describe('AutomationFacadeService', () => {
           ok: true,
           data: { open: false, locked: true },
         });
-        expect(sealed.canSwingDoor).toBe(false);
+        expect(sealed.isDoorLocked).toBe(true);
         expect(await call('terrain_list')).toMatchObject({
           data: { items: [{ identifier: sealed.identifier, kind: 'door', locked: true }] },
         });
@@ -1880,6 +1880,8 @@ describe('AutomationFacadeService', () => {
 
       it('lets a player press a door as clicking it does: it swings, unless it is locked', async () => {
         const plain = door('扉');
+        // This seat is in reach of the pictured door, as in the hand's opening route.
+        vi.spyOn(TestBed.inject(VisionService), 'isTerrainHiddenByFog').mockReturnValue(false);
         // Pressing is a table interaction, granted with moving pieces.
         policy.setScope('move_piece', true);
 
@@ -2206,9 +2208,10 @@ describe('AutomationFacadeService', () => {
         isLock: true,
       });
       expect(placed).toMatchObject({ ok: true, data: { x: -1.5, y: 2, width: 4, height: 2, isLock: true } });
-      const identifier = table.images[0].identifier;
+      const identifier = table.floorPictures[0].identifier;
       error(await call('image_set', { identifier, x: 0, y: 0 }), 'LOCKED');
       error(await call('image_set', { identifier, x: 0 }), 'INVALID_ARGUMENT');
+      error(await call('image_set', { identifier, playersCanMove: true }), 'INVALID_ARGUMENT');
       expect(
         await call('image_set', {
           identifier,
@@ -2218,16 +2221,16 @@ describe('AutomationFacadeService', () => {
           rotate: 90,
           opacityPercent: 25,
           zIndex: -3,
-          playersCanMove: true,
+          playersCanMove: false,
         })
       ).toMatchObject({
         ok: true,
-        data: { x: 1, y: 0.5, rotate: 90, opacityPercent: 25, zIndex: -3, playersCanMove: true, isLock: false },
+        data: { x: 1, y: 0.5, rotate: 90, opacityPercent: 25, zIndex: -3, playersCanMove: false, isLock: false },
       });
       expect(await call('image_list')).toMatchObject({ ok: true, data: { items: [{ identifier }] } });
       expect(await call('scene_list')).toMatchObject({ ok: true, data: { images: [{ identifier }] } });
       expect(await call('image_remove', { identifier })).toMatchObject({ ok: true, data: { identifier } });
-      expect(table.images).toHaveLength(0);
+      expect(table.floorPictures).toHaveLength(0);
     });
 
     it('leaves floor image tools to the master', async () => {
@@ -2589,11 +2592,11 @@ describe('AutomationFacadeService', () => {
           data: { playing: battle.identifier, loop: true },
         });
         expect(play).toHaveBeenCalledWith(battle.identifier, true);
-        const once = vi.spyOn(jukebox, 'playOnce').mockImplementation(() => undefined);
+        const once = vi.spyOn(jukebox, 'playJingle').mockImplementation(() => undefined);
         jukebox.audioIdentifier = 'town';
         jukebox.isPlaying = true;
         expect((await call('bgm_play', { identifier: battle.identifier, loop: false })).ok).toBe(true);
-        expect(once).toHaveBeenCalledWith(battle.identifier, 'town');
+        expect(once).toHaveBeenCalledWith(battle.identifier, undefined);
         error(await call('bgm_play', { identifier: battle.identifier, then: 'town' }), 'INVALID_ARGUMENT');
         error(
           await call('bgm_play', { identifier: battle.identifier, loop: false, then: 'f'.repeat(64) }),

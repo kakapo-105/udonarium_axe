@@ -17,9 +17,9 @@ import { withdraw } from '@axe/core/sync/object-synchronizer';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { RangeArea } from '@axe/domain/tabletop/range';
-import { TableImage } from '@axe/domain/tabletop/table-image';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
@@ -58,7 +58,7 @@ export function isReconnectCompleted(expectedPeerIds: Set<string>, observedPeerI
 }
 
 /** The kinds of thing on the table a forced cleanup throws away before joining again. */
-const DIVERGING_KINDS = [GameCharacter, RangeArea, TextNote, DiceSymbol, GameTableMask, TableImage, Terrain];
+const DIVERGING_KINDS = [GameCharacter, RangeArea, TextNote, DiceSymbol, GameTableMask, Terrain, FloorPicture];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,

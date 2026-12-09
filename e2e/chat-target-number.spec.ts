@@ -82,7 +82,6 @@ test.describe('the number to beat', () => {
   test("fills {目標値} in with the number a game master wrote out, and with a player's once it is set as the tab's", async ({
     page,
   }) => {
-    await page.getByTestId('panel-undock').click();
     const seat = (role: 'GM' | 'PL') =>
       page
         .locator('ui-panel')

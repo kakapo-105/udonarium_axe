@@ -27,7 +27,6 @@ test.describe('keeping unseen pieces out of the lists', () => {
 
   test('leaves pieces a player cannot see in the dark off the inventory’s table tab', async ({ page }) => {
     await waitAppReady(page);
-    await page.getByTestId('panel-undock').click();
     await setRole(page, 'GM');
     const darkness = page.locator('gm-toolbar [title^="暗闇"]');
     await expect(darkness).toBeVisible({ timeout: 10000 });
