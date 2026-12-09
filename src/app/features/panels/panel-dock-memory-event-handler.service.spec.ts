@@ -125,6 +125,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
 
   afterEach(() => {
     localStorage.removeItem(STORAGE_KEYS.dockMemory);
+    localStorage.removeItem(STORAGE_KEYS.panelDock);
     TestBed.resetTestingModule();
   });
 
@@ -145,6 +146,34 @@ describe('PanelDockMemoryEventHandlerService', () => {
     standing.set(panels);
     TestBed.tick();
   }
+
+  it('docks the chat on the right on a first visit', async () => {
+    const chat = new FakePanel('chatWindow');
+    start();
+    stand(chat);
+    await vi.waitFor(() => expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 }));
+    expect(driver.setColumn).toHaveBeenCalledWith('right', 420, []);
+  });
+
+  it.each([
+    [null, null],
+    ['left', { side: 'left', place: 0 }],
+  ] as const)('keeps the previous chat docking preference %s', (side, place) => {
+    localStorage.setItem(
+      STORAGE_KEYS.panelDock,
+      JSON.stringify({ panels: { chatWindow: side }, sides: { left: { width: 460, collapsed: true } } })
+    );
+    const chat = new FakePanel('chatWindow');
+    start();
+    stand(chat);
+    if (place) {
+      expect(chat.frame.dockAt).toHaveBeenCalledWith(place);
+      expect(driver.setColumn).toHaveBeenCalledWith('left', 460, []);
+      expect(stow).toHaveBeenCalledWith('left');
+    } else {
+      expect(chat.frame.dockAt).not.toHaveBeenCalled();
+    }
+  });
 
   it('remembers where a docked panel stands, with how wide its column is and the share of it', () => {
     const chat = new FakePanel('chatWindow');

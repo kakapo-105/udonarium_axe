@@ -74,7 +74,7 @@ export class PanelDockMemoryEventHandlerService {
   private readonly layouts = inject(PanelLayoutService);
   private readonly document = inject(DOCUMENT);
 
-  private memory: DockMemory = readDockMemory(readLocal(STORAGE_KEYS.dockMemory));
+  private memory: DockMemory = initialDockMemory();
   private lastPanels = new Set<PanelService>();
   private lastTools = new Set<DockTool>();
   /**
@@ -228,4 +228,34 @@ export class PanelDockMemoryEventHandlerService {
     if (!docking || !driver) return null;
     return { side: docking.spot.side, slot: driver.placeOf(tool) };
   }
+}
+
+/** Start with the fork's right-docked chat, or carry forward the chat's saved pre-v1.85 layout. */
+function initialDockMemory(): DockMemory {
+  const saved = readLocal(STORAGE_KEYS.dockMemory);
+  if (saved !== null) return readDockMemory(saved);
+
+  let previous: {
+    panels?: { chatWindow?: unknown };
+    sides?: Partial<Record<'left' | 'right', { width?: unknown; collapsed?: unknown }>>;
+  } | null = null;
+  try {
+    previous = JSON.parse(readLocal(STORAGE_KEYS.panelDock) ?? 'null');
+  } catch {
+    // A malformed older preference is treated as a first visit.
+  }
+  const preferred = previous?.panels?.chatWindow;
+  if (preferred === null) return readDockMemory(null);
+  const side = preferred === 'left' ? 'left' : 'right';
+  const column = previous?.sides?.[side];
+  const width = column?.width;
+  const columnWidth = typeof width === 'number' && Number.isFinite(width) && width > 0 ? width : 420;
+  const chatWindow: KeptPanelDock = {
+    side,
+    slot: 0,
+    columnWidth,
+    shares: [],
+    ...(column?.collapsed === true ? { stowed: true } : {}),
+  };
+  return { panels: { chatWindow }, tools: {} };
 }
