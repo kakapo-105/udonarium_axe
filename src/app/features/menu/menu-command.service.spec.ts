@@ -68,8 +68,8 @@ describe('MenuCommandService', () => {
     });
 
     it.each([
-      [PeerRole.GameMaster, ['save', 'tableSetting', 'chat', 'images']],
-      [PeerRole.Player, ['chat', 'images']],
+      [PeerRole.GameMaster, ['save', 'tableSetting', 'chat', 'images', 'characterRoster', 'handOverview']],
+      [PeerRole.Player, ['chat', 'images', 'characterRoster', 'handOverview']],
       [PeerRole.Guest, ['chat']],
     ] as const)('filters a custom order and removes its empty groups for %s', async (role, visible) => {
       seatAs(role);
@@ -79,15 +79,24 @@ describe('MenuCommandService', () => {
           { id: 'table', icon: 'folder', items: [{ id: 'tableSetting', command: 'tableSetting' }] },
           { id: 'chat', command: 'chat' },
           { id: 'images', command: 'images' },
+          {
+            id: 'resources',
+            icon: 'backpack',
+            items: [
+              { id: 'roster', command: 'characterRoster' },
+              { id: 'hands', command: 'handOverview' },
+            ],
+          },
         ],
       };
-      const original = ['save', 'tableSetting', 'chat', 'images'];
+      const original = ['save', 'tableSetting', 'chat', 'images', 'characterRoster', 'handOverview'];
       const entries = () => commands.entriesOf(layout).map((entry) => entry.command.key);
       expect(entries()).toEqual(original);
 
       Config.instance.ccfoliaMode = true;
       await vi.waitFor(() => expect(entries()).toEqual(visible));
       expect(commands.viewOf(layout).some(({ id }) => id === 'table')).toBe(role === PeerRole.GameMaster);
+      expect(commands.viewOf(layout).some(({ id }) => id === 'resources')).toBe(role !== PeerRole.Guest);
       const save = vi.spyOn(TestBed.inject(RoomFilesService), 'save').mockResolvedValue();
       expect(commands.run(commandOf('save'))).toBe('done');
       expect(save).toHaveBeenCalledOnce();

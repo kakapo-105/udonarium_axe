@@ -516,6 +516,8 @@ const CCFOLIA_AUDIENCES: Readonly<Partial<Record<string, MenuAudience>>> = {
   startRoomForget: 'gameMaster',
   roomSnapshot: 'gameMaster',
   inventory: 'playing',
+  characterRoster: 'playing',
+  handOverview: 'playing',
   statusAilment: 'playing',
   images: 'playing',
   battleCutIn: 'playing',
