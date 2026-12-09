@@ -56,13 +56,23 @@ const keepsToolbarAsTurned = { name: 'ui-toolbar-scene', value: '{"scene":"all",
  */
 const leftMenuNarrow = { name: 'ui-menu-state', value: '{"open":true,"narrow":true,"pinned":false}' };
 
-/** A browser set to play alone and nothing else. */
+/** The upstream scenarios start with floating panels. They can dock them from there. */
+const floatingPanels = { name: 'ui-dock-memory', value: '{"panels":{},"tools":{}}' };
+
+/** A browser set to play alone, with the suite's common panel and toolbar settings. */
 const alone = {
   cookies: [],
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
+      localStorage: [
+        playsAlone,
+        hidesGameClock,
+        hasSeenFeatureGuide,
+        keepsToolbarAsTurned,
+        leftMenuNarrow,
+        floatingPanels,
+      ],
     },
   ],
 };
@@ -70,12 +80,7 @@ const alone = {
 /** A browser that draws the table on a canvas as a seat does by default, with the sample room's pieces drawn as their pictures. */
 const drawsOnCanvasPictures = {
   cookies: [withoutSampleModels],
-  origins: [
-    {
-      origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
-    },
-  ],
+  origins: alone.origins,
 };
 
 /**
@@ -93,6 +98,7 @@ const drawsNothing = {
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
         leftMenuNarrow,
+        floatingPanels,
         { name: 'axe.table.renderer', value: 'none' },
       ],
     },
@@ -111,6 +117,7 @@ const drawsOnCanvas = {
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
         leftMenuNarrow,
+        floatingPanels,
         { name: 'axe.table.renderer', value: 'three' },
       ],
     },
@@ -132,6 +139,7 @@ const drawsThroughWebGl2 = {
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
         leftMenuNarrow,
+        floatingPanels,
         { name: 'axe.table.renderer', value: 'three-webgl2' },
       ],
     },

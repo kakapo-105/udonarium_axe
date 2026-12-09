@@ -55,7 +55,6 @@ test.describe('visual novel mode', () => {
     await page.mouse.up();
     await expect(frame.getByTestId('panel-undock')).toBeVisible();
 
-    await becomeGm(page);
     await chatInput(chat).fill('ドックからノベルモードへ');
     await chat.getByTestId('chat-input-send').click();
     await expect(chat.locator('chat-message').last()).toContainText('ドックからノベルモードへ');

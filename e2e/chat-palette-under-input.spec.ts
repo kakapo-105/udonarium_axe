@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { chatInput, expectChatText, waitAppReady } from './helpers';
+import { becomeGm, chatInput, expectChatText, waitAppReady } from './helpers';
 
 /** Chooses whom the chat window speaks as, by typing the name, as a settings panel may lie over it. */
 async function chooseSpeaker(page: Page, name: string): Promise<void> {
@@ -26,6 +26,7 @@ async function clearChatInput(input: Locator): Promise<void> {
 test.describe("the speaker's palette under the chat window's input", () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
+    await becomeGm(page);
   });
 
   test('is put there from the window, follows the speaker, and says a line pressed twice as the speaker', async ({

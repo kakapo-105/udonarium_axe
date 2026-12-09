@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { chatInput, markTarget, speakAs, waitAppReady } from './helpers';
+import { becomeGm, chatInput, markTarget, speakAs, waitAppReady } from './helpers';
 
 /**
  * A game master lays a buff on every piece on the table in one line, marked or not, as a song is
@@ -8,6 +8,7 @@ import { chatInput, markTarget, speakAs, waitAppReady } from './helpers';
  */
 test('lays a buff on every piece on the table with ta& and takes it off them all with ta& again', async ({ page }) => {
   await waitAppReady(page);
+  await becomeGm(page);
   const pieces = page.locator('game-character');
   const onTable = await pieces.count();
   expect(onTable).toBeGreaterThan(1);
