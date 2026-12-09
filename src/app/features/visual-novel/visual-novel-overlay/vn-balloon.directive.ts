@@ -8,8 +8,7 @@ import { roomClearOf, screenEdgeBoxes } from '@axe/ui/screen-edge';
 const ROOM_GAP_PX = 8;
 
 /**
- * The room a balloon is kept to, as its styles read it: its left and right edges from the left of the
- * screen, and its foot and top up from the foot of the screen, each a CSS length.
+ * The room a balloon is kept to, relative to the left and bottom edges of the novel stage.
  */
 interface RoomStyle {
   readonly left: string;
@@ -33,7 +32,7 @@ interface RoomStyle {
   selector: '[appVnBalloon]',
   host: {
     '[style.left.%]': 'anchor().left',
-    '[style.--vn-speaker-x]': "anchor().left + 'vw'",
+    '[style.--vn-speaker-x]': "anchor().left + 'cqw'",
     '[style.--vn-balloon-foot]': 'anchor().bottom',
     '[style.--vn-balloon-reach-side]': "anchor().reach.side + 'px'",
     '[style.--vn-balloon-reach-above]': "anchor().reach.above + 'px'",
@@ -64,13 +63,12 @@ export class VnBalloonDirective {
 
   private roomNow(): RoomStyle {
     const range = this.dock.tableRange();
-    const foot = this.dock.screen().height;
     const room = roomClearOf(range, screenEdgeBoxes(this.document), ROOM_GAP_PX);
     return {
-      left: `${room.left}px`,
-      right: `${room.right}px`,
-      bottom: `${foot - room.bottom}px`,
-      top: `${foot - room.top}px`,
+      left: `${room.left - range.left}px`,
+      right: `${room.right - range.left}px`,
+      bottom: `${range.bottom - room.bottom}px`,
+      top: `${range.bottom - room.top}px`,
     };
   }
 

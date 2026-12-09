@@ -124,7 +124,8 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
   selector: 'visual-novel-overlay',
   templateUrl: './visual-novel-overlay.component.html',
   host: {
-    class: 'pointer-events-none fixed inset-0 z-160 block',
+    class:
+      'pointer-events-none @container fixed inset-[var(--axe-table-top,0px)_var(--axe-table-right,0px)_var(--axe-table-bottom,0px)_var(--axe-table-left,0px)] z-160 block',
     '(window:keydown)': 'onKeydown($event)',
     '(window:keyup)': 'onKeyup($event)',
     '(window:blur)': 'stopSkip()',

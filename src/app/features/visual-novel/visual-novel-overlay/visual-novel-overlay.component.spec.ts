@@ -573,7 +573,7 @@ describe('VisualNovelOverlayComponent', () => {
       });
       expect(balloon()?.classList).toContain('vn-balloon');
       expect(balloon()?.style.left).toBe(`${leftOfSlot(0)}%`);
-      expect(style('--vn-speaker-x')).toBe(`${leftOfSlot(0)}vw`);
+      expect(style('--vn-speaker-x')).toBe(`${leftOfSlot(0)}cqw`);
       expect(style('--vn-balloon-foot')).toBe('calc(57.4dvh + 12px)');
       expect(style('--vn-balloon-reach-below')).toBe('12px');
     });
@@ -585,7 +585,7 @@ describe('VisualNovelOverlayComponent', () => {
 
       expect(balloon()?.classList).toContain('vn-balloon');
       expect(balloon()?.style.left).toBe('17%');
-      expect(style('--vn-speaker-x')).toBe('17vw');
+      expect(style('--vn-speaker-x')).toBe('17cqw');
       expect(style('--vn-balloon-foot')).toBe('58vh');
     });
 
@@ -690,11 +690,11 @@ describe('VisualNovelOverlayComponent', () => {
       addMessage('こんにちは', 'アリス', addImage(), 0);
       createComponent();
 
-      expect(room('left')).toBe('308px');
-      expect(room('right')).toBe(`${screen.width - 248}px`);
+      expect(room('left')).toBe('8px');
+      expect(room('right')).toBe(`${screen.width - 300 - 240 - 8}px`);
     });
 
-    it('keeps between the bands docked at the top and the bottom, counted up from the foot of the screen', () => {
+    it('keeps between the bands docked at the top and the bottom, counted up from the foot of the stage', () => {
       const screen = { width: window.innerWidth, height: window.innerHeight };
       vi.spyOn(TestBed.inject(PanelDockService), 'tableRange').mockReturnValue(
         tableRangeOf(screen, { left: 0, right: 0, top: 150, bottom: 200 })
@@ -702,8 +702,8 @@ describe('VisualNovelOverlayComponent', () => {
       addMessage('こんにちは', 'アリス', addImage(), 0);
       createComponent();
 
-      expect(room('bottom')).toBe('208px');
-      expect(room('top')).toBe(`${screen.height - 158}px`);
+      expect(room('bottom')).toBe('8px');
+      expect(room('top')).toBe(`${screen.height - 150 - 200 - 8}px`);
     });
 
     it('takes in the bars novel mode itself stands at the edges of the screen, its line to type in among them', () => {
