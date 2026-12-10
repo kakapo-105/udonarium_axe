@@ -22,7 +22,7 @@
       <ng-select
         name="send-from"
         class="ud-select min-w-0 flex-1"
-        [ngModel]="effectiveSendFrom()"
+        [ngModel]="sendFrom()"
         (ngModelChange)="sendFrom.set($event)"
         [searchable]="false"
         [clearable]="false"

@@ -13,8 +13,6 @@ export const FORK_BRIDGE_COMMANDS = [
   'character_create',
   'piece_part_set',
   'room_template_load',
-  'room_save',
-  'room_save_chunk',
 ] as const;
 
 /** The name of the tool the bridge hands those commands to the tab by. */
@@ -1051,7 +1049,7 @@ export const FORK_AGENT_TOOLS: readonly AgentToolDefinition[] = [
         opacityPercent: { type: 'number', minimum: 0, maximum: 100 },
         zIndex: { type: 'number' },
         isLock: { type: 'boolean' },
-        playersCanMove: { type: 'boolean' },
+        playersCanMove: { type: 'boolean', description: 'For compatibility. Only false is accepted.' },
       },
       required: ['identifier'],
       additionalProperties: false,

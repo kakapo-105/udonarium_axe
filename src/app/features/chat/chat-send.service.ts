@@ -1,9 +1,6 @@
 import { inject, Injectable } from '@angular/core';
-import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { DisclosureService } from '@axe/application/permission/disclosure.service';
+import { LineAimService } from '@axe/application/chat/line-aim.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -27,40 +24,7 @@ export class ChatSendService {
   private readonly objectStore = inject(ObjectStore);
   private readonly chatTickerSelection = inject(ChatTickerSelectionService);
   private readonly turnCommands = inject(TurnChatCommandService);
-  private readonly t = inject(TRANSLATE_FN);
-
-  private readonly chatSpeaker = inject(ChatSpeakerService);
-  private readonly characterMacro = inject(CharacterMacroService);
-  private readonly disclosure = inject(DisclosureService);
-
-  /** Sends what an input has submitted from a character's palette. */
-  sendPalette(tab: ChatTab | null, character: GameCharacter, value: ChatOutgoing): void {
-    if (!tab || !canRoleSpeakTab(tab, PeerCursor.myRole) || !character.chatPalette) return;
-    if (
-      value.sendFrom !== character.identifier ||
-      !this.chatSpeaker.canSpeakAs(character) ||
-      !this.disclosure.canView(character)
-    )
-      return;
-    if (this.chatMessageService.sendLoneStamp(tab, value)) return;
-
-    const sent = this.characterMacro.send(character, value.text, {
-      tab,
-      gameSystem: value.gameSystem,
-      sendFrom: value.sendFrom,
-      sendTo: value.sendTo,
-      portraitIndex: value.portraitIndex,
-      color: value.messColor,
-      replyTo: value.replyTo,
-      quoteOf: value.quoteOf,
-      bubbles: { light: value.messBubbleLight ?? '', dark: value.messBubbleDark ?? '' },
-      stamp: value.stamp,
-      targetNumber: value.targetNumber,
-    });
-    // The palette carries the same input as the chat window, ticker switch and all, so a line
-    // sent from it goes to the ticker on the same terms.
-    if (sent && value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
-  }
+  private readonly lineAim = inject(LineAimService);
 
   /** Who the line is spoken as. Speaking as yourself rather than as a piece leaves nothing to read. */
   private speakingCharacterOf(sendFrom: string): GameCharacter | null {
@@ -68,28 +32,17 @@ export class ChatSendService {
     return object instanceof GameCharacter ? object : null;
   }
 
-  private targeted(gameCharacter: GameCharacter): boolean {
-    if (gameCharacter.location.name !== 'table') return false;
-    return gameCharacter.targeted;
-  }
-
-  private targetedGameCharacterList(): GameCharacter[] {
-    const objects = this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
-      .filter((character) => this.targeted(character));
-    return objects;
-  }
-
   /**
    * Sends a line from a chat input to a tab.
    *
    * Character references in the text are filled in from the speaker. A line that targets characters,
    * as typed or once the speaker's references in it are filled in (see `aimLine`), is sent once for
-   * each targeted piece on the table, filled in against that piece and tagged with
+   * each piece it goes to (see `LineAimService.aim`), filled in against that piece and tagged with
    * its name, with the parts that change the speaker's own resources or buffs taken out after the
    * first copy so they apply once, or once for them all where it is aimed at them all at once, as
-   * `t:範囲` aims it (see `aimedAt`); with nothing targeted, the line says so. Nothing is sent when
-   * the reader may not speak in the tab. A line marked for the ticker is also shown there. A stamp
+   * `t:範囲` aims it (see `aimedAt`); where it goes to none, what is said in its place tells why. Nothing is sent when
+   * the reader may not speak in the tab, nor as a piece they may not say lines as
+   * (`ChatMessageService.maySendAs`). A line marked for the ticker is also shown there. A stamp
    * with nothing said goes as a line of its own, with nothing read out of the words standing in for
    * it; a stamp with words goes under them, the line going through all the rest as any line does.
    * A line that opens with a round command, `&T`, is said as the command, which moves the round,
@@ -97,7 +50,7 @@ export class ChatSendService {
    * quotes, and the ticker go with the last of them said.
    */
   send(tab: ChatTab | null, value: ChatOutgoing): void {
-    if (!tab || !this.chatSpeaker.allowsSender(value.sendFrom)) return;
+    if (!tab) return;
     if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return;
     if (this.chatMessageService.sendLoneStamp(tab, value)) return;
     this.turnCommands.say(value.text, value.sendFrom, tab, (text, last) =>
@@ -120,21 +73,21 @@ export class ChatSendService {
         if (!attachmentImageIdentifiers.includes(identifier)) attachmentImageIdentifiers.push(identifier);
       }
     };
-    const fillIn = (text: string, target?: GameCharacter, targetCount?: number): string => {
+    const fillIn = (text: string, target?: GameCharacter): string => {
       if (!speaker && !target) return text;
-      const evaluated = evaluateCharacterReferences(text, speaker, target, true, targetCount);
+      const evaluated = evaluateCharacterReferences(text, speaker, target);
       appendAttachmentImages(evaluated.attachmentImageIdentifiers);
       return evaluated.text;
     };
 
-    const marked = this.targetedGameCharacterList();
-    const aimed = aimLine(value.text, speaker, aimedAtNamesOf(marked));
+    const aim = this.lineAim.aim(value.text, speaker);
+    const aimed = aimLine(value.text, speaker, aimedAtNamesOf(aim.targets));
     if (aimed.targeted) {
-      if (marked.length === 0) {
-        outtext += this.t('feature.chat.window.noTarget');
+      if (aim.targets.length === 0) {
+        outtext += aim.refusal;
       } else {
         appendAttachmentImages(aimed.attachmentImageIdentifiers);
-        const sent = aimedAt(aimed, marked, (text, target) => fillIn(text, target, marked.length));
+        const sent = aimedAt(aimed, aim.targets, fillIn);
         outtext = sent.text;
         messageTargetContext.push(...sent.contexts);
       }

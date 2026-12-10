@@ -1,6 +1,7 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
 import {
+  becomeGm,
   holdClock,
   markTarget,
   openPanel,
@@ -20,20 +21,11 @@ import {
  * the spec reads it.
  */
 test.describe('the battle cut-in', () => {
-  async function becomeGameMaster(page: Page) {
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: /^\s*GM\s*$/ })
-      .click();
-    await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
-  }
-
   /** Puts キャラクターA on the left and モンスターA on the right of the lineup, as the master. */
   async function setUpLineup(page: Page) {
     await takeClock(page);
     await waitAppReady(page);
-    await becomeGameMaster(page);
+    await becomeGm(page);
     await openPanel(page, '戦闘カットイン');
     const panel = page.getByTestId('battle-cut-in-panel');
     await expect(panel).toBeVisible({ timeout: 10000 });
@@ -96,6 +88,7 @@ test.describe('the battle cut-in', () => {
 
   test('shows a change made from the remote controller as the bars fall', async ({ page }) => {
     await waitAppReady(page);
+    await becomeGm(page);
     await rightClickPiece(page.locator('game-character').filter({ hasText: 'キャラクターA' }).first());
     await page.locator('context-menu').getByText('リモコンを表示').click();
     const remote = page.locator('remote-controller');
@@ -144,7 +137,7 @@ test.describe('the battle cut-in', () => {
     page,
   }) => {
     await waitAppReady(page);
-    await becomeGameMaster(page);
+    await becomeGm(page);
     await openPanel(page, '戦闘カットイン');
     const panel = page.getByTestId('battle-cut-in-panel');
     await expect(panel).toBeVisible({ timeout: 10000 });

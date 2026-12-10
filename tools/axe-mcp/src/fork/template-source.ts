@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { type FacadeResult, failure } from './facade-result';
-import { resolveRoomZip, RoomZipPathError, type RoomZipSource } from './room-zip-path';
+import { resolveScenarioZip, RoomZipPathError, type RoomZipSource } from './room-zip-path';
 import { readZip } from './zip-reader';
 
 /** As many pictures and sounds as the browser takes in one request. */
@@ -277,7 +277,7 @@ export async function loadTemplate(
   const name = 'template' in source ? source.template : source.scenarioPath;
   try {
     if ('scenarioPath' in source) {
-      const zip = await resolveRoomZip(folders, source);
+      const zip = await resolveScenarioZip(folders, source.scenarioPath);
       if (!zip.exists) return failure('NOT_FOUND', `No room ZIP ${zip.relative}.`);
       folder = await unpackRoomZip(zip.full);
       scenarioParent = zip.parent;

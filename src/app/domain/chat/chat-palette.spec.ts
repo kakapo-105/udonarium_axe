@@ -10,7 +10,9 @@ import {
   textTargetsCharacter,
   withoutAimMarks,
 } from '@axe/domain/chat/chat-palette';
+import { fillTargetCount } from '@axe/domain/chat/target-count';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
+import { fillInConditions } from '@axe/domain/data/inline-condition';
 import { applyBuffEdit } from '@axe/domain/data/resource-edit-helpers';
 
 describe('ChatPalette', () => {
@@ -158,6 +160,19 @@ describe('ChatPalette', () => {
     expect(palette.paletteIndex.map((index) => index.name)).toEqual(['攻撃', '◆◆飾り']);
   });
 
+  it('lists the sub-headings among the headings, as the palette is drawn', () => {
+    const palette = new ChatPalette();
+    palette.initialize();
+    palette.setPalette('■前\n◆戦闘\n■攻撃\n2d6');
+    expect(palette.paletteIndex).toEqual([
+      { name: '戦闘', line: 1 },
+      { name: '攻撃', line: 2 },
+    ]);
+
+    palette.setPalette('■攻撃\n2d6');
+    expect(palette.paletteIndex).toEqual([]);
+  });
+
   describe('evaluate()', () => {
     it('expands the variables', () => {
       const palette = new ChatPalette();
@@ -185,6 +200,27 @@ describe('ChatPalette', () => {
 
       palette.setPalette('//目標値=10');
       expect(palette.evaluate('2d>={目標値}')).toBe('2d>=10');
+    });
+
+    it('keeps the count of pieces aimed at for the line to fill in as it is sent, unless the palette or the sheet names it', () => {
+      const palette = new ChatPalette();
+      palette.initialize();
+      palette.setPalette('//消費={対象数}*2\n:MP-{消費}');
+
+      expect(palette.evaluate(':MP-{消費} 2d6+{対象数}')).toBe(':MP-{対象数}*2 2d6+{対象数}');
+      expect(palette.evaluate('2d6+t{対象数}')).toBe('2d6+');
+
+      const sheet = DataElement.create('character', '');
+      sheet.appendChild(DataElement.create('対象数', 5, {}));
+      expect(palette.evaluate('2d6+{対象数}', sheet)).toBe('2d6+5');
+
+      palette.setPalette('//対象数=4');
+      expect(palette.evaluate('2d6+{対象数}', sheet)).toBe('2d6+4');
+    });
+
+    it('keeps the count of pieces aimed at in a line typed into chat, even where it is joined onto a roll', () => {
+      expect(evaluateCharacterReferences('2d+10{対象数} {知らない}', null).text).toBe('2d+10{対象数} {知らない}');
+      expect(evaluateCharacterReferences('2d+10{知らない}', null).text).toBe('2d+10');
     });
 
     it('adds a buff appended to a roll where the sheet wears it, and leaves it out where it does not', () => {
@@ -488,15 +524,6 @@ describe('ChatPalette', () => {
       expect(evaluateCharacterReferences('2d6+{攻撃力}', character).text).toBe('2d6+{攻撃力}');
     });
 
-    it('reads {tcount} as the number of targets it is given', () => {
-      const speaker = makeCharacter(false);
-      const target = makeCharacter(false, '4');
-
-      expect(evaluateCharacterReferences('t:HP-10 :MP-3*{tcount}', speaker, target, true, 3).text).toBe(
-        't:HP-10 :MP-3*3'
-      );
-    });
-
     it('leaves {tcount} alone when no number of targets is given', () => {
       const character = makeCharacter(false);
 
@@ -507,28 +534,32 @@ describe('ChatPalette', () => {
       const character = makeCharacter(true);
       character.chatPalette?.setPalette('//tcount=9');
 
-      expect(evaluateCharacterReferences('{tcount}', character, undefined, true, 2).text).toBe('9');
+      expect(evaluateCharacterReferences('{tcount}', character, undefined, true).text).toBe('9');
     });
 
     it('lets a sheet field of the same name answer {tcount} before the number of targets', () => {
       const character = makeCharacter(false);
       character.rootDataElement?.getFirstElementByName('detail')?.appendChild(DataElement.create('tcount', '5'));
 
-      expect(evaluateCharacterReferences('{tcount}', character, undefined, true, 2).text).toBe('5');
+      expect(evaluateCharacterReferences('{tcount}', character, undefined, true).text).toBe('5');
     });
 
     it('works out an if once the references in it are filled in', () => {
       const character = makeCharacter(false);
 
       expect(evaluateCharacterReferences('2d6+if({HP}<=5,3,0)', character).text).toBe('2d6+0');
-      expect(evaluateCharacterReferences(':MP-if({tcount}>=3,6,3)', character, undefined, true, 3).text).toBe(':MP-6');
+      expect(
+        fillInConditions(
+          fillTargetCount(evaluateCharacterReferences(':MP-if({tcount}>=3,6,3)', character).text, () => 3)
+        )
+      ).toBe(':MP-6');
     });
 
     it('fills in {tcount} brought in by a palette variable', () => {
       const character = makeCharacter(true);
       character.chatPalette?.setPalette('//消費=3*{tcount}');
 
-      expect(evaluateCharacterReferences(':MP-{消費}', character, undefined, true, 2).text).toBe(':MP-3*2');
+      expect(fillTargetCount(evaluateCharacterReferences(':MP-{消費}', character).text, () => 2)).toBe(':MP-3*2');
     });
   });
 

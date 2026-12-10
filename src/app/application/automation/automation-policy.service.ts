@@ -8,7 +8,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 
 @Injectable({ providedIn: 'root' })
 export class AutomationPolicyService {

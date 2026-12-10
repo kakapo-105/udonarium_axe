@@ -27,6 +27,7 @@ import {
   LIGHT_KINDS,
   LightKind,
 } from '@axe/application/automation/exploration-command.service';
+import { FloorPictureCommandService } from '@axe/application/automation/floor-picture-command.service';
 import { MapRequest } from '@axe/application/automation/map-generator';
 import {
   MAX_CREATED_PIECES,
@@ -35,12 +36,10 @@ import {
   ResourceChange,
 } from '@axe/application/automation/piece-command.service';
 import { RangeCommandService, RangePlace } from '@axe/application/automation/range-command.service';
-import { RoomArchiveCommandService } from '@axe/application/automation/room-archive-command.service';
 import { RoomPrepCommandService } from '@axe/application/automation/room-prep-command.service';
 import { RoomTemplateCommandService } from '@axe/application/automation/room-template-command.service';
 import { SessionCommandService } from '@axe/application/automation/session-command.service';
 import { SwitchCommandService, SwitchRequest } from '@axe/application/automation/switch-command.service';
-import { TableImageCommandService } from '@axe/application/automation/table-image-command.service';
 import { VnStageCommandService } from '@axe/application/automation/vn-stage-command.service';
 import { StealthService } from '@axe/application/character/stealth.service';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
@@ -52,6 +51,7 @@ import { PersonalVolumeService } from '@axe/application/media/personal-volume.se
 import { PERSONAL_VOLUME_KINDS } from '@axe/application/media/personal-volumes';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { DoorService } from '@axe/application/tabletop/door.service';
 import { visiblePartRelations } from '@axe/application/tabletop/piece-parts.service';
 import { SharedFocusService } from '@axe/application/tabletop/shared-focus.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
@@ -68,7 +68,7 @@ import { parsePortraitCommand } from '@axe/domain/chat/chat-portrait-command';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { canRoleSpeakTab, canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
-import { paletteLineAsChat, PaletteRow, paletteRowsOf } from '@axe/domain/chat/palette-rows';
+import { paletteLineText, PaletteRow, paletteRowsOf } from '@axe/domain/chat/palette-rows';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { parseEffectChatToken } from '@axe/domain/effect/effect-chat-token';
@@ -77,7 +77,7 @@ import { isTextureId, isWallTextureId } from '@axe/domain/media/texture-catalog'
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { SCENE_FADE } from '@axe/domain/scene/board-scene';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { FilterType } from '@axe/domain/tabletop/game-table';
 import { MapMaterial } from '@axe/domain/tabletop/map-blocks';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -115,8 +115,6 @@ const ROOM_PREP_WRITES: readonly AutomationCommand[] = [
   'chat_tab_create',
   'note_create',
   'room_template_load',
-  'room_save',
-  'room_save_chunk',
   'room_mode_set',
   'bgm_play',
   'audio_restore',
@@ -237,7 +235,6 @@ function buffCommandsOf(value: unknown): string[] {
   });
 }
 
-/** How long a chat_wait may wait, in seconds: a whole number from 1 to the cap, a minute when left out. */
 /** How long chat must be quiet before a wait hands it over, from none to ten seconds. */
 function settleSecondsOf(value: unknown): number {
   if (value === undefined) return 0;
@@ -259,7 +256,7 @@ function waitSecondsOf(value: unknown): number {
 function timeoutFor(request: AutomationRequest): number {
   if (request.command === 'table_create') return TABLE_CREATE_TIMEOUT_MS;
   if (
-    ['room_template_load', 'room_save', 'bgm_play', 'audio_restore', 'table_set', 'vn_stage', 'image_place'].includes(
+    ['room_template_load', 'bgm_play', 'audio_restore', 'table_set', 'vn_stage', 'image_place'].includes(
       request.command
     )
   )
@@ -375,7 +372,7 @@ function textsOf(value: unknown, key: string, max: number): string[] {
 /** One palette line as automation reads it: where it is, what kind of line it is and what it says. */
 function paletteLineView(row: PaletteRow) {
   if (row.kind === 'heading') {
-    return { lineIndex: row.lineIndex, kind: row.kind, heading: row.headingName ?? '', level: row.headingLevel ?? 1 };
+    return { lineIndex: row.lineIndex, kind: row.kind, heading: row.headingName ?? '', level: row.parent ? 2 : 1 };
   }
   return { lineIndex: row.lineIndex, kind: row.kind, text: row.text.slice(0, 2000) };
 }
@@ -390,12 +387,12 @@ export class AutomationFacadeService {
   private readonly pieceCommands = inject(PieceCommandService);
   private readonly chatWait = inject(ChatWaitService);
   private readonly roomPrep = inject(RoomPrepCommandService);
-  private readonly roomArchive = inject(RoomArchiveCommandService);
   private readonly roomTemplates = inject(RoomTemplateCommandService);
   private readonly sharedFocus = inject(SharedFocusService);
   private readonly exploration = inject(ExplorationCommandService);
   private readonly vnStage = inject(VnStageCommandService);
-  private readonly tableImages = inject(TableImageCommandService);
+  private readonly doors = inject(DoorService);
+  private readonly floorPictures = inject(FloorPictureCommandService);
   private readonly ranges = inject(RangeCommandService);
   private readonly switches = inject(SwitchCommandService);
   private readonly ambience = inject(AmbienceCommandService);
@@ -446,7 +443,6 @@ export class AutomationFacadeService {
       this.remembered.clear();
       this.calls = [];
       this.chatWait.reset();
-      this.roomArchive.clear();
     }
   }
 
@@ -555,7 +551,8 @@ export class AutomationFacadeService {
       const speaker = args['characterId'] === undefined ? null : this.piece(textArgument(args['characterId']));
       const editsResources = this.validateChat(textArgument(args['text'], 2000), speaker !== null);
       if (speaker) {
-        if (!this.speaker.canSpeakAs(speaker)) fail('FORBIDDEN', 'This seat can speak only as its own pieces.');
+        if (!this.speaker.maySpeakAs(speaker.identifier))
+          fail('FORBIDDEN', 'This seat can speak only as its own pieces.');
         if (editsResources || !PeerCursor.isMyselfGameMaster) this.policy.canControl(speaker);
       }
     }
@@ -738,7 +735,7 @@ export class AutomationFacadeService {
           next: pieces.length > limit ? pieces[limit - 1].identifier : null,
           ...(notes ? { notes } : {}),
           ...(place === 'table' && !after && this.rolePermission.isGameMaster()
-            ? { images: this.tableImages.list(name) }
+            ? { images: this.floorPictures.list(name) }
             : {}),
         };
       }
@@ -826,10 +823,9 @@ export class AutomationFacadeService {
         if (!door) fail('NOT_FOUND', 'No door stands on that cell.');
         // As clicking the door does: a guest may not, and a locked door rattles and stays as it is.
         if (!this.rolePermission.canEditTabletop()) fail('FORBIDDEN', 'This seat may not open doors.');
-        if (!door.canSwingDoor)
-          return { identifier: door.identifier, open: door.isDoorOpen, locked: true, swung: false };
-        door.isDoorOpen = !door.isDoorOpen;
-        return { identifier: door.identifier, open: door.isDoorOpen, locked: false, swung: true };
+        if (!this.doors.reaches(door)) fail('NOT_FOUND', 'No door this seat can see stands on that cell.');
+        const swung = this.doors.toggle(door);
+        return { identifier: door.identifier, open: door.isDoorOpen, locked: door.isDoorLocked, swung };
       }
       case 'object_get':
         onlyKeys(a, ['identifier']);
@@ -966,7 +962,7 @@ export class AutomationFacadeService {
         const targets = this.targets(a['targetIds']);
         if (a['dryRun'] === true) return { tabId: tab.identifier, text: row.text, dryRun: true };
         // As clicking the line does: each written \n parts it into lines, each a command of its own.
-        return this.session.speakAs(tab, piece, paletteLineAsChat(row.text), targets, guard);
+        return this.session.speakAs(tab, piece, paletteLineText(row.text), targets, guard);
       }
       case 'buff_list': {
         onlyKeys(a, ['identifier']);
@@ -1399,13 +1395,13 @@ export class AutomationFacadeService {
       }
       case 'image_list':
         onlyKeys(a, []);
-        return { items: this.tableImages.list() };
+        return { items: this.floorPictures.list() };
       case 'image_place':
-        return this.tableImages.place(a, guard);
+        return this.floorPictures.place(a, guard);
       case 'image_set':
-        return this.tableImages.set(a);
+        return this.floorPictures.set(a);
       case 'image_remove':
-        return this.tableImages.remove(a);
+        return this.floorPictures.remove(a);
       case 'range_list':
         onlyKeys(a, []);
         return this.ranges.list();
@@ -1583,12 +1579,6 @@ export class AutomationFacadeService {
         if (booleanOf(a['dryRun'], 'dryRun')) return { title: request.title, dryRun: true };
         return this.roomPrep.createNote(request);
       }
-      case 'room_save':
-        onlyKeys(a, []);
-        return this.roomArchive.start(request.sessionId, guard);
-      case 'room_save_chunk':
-        onlyKeys(a, ['id', 'offset']);
-        return this.roomArchive.chunk(request.sessionId, textArgument(a['id'], 36), numberArgument(a['offset']), guard);
       case 'room_template_load': {
         onlyKeys(a, ['room', 'tables', 'presets', 'config', 'audioTags', 'images', 'audios', 'adopt']);
         return this.roomTemplates.load(

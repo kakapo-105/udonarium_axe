@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { openPanel, waitAppReady } from './helpers';
+import { closeFabMenu, openPanel, tableMenuSpot, waitAppReady } from './helpers';
 import { solidPng } from './png-helpers';
 
 const PICTURES = [
@@ -45,15 +45,17 @@ test.describe('background layers placed at the back', () => {
 
     const follows = page.getByTestId('backdrop-layer-follow');
     await expect(follows).toHaveCount(2);
-    await page.keyboard.press('Escape');
+    await page.locator('ui-panel', { has: settings }).getByTestId('panel-close').click();
+    await closeFabMenu(page);
     const shifts = async () =>
       follows.evaluateAll((elements) =>
         elements.map((element) => Number(/translate3d\(([-\d.]+)px/.exec(element.style.transform)?.[1] ?? NaN))
       );
     const before = await shifts();
 
-    const viewport = page.viewportSize()!;
-    const at = { x: viewport.width - 120, y: viewport.height - 80 };
+    const table = (await page.locator('#app-table-layer').boundingBox())!;
+    const spot = await tableMenuSpot(page);
+    const at = { x: table.x + spot.x, y: table.y + spot.y };
     // Dragged with the middle button, which pans as the left does: a left press held still for a
     // moment opens a marquee instead, and a busy page can be that long telling of the first move.
     await page.mouse.move(at.x, at.y);

@@ -9,11 +9,12 @@ import {
   ServerCredentialSource,
 } from '@axe/core/network/connection';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
-import { PeerReconnectScheduler } from '@axe/core/network/peer-reconnect-scheduler';
+import { PEER_RECONNECT_BACKOFF_MS, PeerReconnectScheduler } from '@axe/core/network/peer-reconnect-scheduler';
 import { peerStatsUpdated$ } from '@axe/core/network/peer-stats-events';
 import { IRoomInfo } from '@axe/core/network/room-info';
 import { IdleWatch } from '@axe/core/network/server/idle-watch';
 import { LinkHeartbeat, SOCKET_OPEN } from '@axe/core/network/server/link-heartbeat';
+import { LinkReturn } from '@axe/core/network/server/link-return';
 import {
   CHANGE,
   COMING_BACK,
@@ -26,6 +27,7 @@ import {
   Outbound,
 } from '@axe/core/network/server/outbound-events';
 import { pageActivity } from '@axe/core/network/server/page-activity';
+import { protocolVersionAfterMismatch } from '@axe/core/network/server/protocol-versions';
 import { SendPacer } from '@axe/core/network/server/send-pacer';
 import { NO_BACKEND, SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
 import { decodeFrame, encodeFrame, encodeSendFrames } from '@axe/core/network/server/server-frames';
@@ -57,6 +59,7 @@ import {
   seenRequest,
   ServerMessage,
   ServerRole,
+  SPOKEN_PROTOCOL_VERSIONS,
   WelcomeMessage,
 } from '@axe/core/network/server/server-protocol';
 import {
@@ -84,6 +87,16 @@ import { WrittenDeletions } from '@axe/core/network/server/written-deletions';
  * kept for a socket it asked to come back.
  */
 export const MISSING_MEMBER_GRACE_MS = 15_000;
+
+/** How long each further try to get back into the room waits, once the first few have failed. */
+export const SERVER_RECONNECT_STEADY_MS = 15_000;
+
+/**
+ * How long a seat that was in the room goes on trying to get back in after its link dropped, before
+ * the session ends: long enough for a line that went for some minutes, or a phone put down, to come
+ * back to the same room without anybody letting the seat in again.
+ */
+export const SERVER_RECONNECT_GIVE_UP_MS = 10 * 60_000;
 /**
  * How long sends gather before they go out as one frame. It keeps a busy table, sixty frames a
  * second at most, well inside the server's limit of 2000 frames in ten seconds.
@@ -99,6 +112,8 @@ const UNAUTHORIZED = 'unauthorized';
 const IDLE = 'idle';
 /** The refusal for a seat whose sender or account the room server's operator banned. */
 const BANNED = 'banned';
+/** The refusal for a hello at a version the room server does not speak, which names the one it does. */
+const PROTOCOL_MISMATCH = 'protocol-mismatch';
 
 const SOCKET_KEY = 'room-server';
 
@@ -126,6 +141,15 @@ interface InviteWaiter {
  * and every hello carries a fresh access token. A token the server turns down is refreshed and
  * tried once more. Not logged in, the seat is a guest's, whose user id may not look like an
  * account's.
+ *
+ * The first hello is said at the newest protocol version. A room server not yet brought up to date
+ * refuses it with protocol-mismatch, naming its own version, and the hello is said again at that one
+ * where this client speaks it (SPOKEN_PROTOCOL_VERSIONS): at once on the way into the room, and as
+ * the next try for a seat getting back in. Each version is refused once at most on a way in; with
+ * none left, the refusal ends the session as any other does. Getting back in says the version the
+ * server last let the seat in at, so that a link the server asks back every few minutes does not
+ * start with a refusal each time; a server brought up to date meanwhile refuses that one, naming its
+ * new version, which the next try says.
  */
 export class ServerConnection implements Connection {
   readonly callback: ConnectionCallback = new ConnectionCallback();
@@ -163,6 +187,10 @@ export class ServerConnection implements Connection {
   }
   get keptRole(): ServerRole | undefined {
     return this.keptServerRole ?? undefined;
+  }
+  /** The protocol version the server last let this seat in at; none before it has, or once closed. */
+  get protocolVersion(): number | undefined {
+    return this.welcomedVersion ?? undefined;
   }
   /** How long the room server took to answer the last ping, in milliseconds; 0 before any answer on this link. */
   get roundTripMs(): number {
@@ -225,7 +253,28 @@ export class ServerConnection implements Connection {
   private comingBack = false;
   private stopped = false;
   private refusal: string | null = null;
-  private readonly reconnectScheduler = new PeerReconnectScheduler();
+  /** The version the server named as its own with its refusal of the link going, or null where it named none. */
+  private refusalVersion: number | null = null;
+  /**
+   * The version the next hello says: the newest spoken on opening, another after a refusal for
+   * protocol-mismatch, and the one the server last let the seat in at for getting back in.
+   */
+  private helloVersion: number;
+  /** The versions refused for protocol-mismatch since the seat was last let in, none of which is said again. */
+  private refusedVersions: number[] = [];
+  /** The version the server last let the seat in at. */
+  private welcomedVersion: number | null = null;
+  /** The tries of a seat that was in the room to get back in, which go on for some minutes. */
+  private readonly reconnectScheduler = new PeerReconnectScheduler(
+    PEER_RECONNECT_BACKOFF_MS,
+    SERVER_RECONNECT_STEADY_MS,
+    SERVER_RECONNECT_GIVE_UP_MS
+  );
+  /** The tries of a seat not yet in the room, asked back on another link, which are few. */
+  private readonly entryScheduler = new PeerReconnectScheduler();
+  /** Whether the reader was told the seat is getting back in, since it was last in the room. */
+  private retryingTold = false;
+  private readonly linkReturn = new LinkReturn();
   /** The last use the hello on its way says, which the server takes up once it lets the seat in. */
   private helloInputAt = 0;
   /** Let out of the room for the page left alone; the seat comes back only when its reader asks. */
@@ -269,6 +318,14 @@ export class ServerConnection implements Connection {
     clockOffset: () => this.clockOffset,
     ask: () => this.post(assetTokenRequest()),
   });
+
+  /**
+   * A connection that says hello at the versions given, newest first: those this client speaks,
+   * unless a spec stands in a list of its own.
+   */
+  constructor(private readonly spokenVersions: readonly number[] = SPOKEN_PROTOCOL_VERSIONS) {
+    this.helloVersion = spokenVersions[0];
+  }
 
   /** Takes the room server's address from the app config's backend url. */
   configure(config: Record<string, unknown>): void {
@@ -343,6 +400,8 @@ export class ServerConnection implements Connection {
       return;
     }
     this.room = { roomKey, password };
+    this.helloVersion = this.spokenVersions[0];
+    this.refusedVersions = [];
     this.connectSocket();
   }
 
@@ -366,6 +425,7 @@ export class ServerConnection implements Connection {
     this.heard.clear();
     this.heardAnsweredAt = null;
     this.authority = null;
+    this.welcomedVersion = null;
     this.rejectInviteWaiters('the connection closed');
   }
 
@@ -500,7 +560,6 @@ export class ServerConnection implements Connection {
     );
   }
 
-  /** Deletes a room on the server as whoever is logged in, which only a GM of the room may. */
   listBackups(roomKey: string) {
     return this.asLoggedIn((token) => listBackups(this.baseUrl, roomKey, token));
   }
@@ -517,6 +576,7 @@ export class ServerConnection implements Connection {
     return this.asLoggedIn((token) => restoreBackup(this.baseUrl, roomKey, id, name, token));
   }
 
+  /** Deletes a room on the server as whoever is logged in, which only a GM of the room may. */
   deleteRoom(roomKey: string): Promise<void> {
     return this.asLoggedIn((accessToken) => deleteRoom(this.baseUrl, roomKey, accessToken));
   }
@@ -572,6 +632,7 @@ export class ServerConnection implements Connection {
     this.socket = socket;
     this.welcomed = false;
     this.refusal = null;
+    this.refusalVersion = null;
     socket.onopen = () => {
       if (socket !== this.socket) return;
       void this.sayHello(socket);
@@ -635,6 +696,7 @@ export class ServerConnection implements Connection {
         accessToken,
         invite: this.invite,
         idleMs: Date.now() - this.helloInputAt,
+        protocolVersion: this.helloVersion,
       })
     );
   }
@@ -645,8 +707,7 @@ export class ServerConnection implements Connection {
       try {
         const message = readServerMessage(await decodeFrame(bytes));
         if (message) {
-          if ((message.type === 'storage' || message.type === 'welcome') && socket !== this.socket) return;
-          this.handle(message);
+          this.handle(message, socket);
         } else {
           Logger.warn('[ServerConnection] a frame of no known shape');
         }
@@ -658,7 +719,14 @@ export class ServerConnection implements Connection {
     });
   }
 
-  private handle(message: ServerMessage): void {
+  /**
+   * Takes a message from the server as it came on the link given, while that link is still the one in
+   * use. One read only after its link closed, or after the seat left the room, is let go, as a frame
+   * that comes in on a link no longer in use is: a refusal on it was already taken from the close, and
+   * a welcome would let into the room a seat that has left it or is on its way back in on another link.
+   */
+  private handle(message: ServerMessage, socket: WebSocket): void {
+    if (socket !== this.socket) return;
     switch (message.type) {
       case 'welcome':
         this.welcome(message);
@@ -692,6 +760,7 @@ export class ServerConnection implements Connection {
         return;
       case 'error':
         this.refusal = message.code;
+        this.refusalVersion = message.protocolVersion ?? null;
         return;
     }
   }
@@ -709,6 +778,8 @@ export class ServerConnection implements Connection {
 
   private welcome(message: WelcomeMessage): void {
     this.welcomed = true;
+    this.welcomedVersion = this.helloVersion;
+    this.refusedVersions = [];
     this.storageStatus = readRoomStorageStatus(message.storage);
     const cameBack = this.comingBack;
     this.comingBack = false;
@@ -727,6 +798,9 @@ export class ServerConnection implements Connection {
     if (message.role !== 'guest' || message.keptRole) this.invite = '';
     this.retriedUnauthorized = false;
     this.reconnectScheduler.reset(SOCKET_KEY);
+    this.entryScheduler.reset(SOCKET_KEY);
+    this.retryingTold = false;
+    this.linkReturn.start(() => this.linkMayBeBack());
     this.idleWatch.start(this.helloInputAt);
     const authority = PeerContext.parse(message.authorityPeerId);
     authority.isOpen = true;
@@ -754,6 +828,14 @@ export class ServerConnection implements Connection {
     for (const batch of held) this.send(batch.events, batch.to);
     if (this.accountSeat) this.accessTokenRenewal.start();
     roomStorageUpdated$.emit();
+  }
+
+  /**
+   * At a sign that the network or the page is back: a seat waiting to get back in tries at once, and a
+   * link that looks open is made sure of at once, as it may have gone meanwhile without a word.
+   */
+  private linkMayBeBack(): void {
+    if (!this.reconnectScheduler.runNow(SOCKET_KEY)) this.heartbeat.confirm();
   }
 
   /**
@@ -933,18 +1015,20 @@ export class ServerConnection implements Connection {
       this.connectSocket();
       return true;
     }
-    return !this.everWelcomed && this.reconnectScheduler.schedule(SOCKET_KEY, () => this.connectSocket()) != null;
+    return !this.everWelcomed && this.entryScheduler.schedule(SOCKET_KEY, () => this.connectSocket()) != null;
   }
 
   /**
    * What follows a link that dropped, for a seat not stopped: it leaves for the page left alone,
-   * tries the login again for a token turned down, ends the session for a refusal it cannot try
-   * again after or for a server never reached, and otherwise tries the link again, ending the
-   * session where no try is left.
+   * tries the login again for a token turned down, says hello at another version for one the server
+   * does not speak, ends the session for a refusal it cannot try again after or for a server never
+   * reached, and otherwise tries the link again, ending the session where no try is left.
    */
   private decideAfterDrop(): void {
     const refusal = this.refusal;
+    const refusalVersion = this.refusalVersion;
     this.refusal = null;
+    this.refusalVersion = null;
     if (refusal === IDLE) {
       this.leaveForIdle();
       return;
@@ -953,6 +1037,7 @@ export class ServerConnection implements Connection {
       void this.retryUnauthorized();
       return;
     }
+    if (refusal === PROTOCOL_MISMATCH && this.sayHelloAtAnotherVersion(refusalVersion)) return;
     if (refusal != null && (!isRetryableError(refusal) || !this.everWelcomed)) {
       this.fail(refusal, `the room server refused: ${refusal}`);
       return;
@@ -961,10 +1046,37 @@ export class ServerConnection implements Connection {
       this.fail(SERVER_UNREACHABLE, 'the room server could not be reached');
       return;
     }
+    this.tryGettingBackIn();
+  }
+
+  /**
+   * Says hello again at another version this client speaks, after the server refused the last one for
+   * protocol-mismatch: the version the server named where it did. A seat on its way into the room
+   * says it at once, the server having answered; a seat getting back in says it as its next try, which
+   * keeps the waits and the end of the tries. Tells whether there was a version left to say it at.
+   */
+  private sayHelloAtAnotherVersion(serverVersion: number | null): boolean {
+    this.refusedVersions.push(this.helloVersion);
+    const next = protocolVersionAfterMismatch(this.refusedVersions, serverVersion, this.spokenVersions);
+    if (next === null) return false;
+    Logger.info(`[ServerConnection] the room server refused version ${this.helloVersion}; saying hello at ${next}`);
+    this.helloVersion = next;
+    if (this.everWelcomed) this.tryGettingBackIn();
+    else this.connectSocket();
+    return true;
+  }
+
+  /**
+   * Schedules the next try of a seat that was in the room to get back in, telling its reader so at
+   * the first of them, or ends the session where the tries have gone on as long as they are given.
+   */
+  private tryGettingBackIn(): void {
     if (this.reconnectScheduler.schedule(SOCKET_KEY, () => this.connectSocket()) == null) {
       this.fail(SERVER_UNREACHABLE, 'the room server stayed out of reach');
       return;
     }
+    if (this.retryingTold) return;
+    this.retryingTold = true;
     this.callback.onReconnect?.(this.me, 'retrying');
   }
 
@@ -991,13 +1103,8 @@ export class ServerConnection implements Connection {
       // The login could not be refreshed just now, with the server out of reach: that says nothing
       // of the login, so the seat gets back in as after a dropped link, which asks again.
       this.retriedUnauthorized = false;
-      if (!this.everWelcomed) {
-        this.fail(SERVER_UNREACHABLE, 'the login could not be refreshed');
-      } else if (this.reconnectScheduler.schedule(SOCKET_KEY, () => this.connectSocket()) == null) {
-        this.fail(SERVER_UNREACHABLE, 'the room server stayed out of reach');
-      } else {
-        this.callback.onReconnect?.(this.me, 'retrying');
-      }
+      if (!this.everWelcomed) this.fail(SERVER_UNREACHABLE, 'the login could not be refreshed');
+      else this.tryGettingBackIn();
       return;
     }
     if (this.stopped) return;
@@ -1022,6 +1129,9 @@ export class ServerConnection implements Connection {
 
   private teardown(): void {
     this.reconnectScheduler.cancelAll();
+    this.entryScheduler.cancelAll();
+    this.retryingTold = false;
+    this.linkReturn.end();
     this.idleWatch.end();
     this.leftAlone = false;
     for (const peerId of [...this.missing.keys()]) this.stopMissing(peerId);
@@ -1153,6 +1263,7 @@ export class ServerConnection implements Connection {
     this.leftAlone = true;
     this.idleWatch.end();
     this.reconnectScheduler.cancelAll();
+    this.entryScheduler.cancelAll();
     this.callback.onIdle?.('left');
   }
 }

@@ -16,7 +16,6 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
-      roster: true,
       placeDock: true,
     });
   });
@@ -37,7 +36,6 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
-      roster: true,
       placeDock: true,
     });
   });
@@ -54,7 +52,6 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
-      roster: true,
       placeDock: true,
     });
     expect(parseWidgetVisibility('null')).toEqual({
@@ -68,7 +65,6 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
-      roster: true,
       placeDock: true,
     });
   });
@@ -79,7 +75,6 @@ describe('parseWidgetVisibility', () => {
     expect(parseWidgetVisibility('{"plToolbar":false,"gmToolbar":"false"}')).toMatchObject({
       plToolbar: false,
       gmToolbar: true,
-      roster: true,
       placeDock: true,
     });
   });
@@ -89,11 +84,6 @@ describe('parseWidgetVisibility', () => {
     expect(parseWidgetVisibility(saved)).toMatchObject({ placeDock: true });
     expect(parseWidgetVisibility('{"placeDock":false,"review":1}')).toMatchObject({ placeDock: false });
     expect(parseWidgetVisibility('{"placeDock":"no","review":1}')).toMatchObject({ placeDock: true });
-  });
-
-  it('shows the character roster to a seat saved before it existed, and keeps it hidden once hidden', () => {
-    expect(parseWidgetVisibility('{"clock":true}').roster).toBe(true);
-    expect(parseWidgetVisibility('{"roster":false}').roster).toBe(false);
   });
 
   it('shows the game clock once to a seat saved before it was shown from the start, which may hide it again', () => {
@@ -113,7 +103,6 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
-      roster: true,
       placeDock: true,
     });
   });

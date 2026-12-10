@@ -17,7 +17,6 @@ import { asOwnable, clearOwnership } from '@axe/domain/tabletop/ownership';
 import { adoptLegacyTableBgm, tableBgmSettingOf } from '@axe/domain/tabletop/table-bgm';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 
-/** What a saved room brings that is not a table but goes with one, as a battlefield's ranges and cut-ins do. */
 /** At most this many built pieces and notes are named in the answer. */
 const MAX_LISTED_BUILT = 100;
 const TEMPLATE_PARTS = new Set([
@@ -162,8 +161,7 @@ export class RoomTemplateCommandService {
   }
 
   /**
-   * Takes in the sounds the room's tables and cut-ins name but the room does not hold, as after a
-   * saved room is loaded, which keeps no sounds; answers what is still missing after them.
+   * Takes in missing sounds referenced by tables and cut-ins, and reports which sounds are still missing.
    */
   async restoreAudio(audios: readonly AutomationAudio[], guard: () => void) {
     const sounds = await this.audios.check(audios);
@@ -204,10 +202,6 @@ export class RoomTemplateCommandService {
   }
 
   /**
-   * Plays a sound as the room's music for everyone, taking it in first when it is brought along, or
-   * stops the music when given none.
-   */
-  /**
    * Plays a sound for the room, round and round as music, or once through as a jingle. A jingle
    * goes back to `then` when it ends, or, with none given, to the music it was played over.
    */
@@ -234,14 +228,9 @@ export class RoomTemplateCommandService {
       jukebox.play(identifier, loop);
       return { playing: identifier, loop };
     }
-    const playingOver = jukebox.isPlaying
-      ? jukebox.playsOnce === true
-        ? jukebox.afterOnce
-        : jukebox.audioIdentifier
-      : '';
-    const after = then ?? playingOver;
-    jukebox.playOnce(identifier, after);
-    return { playing: identifier, loop, then: jukebox.afterOnce || null };
+    const after = jukebox.jingle?.resumes ? jukebox.jingle.over : jukebox.isPlaying ? jukebox.audioIdentifier : '';
+    jukebox.playJingle(identifier, then);
+    return { playing: identifier, loop, then: (then ?? after) || null };
   }
 }
 

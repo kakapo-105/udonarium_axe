@@ -13,8 +13,9 @@ import {
 import { piece, pointsOnPicture, settle } from './see-through-helpers';
 
 async function takeRole(page: Page, role: 'GM' | 'PL' | '見学') {
-  await openPanel(page, '接続');
-  await page.locator('peer-menu').getByRole('button', { name: role, exact: true }).first().click();
+  const connection = page.locator('peer-menu');
+  if (!(await connection.isVisible())) await openPanel(page, '接続');
+  await connection.getByRole('button', { name: role, exact: true }).click();
   await closePanels(page);
 }
 
@@ -109,7 +110,7 @@ test('applies the room mode by role, moves a piece by its transparent image area
   }
   await openSeatDisplay(page);
   const view = page.getByTestId('seat-view');
-  await expect(view).toHaveAttribute('data-label', '視点: 自動（2D）');
+  await expect(view).toHaveAccessibleName('視点: 自動（2D）');
   await closeFabMenu(page);
 
   const camera = () => page.evaluate(() => window.__axeTable.camera());
@@ -120,7 +121,8 @@ test('applies the room mode by role, moves a piece by its transparent image area
 
   await openSeatDisplay(page);
   await view.click();
-  await expect(view).toHaveAttribute('data-label', '3D 表示（クリックで 2D）');
+  await openSeatDisplay(page);
+  await expect(view).toHaveAccessibleName('3D 表示（クリックで 2D）');
   await closeFabMenu(page);
   await expect.poll(async () => (await camera())?.rotateX ?? 0).toBeGreaterThan(0);
   const oblique = (await camera())!;
@@ -162,7 +164,7 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await openFabMenu(page);
   await expect(page.getByTestId('fab-entry-roomSettings')).toBeVisible();
   await openSeatDisplay(page);
-  await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+  await expect(view).toHaveAccessibleName('視点: 自動（3D）');
   await expect(character.locator('[data-part="pedestal"]')).not.toHaveCount(0);
   await expect.poll(camera).toMatchObject({ rotateX: rotated.rotateX, rotateZ: rotated.rotateZ });
 });

@@ -31,10 +31,14 @@ describe('AutomationControlComponent', () => {
 
   it('opens at the bottom-right corner until it is moved', () => {
     const { fixture } = create();
-    const fallback = (fixture.componentInstance as unknown as { fallback: (el: HTMLElement) => unknown }).fallback;
+    const fallback = (
+      fixture.componentInstance as unknown as {
+        fallback: (el: HTMLElement, range: { right: number; bottom: number }) => unknown;
+      }
+    ).fallback;
     const element = { offsetWidth: 200, offsetHeight: 50 } as HTMLElement;
 
-    expect(fallback(element)).toEqual({ left: window.innerWidth - 212, top: window.innerHeight - 62 });
+    expect(fallback(element, { right: 900, bottom: 600 })).toEqual({ left: 688, top: 538 });
   });
 
   it('pushes itself back into view when opening makes it run off the bottom', async () => {

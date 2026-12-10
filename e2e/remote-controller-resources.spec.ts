@@ -25,7 +25,6 @@ test.describe('the values and resources the remote controller shows', () => {
     page,
   }) => {
     await waitAppReady(page);
-    await page.getByTestId('panel-undock').click();
     await becomeGameMaster(page);
     await openPanel(page, '部屋設定');
     const section = page.getByTestId('room-settings-controller-resources');

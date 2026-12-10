@@ -7,8 +7,8 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
-import { TableImage } from '@axe/domain/tabletop/table-image';
 import { CcfoliaRoomImportService } from '@axe/features/ccfolia-room-import/ccfolia-room-import.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -171,7 +171,7 @@ describe('CcfoliaRoomImportService', () => {
     );
 
     const table = tables()[tables().length - 1];
-    const images = table.children.filter((child): child is TableImage => child instanceof TableImage);
+    const images = table.children.filter((child): child is FloorPicture => child instanceof FloorPicture);
     expect(images).toHaveLength(1);
     expect(images[0].name).toBe('床');
     expect(images[0].width).toBe(4);
@@ -179,7 +179,7 @@ describe('CcfoliaRoomImportService', () => {
     expect(images[0].isLock).toBe(true);
     expect(images[0].rotate).toBe(45);
     expect(images[0].posZ).toBe(0);
-    expect(images[0].zIndex).toBe(2);
+    expect(images[0].zindex).toBe(2);
     expect(images[0].location.x).toBe(500);
     expect(images[0].location.y).toBe(250);
     expect(result.summary!.panelCount).toBe(1);
@@ -210,7 +210,7 @@ describe('CcfoliaRoomImportService', () => {
     );
 
     const table = tables()[tables().length - 1];
-    expect(table.children.filter((child) => child instanceof TableImage)).toHaveLength(0);
+    expect(table.children.filter((child) => child instanceof FloorPicture)).toHaveLength(0);
     expect(result.summary!.panelCount).toBe(0);
     expect(result.summary!.hiddenPanelCount).toBe(1);
   });
@@ -277,7 +277,7 @@ describe('CcfoliaRoomImportService', () => {
     expect(created[0].imageIdentifier).toBe('');
     expect(created[1].imageIdentifier).toBe('image-3');
     for (const table of created) {
-      expect(table.children.filter((child) => child instanceof TableImage)).toHaveLength(1);
+      expect(table.children.filter((child) => child instanceof FloorPicture)).toHaveLength(1);
     }
     expect(result.summary!.tableCount).toBe(2);
     expect(result.summary!.panelCount).toBe(1);
@@ -315,7 +315,7 @@ describe('CcfoliaRoomImportService', () => {
       const [table] = tables().slice(before);
       expect(tables().slice(before)).toHaveLength(1);
       expect(table.name).toBe('戦闘シート');
-      expect(table.children.filter((child) => child instanceof TableImage)).toHaveLength(1);
+      expect(table.children.filter((child) => child instanceof FloorPicture)).toHaveLength(1);
       const scenes = BoardScene.all();
       expect(scenes.map((scene) => [scene.name, scene.tableIdentifier, scene.floorImageIdentifier])).toEqual([
         ['前景なし', table.identifier, 'none'],
@@ -382,7 +382,7 @@ describe('CcfoliaRoomImportService', () => {
     );
 
     const table = tables()[tables().length - 1];
-    const terrain = table.children.find((child): child is TableImage => child instanceof TableImage)!;
+    const terrain = table.children.find((child): child is FloorPicture => child instanceof FloorPicture)!;
     expect(terrain.location.x).toBe(-200);
     expect(terrain.location.y).toBe(-200);
 

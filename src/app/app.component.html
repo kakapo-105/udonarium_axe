@@ -1,26 +1,35 @@
 @if (automationAvailable) {
   @defer (on immediate) {
     <automation-control />
+  } @error {
+    <ng-container appReloadNotice />
   }
 }
 @if (voiceAvailable()) {
   @defer (on immediate) {
     <voice-status />
+  } @error {
+    <ng-container appReloadNotice />
   }
 }
 @if (overlayMode.active()) {
   @defer (on immediate) {
     <streaming-overlay />
+  } @error {
+    <ng-container appReloadNotice />
   }
 } @else {
-  <panel-dock-layer />
+  <!--
+    While the first-person view is up, the table is out of sight and out of reach but still laid out:
+    the canvas draws each piece from a picture the page takes of a part of it, and a part the page
+    does not lay out gives none, as for a piece that comes onto the table meanwhile.
+  -->
   <div
     id="app-table-layer"
-    class="absolute isolate overflow-hidden"
-    [style.left.px]="dockInsets().left"
-    [style.right.px]="dockInsets().right"
-    [class.h-full]="!isTableSplit()"
-    [class.hidden]="firstPerson.showing()"
+    class="table-inset-x absolute isolate overflow-hidden"
+    [class.table-inset-y]="!isTableSplit()"
+    [class.invisible]="firstPerson.showing()"
+    [attr.inert]="firstPerson.showing() ? '' : null"
     [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
   >
     <game-table></game-table>
@@ -37,10 +46,8 @@
   @if (firstPerson.showing()) {
     <div
       id="app-first-person-layer"
-      class="absolute isolate overflow-hidden"
-      [style.left.px]="dockInsets().left"
-      [style.right.px]="dockInsets().right"
-      [class.h-full]="!isTableSplit()"
+      class="table-inset-x absolute isolate overflow-hidden"
+      [class.table-inset-y]="!isTableSplit()"
       [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
     >
       @defer (on immediate) {
@@ -75,7 +82,6 @@
     } @error {
       <ng-container appReloadNotice />
     }
-    <app-character-roster />
     @defer (when widgets.gameClock()) {
       <game-clock-widget></game-clock-widget>
     } @error {
@@ -134,31 +140,50 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when dockLayerWanted(); prefetch on idle) {
+    <panel-dock-layer />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <hand-drag-ghost></hand-drag-ghost>
   <ui-piece-drag-ghost></ui-piece-drag-ghost>
   @if (!mobile.isActive()) {
     <fab-drawer />
   }
-  <shortcut-sheet />
+  @defer (when buttonGuide.shown()) {
+    <shortcut-sheet />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <room-restore-banner />
   <gpu-notice />
-  @defer (when replayStaging.isStaging()) {
+  @defer (when replay.isStaging()) {
     <replay-staging-banner />
   } @error {
     <ng-container appReloadNotice />
   }
   @defer (when widgets.recording()) {
     <replay-indicator />
+  } @error {
+    <ng-container appReloadNotice />
   }
-  <replay-board-banner />
+  @defer (when replay.isBoardMode()) {
+    <replay-board-banner />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when visualNovel.active()) {
     @if (visualNovel.active()) {
       <visual-novel-overlay />
     }
+  } @error {
+    <ng-container appReloadNotice />
   }
   <div class="pointer-events-none fixed inset-0 z-161"><scene-fade-overlay /></div>
   @defer (when tickerWanted()) {
     <chat-ticker />
+  } @error {
+    <ng-container appReloadNotice />
   }
   <room-save-indicator class="absolute top-0.75 right-9 z-9999" />
   <network-indicator
@@ -188,8 +213,16 @@
   <ng-container appReloadNotice />
 }
 <switch-notice />
-<move-plan-band />
-<target-band />
+@defer (when movePlanner.isPlanning()) {
+  <move-plan-band />
+} @error {
+  <ng-container appReloadNotice />
+}
+@defer (when targetBandWanted()) {
+  <target-band />
+} @error {
+  <ng-container appReloadNotice />
+}
 @defer (when groundBrush.active()) {
   <ground-brush-band />
 } @error {
@@ -200,6 +233,10 @@
 } @error {
   <ng-container appReloadNotice />
 }
-<interrupt-prompt />
+@defer (when interruptAsked()) {
+  <interrupt-prompt />
+} @error {
+  <ng-container appReloadNotice />
+}
 <ui-snackbar />
 <div #modalLayer></div>

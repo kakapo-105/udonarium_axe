@@ -2,7 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { pageOfTablePoint, tablePointOfPage } from '@axe/domain/tabletop/camera/table-camera';
+import { tableRangeCentre } from '@axe/domain/ui/panel-dock';
 
 /**
  * Takes points between the page and the faces of the table, worked out from the table's camera.
@@ -12,6 +14,7 @@ import { pageOfTablePoint, tablePointOfPage } from '@axe/domain/tabletop/camera/
   providedIn: 'root',
 })
 export class CoordinateService {
+  private readonly dock = inject(PanelDockService);
   private readonly tableCamera = inject(TableCameraService);
   private readonly tableSurfaces = inject(TableSurfaceService);
 
@@ -43,9 +46,9 @@ export class CoordinateService {
   /** The point of the floor in the middle of the visible table. */
   floorAtViewCenter(): PointerCoordinate {
     const layout = this.tableCamera.layout;
-    return layout
-      ? this.floorPointOf(layout.left + layout.width / 2, layout.top + layout.height / 2)
-      : this.floorPointOf(window.innerWidth / 2, window.innerHeight / 2);
+    if (layout) return this.floorPointOf(layout.left + layout.width / 2, layout.top + layout.height / 2);
+    const middle = tableRangeCentre(this.dock.tableRange());
+    return this.floorPointOf(middle.x, middle.y);
   }
 
   /** The point of the board's floor a point of the page lies over. */

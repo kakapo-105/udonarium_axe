@@ -1,4 +1,6 @@
-import type { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import type { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import type { WidgetLayoutService, WidgetSpot } from '@axe/application/ui/widget-layout.service';
+import { keptAcross, keptDown } from '@axe/domain/ui/panel-dock';
 
 export const WIDGET_CLOCK = 'clock';
 export const WIDGET_GAME_CLOCK = 'gameClock';
@@ -9,12 +11,11 @@ export const WIDGET_RENDER_STATS = 'renderStats';
 export const WIDGET_HOTBAR = 'hotbar';
 export const WIDGET_ROOM_RESTORE = 'roomRestore';
 export const WIDGET_FAB = 'fab';
-export const WIDGET_AUTOMATION = 'automation';
-export const WIDGET_ROSTER = 'roster';
 export const WIDGET_PLACE_DOCK = 'placeDock';
 
 /**
- * Puts a widget element where it was last left, or at its fallback place, kept inside the window.
+ * Puts a widget element where it was last left, or at its fallback place, kept inside the table's
+ * part of the screen.
  */
 export function placeWidget(
   layout: WidgetLayoutService,
@@ -35,10 +36,9 @@ export function placeWidget(
  * with no size, such as one not drawn, records nothing.
  */
 export function rememberWidget(layout: WidgetLayoutService, name: string, element: HTMLElement): void {
-  const left = pixelsOf(element.style.left);
-  const top = pixelsOf(element.style.top);
-  if (left !== null && top !== null) {
-    layout.remember(name, { left, top });
+  const spot = writtenSpot(element);
+  if (spot) {
+    layout.remember(name, spot);
     return;
   }
 
@@ -47,8 +47,27 @@ export function rememberWidget(layout: WidgetLayoutService, name: string, elemen
   layout.remember(name, { left: bounds.left, top: bounds.top });
 }
 
+/** Where an element has been put, read from the pixels written on it; null where none were. */
+export function writtenSpot(element: HTMLElement): WidgetSpot | null {
+  const left = pixelsOf(element.style.left);
+  const top = pixelsOf(element.style.top);
+  return left !== null && top !== null ? { left, top } : null;
+}
+
+/** Stops an element being dragged at the edge of the panels docked at the table's edges, where any are. */
+export function keepOffDockedColumns(element: HTMLElement, dock: PanelDockService): void {
+  if (!dock.docked()) return;
+  const range = dock.tableRange();
+  const left = pixelsOf(element.style.left);
+  if (left !== null) element.style.left = `${keptAcross(left, element.offsetWidth, range, 0)}px`;
+  const top = pixelsOf(element.style.top);
+  if (top !== null) element.style.top = `${keptDown(top, element.offsetHeight, range, 0)}px`;
+}
+
 function pixelsOf(value: string): number | null {
   if (!value.endsWith('px')) return null;
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
+
+export const WIDGET_AUTOMATION = 'automation';

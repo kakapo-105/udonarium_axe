@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { chatInput, markTarget, speakAs, waitAppReady } from './helpers';
+import { becomeGm, chatInput, markTarget, speakAs, waitAppReady } from './helpers';
 
 /**
  * A line aimed at the pieces marked all at once, as an area spell is cast: rolled once for them all,
@@ -36,6 +36,7 @@ test('rolls a line aimed with t:範囲 that reads each piece’s own values for 
   page,
 }) => {
   await waitAppReady(page);
+  await becomeGm(page);
   await markTarget(page, 'testCharacter_1');
   await speakAs(page, 'キャラクターA', 't:HP-5');
   await expect(page.locator('chat-message').filter({ hasText: '[モンスターA]' }).last()).toContainText(/HP:\d+-5/, {
@@ -65,6 +66,7 @@ test('takes a t:範囲 line’s damage off every marked piece with the dice thro
   page,
 }) => {
   await waitAppReady(page);
+  await becomeGm(page);
   await markTarget(page, 'testCharacter_1');
   await speakAs(page, 'キャラクターA', 't:HP-5');
   await expect(page.locator('chat-message').filter({ hasText: '[モンスターA]' }).last()).toContainText(/HP:\d+-5/, {

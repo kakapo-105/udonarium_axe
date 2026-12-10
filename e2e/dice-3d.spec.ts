@@ -32,6 +32,8 @@ test.describe('rolling chat dice in 3D', () => {
     if ((await select.count()) < 1) await openPanel(page, '部屋設定');
     await select.selectOption(stage);
     await expect(select).toHaveValue(stage);
+    await page.locator('ui-panel').filter({ has: select }).getByTestId('panel-close').click();
+    await expect(select).toHaveCount(0);
   }
 
   /** Rolls in the chat and gives back the dice bot's answer and the number it came to. */
@@ -89,6 +91,11 @@ test.describe('rolling chat dice in 3D', () => {
     await expect(page.getByTestId('my-dice-try-out')).toBeVisible({ timeout: 10000 });
     await page.getByTestId('my-dice-material-metal').click();
     await expect(page.getByTestId('my-dice-material-metal')).toHaveAttribute('aria-checked', 'true');
+    await page
+      .getByTestId('ui-panel')
+      .filter({ has: page.getByTestId('my-dice-try-out') })
+      .getByTestId('panel-close')
+      .click();
 
     const { answer, total } = await roll(page, '1d20');
 

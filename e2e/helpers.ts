@@ -516,6 +516,25 @@ export async function dragAndLeave(
 }
 
 /**
+ * Drags the edge beside the table of what is docked at a side to a point, making the column as wide
+ * or the band as high as that leaves it. The edge is taken hold of by its grip, in its middle, as one
+ * reaches for it: the button that puts the column or the band away stands on the edge too, beside
+ * the grip, and a press there is the button's.
+ */
+export async function dragDockEdge(
+  page: Page,
+  side: 'left' | 'right' | 'top' | 'bottom',
+  to: { x: number; y: number }
+): Promise<void> {
+  const edge = page.locator(`[data-testid="panel-dock-edge"][data-side="${side}"]`);
+  const grip = (await edge.getByTestId('panel-dock-grip').boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+/**
  * Opens the app on a phone and waits for the phone's shell, leaving the panel the app opens with
  * where it is.
  */
@@ -528,8 +547,9 @@ export async function waitMobileShell(page: Page): Promise<void> {
 /** Opens the app on a phone, waits for the phone's shell and closes the panel the app opens with. */
 export async function waitMobileReady(page: Page): Promise<void> {
   await waitMobileShell(page);
-  const closeStartupPanel = page.getByTestId('panel-close').last();
-  if (await closeStartupPanel.count()) await closeStartupPanel.tap();
+  const startupPanel = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
+  await startupPanel.getByTestId('panel-close').tap({ timeout: APP_START_MS });
+  await expect(startupPanel).toHaveCount(0);
 }
 
 /**
@@ -543,6 +563,18 @@ export async function openFabMenu(page: Page) {
     await expect(fabBtn).toHaveAttribute('aria-expanded', 'true');
   }
   await fabBtn.focus();
+}
+
+/** Opens Dungeondry Master mode from the menu, looking out of the first piece it offers, and answers the view. */
+export async function openFirstPersonView(page: Page): Promise<Locator> {
+  await openFabMenu(page);
+  const submenu = page.getByTestId('fab-submenu-table');
+  if (!(await submenu.isVisible())) await page.getByTestId('fab-entry-table').click();
+  await page.getByTestId('fab-entry-firstPersonView').click();
+  await page.locator('context-menu').last().locator('li').first().click();
+  const view = page.locator('first-person-view');
+  await expect(view.locator('[data-piece]').first()).toBeAttached({ timeout: 10000 });
+  return view;
 }
 
 /**
@@ -636,7 +668,15 @@ export async function panelAtRest(within: Locator) {
  */
 const SUBMENU_LABELS: Readonly<Record<string, readonly string[]>> = {
   table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', '卓上ディスプレイ', 'ノベルモード'],
-  gameResources: ['インベントリ', 'バフマネージャー', '状態異常', 'ダイス表設定', '手札'],
+  gameResources: [
+    'インベントリ',
+    '卓上のキャラクター',
+    'バフマネージャー',
+    '状態異常',
+    'ダイス表設定',
+    '手札',
+    '全員の手札',
+  ],
   media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
 };
 
@@ -849,6 +889,7 @@ export async function createCardStack(page: Page): Promise<void> {
  * overlay right under body, which a locator scoped to visual-novel-overlay cannot reach.
  */
 async function openVnSpeakerList(page: Page): Promise<Locator> {
+  await pointerOff(page);
   await page.locator('visual-novel-overlay [data-testid="vn-speaker"]').click();
   const panel = page.locator('.ng-dropdown-panel');
   await expect(panel).toBeVisible({ timeout: 5000 });
@@ -874,6 +915,7 @@ export function vnMessageInput(page: Page): Locator {
 export const MENU_GROUP_OF: Readonly<Record<string, string>> = {
   バフ編集: 'バフ・演出',
   バフの表示: 'バフ・演出',
+  画像効果: 'バフ・演出',
   登録済み射程を出す: 'バフ・演出',
   演出を発動: 'バフ・演出',
   モデルの動き: 'バフ・演出',
@@ -890,6 +932,7 @@ export const MENU_GROUP_OF: Readonly<Record<string, string>> = {
   このコマの視点で見る: '視界と視点',
   全員をこのコマの視点にする: '視界と視点',
   全員の共有視点を解除する: '視界と視点',
+  全員の画面をこのコマへ移す: '視界と視点',
   このコマを後ろから追う: '視界と視点',
   後ろから追うのをやめる: '視界と視点',
   名前を隠す: '表示と扱い',
@@ -898,6 +941,7 @@ export const MENU_GROUP_OF: Readonly<Record<string, string>> = {
   インベントリ非表示: '表示と扱い',
   手番をもたない: '表示と扱い',
   発言しない: '表示と扱い',
+  手札を持たせる: '表示と扱い',
   高度設定: '表示と扱い',
   リソースのスライダー: '表示と扱い',
   公開範囲: '公開とオーナー',

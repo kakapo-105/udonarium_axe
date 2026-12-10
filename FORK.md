@@ -40,15 +40,18 @@ GitHub は、リポジトリに 60 日間動きがないと定期実行を止め
 
 - チャットのコンパクト表示 — 顔アイコンと操作ボタンを小さくし、発言と入力欄を広く使う（[コンパクトな表示](website/manual/chat.md#コンパクトな表示)）
 - ココフォリアモード — 自動の視点を2Dにし、立場に応じてメニューの項目を絞り、コマの台座を隠す（[ココフォリアモード](website/manual/tabletop.md#ccfolia-mode)）
-- パネルのドック — パネルを画面の左右に固定する。チャットは既定で右端に開く（[パネルを端に固定する](website/manual/tabletop.md#panel-dock)）
-- テーブルの画像 — 床に絵を置き、位置や重なりを編集する。ココフォリアの画像パネルを同じ形式で取り込める（[画像](website/manual/table-image.md)）
-- `{tcount}` — ターゲットを取る行でターゲットの数に置き換わる参照（[website/manual/chat-syntax.md](website/manual/chat-syntax.md#ターゲットの数を読む)）
-- チャットパレットの 2 段見出し — `◆` の下に `■` の見出しを置き、見出しメニューでサブメニューとして開く（[website/manual/chat-palette.md](website/manual/chat-palette.md#見出しを-2-段にする)）
 - `if(条件,真,偽)` — チャットの行・リソース操作・計算項目の式で数値を条件分岐する。リソース操作では `[2d6]` の出目と `$1` での再利用も使える（[website/manual/chat-syntax.md](website/manual/chat-syntax.md#条件で値を切り替える)）
 - テーブルごとの BGM — テーブル設定で曲を選んでおくと、一覧からそのテーブルを選んだときにジュークボックスで全員に流れる（[website/manual/table-setting.md](website/manual/table-setting.md#テーブルごとの-bgm)）
-- キャラクター一覧 — 盤面左上のカードに、キャラクターの全リソースと表示項目を並べる。カードで項目を開閉し、アイコンでコマへ移動できる（[website/manual/character.md](website/manual/character.md#画面の端のキャラクター一覧)）
 - マニュアル — 利用ガイドをアプリの隣（`docs/`）に公開し、アプリのメニューに「マニュアル」を追加
 - MCP による AI 操作 — okamichi さんの `feat/mcp`（1.50.0 ベース）を 1.57.1 へ移植。独自にシート・チャットパレット・バフの操作を追加し、「AI操作」パネルをドラッグで動かせるよう変更。`switch_set` / `ambience_set`（押せる仕掛けと環境エフェクト・天候を AI が置く）。2026-11-20 に独自の MCP サーバー（`tools/mcp-server`）をやめ、上流の AI 連携（`tools/axe-mcp` のブリッジ）にフォークの道具を足す形へ移した（[docs/fork/ai-link-migration.md](docs/fork/ai-link-migration.md)）
+
+## v1.85.0で上流の機能に移したもの
+
+- パネルのドックは[画面の端へのドッキング](website/manual/screen.md#panel-dock)を使う。
+- テーブルの画像は[敷き絵](website/manual/floor-picture.md)に移行した。フォークの保存XMLとココフォリアの画像パネルも敷き絵に変換する。AI道具は[敷き絵の操作](website/manual/ai-link-reference.md#敷き絵を操作するフォークの道具)を参照。
+- `{tcount}`は[対象数](website/manual/chat-syntax.md#ターゲットの数を式に使う)の別名として残した。
+- パレットの2段見出しは[小見出し](website/manual/chat-palette.md#subheadings)を使う。
+- キャラクター一覧はメニューから上流の「テーブルのキャラクター一覧」パネルを開く。
 
 ## 上流から削除したワークフロー
 

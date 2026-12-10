@@ -12,11 +12,13 @@ import { GroundBrushService } from '@axe/application/tabletop/ground-brush.servi
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-preference.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService, MotionSetting } from '@axe/application/ui/motion.service';
@@ -45,6 +47,7 @@ import {
   menuCommandOf,
   MenuCustomName,
   MenuCycleName,
+  MenuSeat,
   MenuToggleName,
   SMALL_SCREEN_ABSENT,
 } from '@axe/domain/ui/menu-command';
@@ -167,6 +170,8 @@ export class MenuCommandService {
   private readonly viewport = inject(ViewportService);
   private readonly groundBrush = inject(GroundBrushService);
   private readonly ruler = inject(RulerService);
+  private readonly topDownLook = inject(TopDownLookService);
+  private readonly dense = inject(DenseLayoutService);
 
   private readonly roomFiles = inject(RoomFilesService);
   private filePicker: (() => void) | null = null;
@@ -264,14 +269,16 @@ export class MenuCommandService {
     return PeerCursor.myRole;
   });
 
+  /** This seat as the menus read it, which settles what they offer it along with what the room lets it do. */
+  readonly seat = computed<MenuSeat>(() => this.rolePermission.menuSeat());
+
   /** Whether this seat is offered the command at all. */
   offers(command: MenuCommand): boolean {
-    return isMenuCommandOffered(command, this.role()) && !this.hiddenByRoomMode(command);
+    return isMenuCommandOffered(command, this.seat()) && !this.hiddenByRoomMode(command);
   }
 
-  /** Whether the room mode hides this command from rendered menus and hotbar slots. */
   hiddenByRoomMode(command: MenuCommand): boolean {
-    return this.tabletop.ccfoliaModeActive() && isMenuCommandHiddenInCcfoliaMode(command, this.role());
+    return this.tabletop.ccfoliaModeEnabled() && isMenuCommandHiddenInCcfoliaMode(command, this.seat());
   }
 
   /**
@@ -330,6 +337,8 @@ export class MenuCommandService {
           return this.overlay.buffs() ? 'auto_fix_high' : 'auto_fix_off';
         case 'speechBubbles':
           return this.overlay.speech() ? 'chat_bubble' : 'speaker_notes_off';
+        case 'denseLayout':
+          return this.dense.chosen() ? 'density_small' : 'density_medium';
         default:
           return command.icon;
       }
@@ -383,6 +392,10 @@ export class MenuCommandService {
           return this.overlay.actions() ? 'app.fab.pieceActionsShown' : 'app.fab.pieceActionsHidden';
         case 'toolbarFollowsTurn':
           return this.toolbarScenes.follows() ? 'app.fab.sceneFollowsOn' : 'app.fab.sceneFollowsOff';
+        case 'viewGather':
+          return this.turnFocus.followsGathering() ? 'feature.turnFocus.gatherOn' : 'feature.turnFocus.gatherOff';
+        case 'denseLayout':
+          return this.dense.chosen() ? 'app.fab.denseOn' : 'app.fab.denseOff';
         default:
           return command.labelKey;
       }
@@ -434,8 +447,18 @@ export class MenuCommandService {
         return this.overlay.actions();
       case 'toolbarFollowsTurn':
         return this.toolbarScenes.follows();
+      case 'viewGather':
+        return this.turnFocus.followsGathering();
       case 'npcBar':
         return this.npcBar.isOpen();
+      case 'topDownNorthUp':
+        return this.topDownLook.chosen().northUp;
+      case 'topDownBare':
+        return this.topDownLook.chosen().bare;
+      case 'topDownLabelsBelow':
+        return this.topDownLook.chosen().labelsBelow;
+      case 'denseLayout':
+        return this.dense.chosen();
       case 'widgetPlToolbar':
         return this.widgets.plToolbar();
       case 'widgetGmToolbar':
@@ -454,8 +477,6 @@ export class MenuCommandService {
         return this.widgets.miniPlayer();
       case 'widgetHotbar':
         return this.widgets.hotbar();
-      case 'widgetRoster':
-        return this.widgets.roster();
       case 'widgetPlaceDock':
         return this.widgets.placeDock();
     }
@@ -520,7 +541,7 @@ export class MenuCommandService {
    * that brings it out.
    */
   run(command: MenuCommand): MenuRunResult {
-    if (!isMenuCommandOffered(command, this.role())) return 'notOffered';
+    if (!isMenuCommandOffered(command, this.seat())) return 'notOffered';
     if (!this.isAvailable(command)) return 'unavailable';
 
     const action = command.action;
@@ -591,8 +612,23 @@ export class MenuCommandService {
       case 'toolbarFollowsTurn':
         this.toolbarScenes.setFollows(!this.toolbarScenes.follows());
         return;
+      case 'viewGather':
+        this.turnFocus.setFollowsGathering(!this.turnFocus.followsGathering());
+        return;
       case 'npcBar':
         this.npcBar.toggle();
+        return;
+      case 'topDownNorthUp':
+        this.topDownLook.choose('northUp', !this.topDownLook.chosen().northUp);
+        return;
+      case 'topDownBare':
+        this.topDownLook.choose('bare', !this.topDownLook.chosen().bare);
+        return;
+      case 'topDownLabelsBelow':
+        this.topDownLook.choose('labelsBelow', !this.topDownLook.chosen().labelsBelow);
+        return;
+      case 'denseLayout':
+        this.dense.toggle();
         return;
       case 'widgetPlToolbar':
         this.widgets.togglePlToolbar();
@@ -621,8 +657,6 @@ export class MenuCommandService {
       case 'widgetHotbar':
         this.widgets.toggleHotbar();
         return;
-      case 'widgetRoster':
-        this.widgets.toggleRoster();
         return;
       case 'widgetPlaceDock':
         this.widgets.togglePlaceDock();
@@ -708,14 +742,12 @@ export class MenuCommandService {
   private readonly canEditTabletop = computed(() => this.rolePermission.canEditTabletop());
 
   private readonly darknessEnabled = computed(() => {
-    const table = this.tabletop.currentTable;
-    this.objectChange.versionOf(table.identifier)();
+    const table = this.tabletop.currentTableFields();
     return table.darknessEnabled;
   });
 
   private readonly fogEnabled = computed(() => {
-    const table = this.tabletop.currentTable;
-    this.objectChange.versionOf(table.identifier)();
+    const table = this.tabletop.currentTableFields();
     return table.fogEnabled;
   });
 

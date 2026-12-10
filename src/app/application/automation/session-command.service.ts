@@ -215,11 +215,6 @@ export class SessionCommandService {
     };
   }
 
-  /**
-   * Says a line in a tab, as yourself or a piece. `style` stages it as narration, a place heading or a
-   * scene heading, as picking that kind in the chat input does, so it stands out in the log and in
-   * novel mode.
-   */
   /** Says a line as the seat says it, marked as the AI's when the AI link asked for it. */
   private asSpeaker<T>(say: () => T): T {
     return this.policy.viaAiLink ? this.chat.asAiWords(say) : say();

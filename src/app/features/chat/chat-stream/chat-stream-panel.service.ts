@@ -1,7 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelService } from '@axe/application/ui/panel.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { clamp } from '@axe/core/util/clamp';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import type { ChatStreamComponent } from '@axe/features/chat/chat-stream/chat-stream.component';
@@ -27,7 +26,6 @@ function panelNameFor(tab: ChatTab): string {
 @Injectable({ providedIn: 'root' })
 export class ChatStreamPanelService {
   private readonly panelService = inject(PanelService);
-  private readonly dock = inject(PanelDockService);
   private readonly t = inject(TRANSLATE_FN);
 
   /** Whether the stream window for this chat tab is currently open. */
@@ -36,17 +34,16 @@ export class ChatStreamPanelService {
   }
 
   /** Opens the widget for a tab, or puts it away if it is already up. */
-  toggle(tab: ChatTab, spot?: { left: number; top: number }, stayOutsideDock = false): void {
+  toggle(tab: ChatTab, spot?: { left: number; top: number }): void {
     const name = panelNameFor(tab);
     if (this.panelService.closeSingle(name)) return;
 
-    const insets = stayOutsideDock ? this.dock.insets() : { left: 0, right: 0 };
-    const width = clamp(window.innerWidth - insets.left - insets.right - 48, 260, 360);
+    const width = clamp(window.innerWidth - 48, 260, 360);
     this.panelService.openLazy<ChatStreamComponent>(
       () => import('@axe/features/chat/chat-stream/chat-stream.component').then((m) => m.ChatStreamComponent),
       {
         title: this.t('feature.chat.stream.title'),
-        left: spot?.left ?? Math.max(insets.left + 8, window.innerWidth - insets.right - width - 24),
+        left: spot?.left ?? Math.max(8, window.innerWidth - width - 24),
         top: spot?.top ?? 24,
         width,
         height: clamp(window.innerHeight - 220, 240, 480),
@@ -55,7 +52,6 @@ export class ChatStreamPanelService {
         // Novel mode covers the screen, and this is a window meant to be watched beside it.
         layer: Z_VISUAL_NOVEL_PANEL,
         single: name,
-        stayOutsideDock,
       },
       (stream) => stream.tabIdentifier.set(tab.identifier)
     );

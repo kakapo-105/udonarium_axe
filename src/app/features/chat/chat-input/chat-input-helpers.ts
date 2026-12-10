@@ -1,6 +1,7 @@
 import { Network } from '@axe/core/network/network';
+import { isHtmlElement, isHtmlTag } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { CHAT_INPUT_ATTR } from '@axe/features/chat/chat-input/chat-text-field';
 
 /**
@@ -39,11 +40,11 @@ export function allowsChat(gameCharacter: GameCharacter, myPeerId: string, ignor
  * The chat input itself is the one place the shortcut is meant to work from.
  */
 export function editsTextInPlace(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+  if (!isHtmlElement(target)) return false;
   if (target.closest(`[${CHAT_INPUT_ATTR}]`)) return false;
   if (target.isContentEditable) return true;
-  if (target instanceof HTMLTextAreaElement) return true;
-  if (!(target instanceof HTMLInputElement)) return false;
+  if (isHtmlTag(target, 'textarea')) return true;
+  if (!isHtmlTag(target, 'input')) return false;
   return !NON_TEXT_INPUT_TYPES.has(target.type);
 }
 

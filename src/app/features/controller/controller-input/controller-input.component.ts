@@ -16,11 +16,12 @@ import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { Network } from '@axe/core/network/network';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -53,19 +54,20 @@ export class ControllerInputComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly objectChange = inject(ObjectChangeService);
   protected readonly names = inject(PieceNameService);
+  private readonly vision = inject(VisionService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly panelService = inject(PanelService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly objectStore = inject(ObjectStore);
   private readonly imageStorage = inject(ImageStorage);
   private readonly t = inject(TRANSLATE_FN);
 
-  private readonly chatSpeaker = inject(ChatSpeakerService);
   readonly sendFrom = model(PeerCursor.myCursor ? PeerCursor.myCursor.identifier : '');
   readonly sendTo = model('');
 
   readonly portraitIndex = linkedSignal(() => {
-    this.objectChange.versionOf(this.effectiveSendFrom())();
-    const object = this.objectStore.get(this.effectiveSendFrom());
+    this.objectChange.versionOf(this.sendFrom())();
+    const object = this.objectStore.get(this.sendFrom());
     return object instanceof GameCharacter ? object.selectedPortraitIndex : 0;
   });
 
@@ -74,7 +76,7 @@ export class ControllerInputComponent {
    * portrait picker.
    */
   setPortraitIndex(num: number) {
-    const object = this.objectStore.get(this.effectiveSendFrom());
+    const object = this.objectStore.get(this.sendFrom());
     if (object instanceof GameCharacter) object.selectedPortraitIndex = num;
     this.portraitIndex.set(num);
   }
@@ -114,8 +116,8 @@ export class ControllerInputComponent {
   }
 
   readonly selectedPortrait = computed((): DataElement | null => {
-    this.objectChange.versionOf(this.effectiveSendFrom())();
-    const object = this.objectStore.get(this.effectiveSendFrom());
+    this.objectChange.versionOf(this.sendFrom())();
+    const object = this.objectStore.get(this.sendFrom());
     if (object instanceof GameCharacter) {
       if (object.imageDataElement && object.imageDataElement.children.length > this.portraitIndex()) {
         return object.imageDataElement.children[this.portraitIndex()] ?? null;
@@ -126,8 +128,8 @@ export class ControllerInputComponent {
 
   readonly portraitChoices = computed<PortraitChoice[]>(() => {
     this.objectChange.fileVersion();
-    this.objectChange.versionOf(this.effectiveSendFrom())();
-    const object = this.objectStore.get(this.effectiveSendFrom());
+    this.objectChange.versionOf(this.sendFrom())();
+    const object = this.objectStore.get(this.sendFrom());
     if (!(object instanceof GameCharacter)) return [];
     const children = (object.imageDataElement?.children ?? []) as DataElement[];
     return children.map((element, index) => ({
@@ -143,7 +145,7 @@ export class ControllerInputComponent {
       const imageFile = this.imageStorage.get(this.selectedPortrait()!.value as string);
       return imageFile ? imageFile : ImageFile.Empty;
     }
-    const object = this.objectStore.get(this.effectiveSendFrom());
+    const object = this.objectStore.get(this.sendFrom());
     let image: ImageFile | null = null;
     if (object instanceof GameCharacter) {
       image = object.imageFile;
@@ -153,19 +155,22 @@ export class ControllerInputComponent {
     return image ? image : ImageFile.Empty;
   });
 
+  /**
+   * The characters that may be chosen to speak: those that can be seen from here and that the room
+   * lets this seat speak as, the one chosen staying while it is, and not one whose name is kept from
+   * this seat, which the list would name.
+   */
   readonly gameCharacters = computed(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
-    this.objectChange.trackMyCursor();
     const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     for (const c of all) this.objectChange.versionOf(c.identifier)();
-    return all.filter((character) => this.isVisibleToMe(character) && !this.names.isKept(character));
-  });
-
-  protected readonly effectiveSendFrom = computed(() => {
     const chosen = this.sendFrom();
-    const characters = this.gameCharacters();
-    if (characters.some(({ identifier }) => identifier === chosen)) return chosen;
-    return this.onlyCharacters() ? (characters[0]?.identifier ?? '') : (this.myPeer?.identifier ?? '');
+    return all.filter(
+      (character) =>
+        this.isVisibleToMe(character) &&
+        this.speakers.maySpeakAs(character.identifier) &&
+        (character.identifier === chosen || this.vision.mayBeNamed(character))
+    );
   });
 
   /** The reader's own cursor, which is spoken as when no character is chosen. */
@@ -188,7 +193,7 @@ export class ControllerInputComponent {
    * is not a character.
    */
   characterChatColor(num: number) {
-    const object = this.objectStore.get(this.effectiveSendFrom());
+    const object = this.objectStore.get(this.sendFrom());
     return object instanceof GameCharacter ? chatColorOf(object, num) : DEFAULT_CHAT_COLOR;
   }
 
@@ -197,7 +202,7 @@ export class ControllerInputComponent {
    * when the speaker is not a character.
    */
   shoeColorSetting() {
-    const object = this.objectStore.get(this.effectiveSendFrom());
+    const object = this.objectStore.get(this.sendFrom());
     if (object instanceof GameCharacter) {
       const coordinate = this.pointerDeviceService.pointers[0];
       const title = object.name.length
@@ -215,7 +220,7 @@ export class ControllerInputComponent {
           import('@axe/features/chat/chat-color-setting/chat-color-setting.component').then(
             (m) => m.ChatColorSettingComponent
           ),
-        { ...option, stillWanted: () => isInStore(object) },
+        { ...option, about: object },
         (component) => (component.tabletopObject = object)
       );
     }
@@ -223,14 +228,17 @@ export class ControllerInputComponent {
 
   constructor() {
     this.objectChange.onObjectChangedForAlias(
-      [GameCharacter.aliasName, PeerCursor.aliasName],
+      [GameCharacter.aliasName],
       (event) => {
-        if (event.identifier !== this.sendFrom() && event.identifier !== this.myPeer?.identifier) return;
-        const chosen = this.effectiveSendFrom();
-        if (chosen !== this.sendFrom()) this.sendFrom.set(chosen);
+        if (event.identifier !== this.sendFrom()) return;
+        const gameCharacter = this.objectStore.get<GameCharacter>(event.identifier);
+        if (gameCharacter && !this.isVisibleToMe(gameCharacter)) this.giveWay();
       },
       this.destroyRef
     );
+    this.speakers.followWhoMaySpeak(() => {
+      if (!this.speakers.maySpeakAs(this.sendFrom())) this.giveWay();
+    }, this.destroyRef);
 
     this.objectChange.peerDisconnect$.subscribe((event) => {
       const object = this.objectStore.get(this.sendTo());
@@ -246,6 +254,15 @@ export class ControllerInputComponent {
     this.objectChange.objectDeleted$.subscribe((event) => {
       if (event.identifier === this.sendTo()) this.followWhisperTarget();
     }, this.destroyRef);
+  }
+
+  /**
+   * Lets the one chosen to speak give way, as one that may no longer be spoken as does: to the first
+   * character listed where only characters are, else to this seat itself.
+   */
+  private giveWay(): void {
+    const listed = this.gameCharacters();
+    this.sendFrom.set(this.onlyCharacters() && listed.length > 0 ? listed[0].identifier : this.myPeer.identifier);
   }
 
   /**
@@ -275,11 +292,10 @@ export class ControllerInputComponent {
    * it is hidden: one hidden from the list stays off even on the table, as does one in somebody else's hands.
    */
   private isVisibleToMe(gameCharacter: GameCharacter): boolean {
-    if (!this.chatSpeaker.canSpeakAs(gameCharacter)) return false;
     const locationName = gameCharacter.location.name;
     if (locationName === 'table') return !gameCharacter.hideInventory;
     if (locationName === this.myPeer?.peerId) return true;
-    if (locationName === 'graveyard' || locationName === 'concealed') return false;
+    if (locationName === 'graveyard') return false;
     for (const conn of Network.instance.peerContexts) {
       if (conn.isOpen && locationName === conn.peerId) return false;
     }

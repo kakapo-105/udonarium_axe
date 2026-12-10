@@ -1,6 +1,15 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { chatInput, chatInputText, expectChatText, openPanel, say, waitAppReady } from './helpers';
+import {
+  becomeGm,
+  chatInput,
+  chatInputText,
+  expectChatText,
+  openPanel,
+  pointerOff,
+  say,
+  waitAppReady,
+} from './helpers';
 
 /** Says a line from the chat input, pressing it first so the chat window comes over the panels it overlaps. */
 async function sayOnTop(page: Page, text: string) {
@@ -34,15 +43,6 @@ async function openReactionPicker(page: Page, line: Locator): Promise<Locator> {
   return picker;
 }
 
-async function becomeGameMaster(page: Page) {
-  await page
-    .locator('ui-panel')
-    .filter({ has: page.locator('peer-menu') })
-    .getByRole('button', { name: /^\s*GM\s*$/ })
-    .click();
-  await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
-}
-
 async function openStampRules(page: Page) {
   await openPanel(page, '部屋設定');
   await page.getByTestId('room-settings-tab-stamp').click();
@@ -60,6 +60,8 @@ function closeRoomSettings(page: Page) {
 test.describe('chat stamps and reactions', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
+    await expect(page.locator('chat-window [data-chat-input-mode="rich"]')).toBeVisible();
+    await pointerOff(page);
   });
 
   test('opens the stamps over their button, sends the one picked alone as a large stamp with Enter, and draws a line of stamps alone large, side by side', async ({
@@ -84,6 +86,7 @@ test.describe('chat stamps and reactions', () => {
     await expect(stampLines(page)).not.toContainText('［了解］');
 
     for (const stampId of ['seal:ok', 'sfx:shock']) {
+      await pointerOff(page);
       await button.click();
       await pickStamp(page, stampId);
     }
@@ -103,9 +106,19 @@ test.describe('chat stamps and reactions', () => {
     await input.click();
     await page.keyboard.type('今のは見逃せない');
     await expectChatText(input, '今のは見逃せない');
+    // Let the editor finish processing what was typed before moving the caret.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await page.keyboard.press('Home');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
+    await expect
+      .poll(() =>
+        input.evaluate((element) => {
+          const selection = element.ownerDocument.getSelection();
+          return selection?.anchorNode && element.contains(selection.anchorNode) ? selection.anchorOffset : -1;
+        })
+      )
+      .toBe(2);
     await page.locator('chat-window [data-testid="chat-input-stamp"]').click();
     await pickStamp(page, 'sfx:shock');
     await expect.poll(() => chatInputText(input)).toMatch(/^今の［.+:sfx:shock］は見逃せない$/);
@@ -123,7 +136,8 @@ test.describe('chat stamps and reactions', () => {
   test('hides the stamp button of the input while the GM turns stamp lines off, and leaves a stamp stopped for reactions out of the reaction list, keeping it in the list for lines', async ({
     page,
   }) => {
-    await becomeGameMaster(page);
+    await becomeGm(page);
+    await page.getByTestId('gm-toolbar-fold').click();
     const stampButton = page.getByTestId('chat-input-stamp');
     await expect(stampButton).toBeVisible();
     await openStampRules(page);

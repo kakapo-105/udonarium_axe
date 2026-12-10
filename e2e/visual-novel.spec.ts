@@ -4,6 +4,7 @@ import {
   becomeGm,
   chatInput,
   closeFabMenu,
+  dragDockEdge,
   openPanel,
   openTableContextMenu,
   selectVnSpeaker,
@@ -36,45 +37,33 @@ test.describe('visual novel mode', () => {
     await expect(page.locator('visual-novel-overlay')).toBeVisible();
   });
 
-  test('keeps the dock accessible and follows its width while novel mode is open', async ({ page }) => {
+  test('keeps the chat panel accessible when it is docked in novel mode', async ({ page }) => {
     await closeFabMenu(page);
     const overlay = page.locator('visual-novel-overlay');
-    const dock = page.getByTestId('panel-dock-right');
-    const chat = page.locator('[data-panel-dock="right"] chat-window');
-    await expect(chat).toBeVisible();
-    await expect(overlay).toHaveCSS('right', '420px');
-    const stage = (await overlay.boundingBox())!;
-    const column = (await dock.boundingBox())!;
-    expect(stage.x + stage.width).toBe(column.x);
+    const chat = page.locator('chat-window');
+    const frame = page.getByTestId('ui-panel').filter({ has: chat });
+    const bar = (await frame.getByTestId('panel-titlebar').boundingBox())!;
+    const viewport = page.viewportSize()!;
+    const x = viewport.width - 4;
+    const y = viewport.height / 2;
+
+    await page.mouse.move(bar.x + 40, bar.y + bar.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x - 120, y, { steps: 12 });
+    await page.mouse.move(x, y, { steps: 4 });
+    await expect(page.getByTestId('panel-dock-band')).toBeVisible();
+    await page.mouse.up();
+    await expect(frame.getByTestId('panel-undock')).toBeVisible();
 
     await chatInput(chat).fill('ドックからノベルモードへ');
     await chat.getByTestId('chat-input-send').click();
     await expect(chat.locator('chat-message').last()).toContainText('ドックからノベルモードへ');
 
-    await overlay.getByRole('button', { name: 'チャットパレット', exact: true }).click();
-    const palette = (await overlay.getByTestId('vn-palette-popover').boundingBox())!;
-    expect(palette.x + palette.width).toBeLessThanOrEqual(column.x);
-
-    await overlay.getByRole('button', { name: 'ログ', exact: true }).click();
-    const log = await settledBox(backlogPanel(page));
-    expect(log.x + log.width).toBeLessThanOrEqual(column.x);
-
-    const grip = (await page.getByTestId('dock-width-right').boundingBox())!;
-    await page.mouse.move(grip.x + grip.width / 2, 100);
-    await page.mouse.down();
-    await page.mouse.move(grip.x + grip.width / 2 - 80, 100, { steps: 8 });
-    await page.mouse.up();
-    await expect(overlay).toHaveCSS('right', '500px');
-    await expect
-      .poll(async () => {
-        const box = (await backlogPanel(page).boundingBox())!;
-        return box.x + box.width;
-      })
-      .toBeLessThanOrEqual(column.x - 80);
-
-    await page.getByTestId('dock-toggle-right').click();
-    await expect(overlay).toHaveCSS('right', '26px');
-    await expect(chat).toBeHidden();
+    const docked = (await frame.boundingBox())!;
+    await dragDockEdge(page, 'right', { x: docked.x - 60, y });
+    await expect.poll(async () => (await frame.boundingBox())?.width).toBeGreaterThan(docked.width);
+    await expect(overlay).toBeVisible();
+    await expect(chat).toBeVisible();
   });
 
   test('lets an existing panel (connection info) be used and the table be right-clicked in VN mode', async ({

@@ -7,6 +7,31 @@ import { squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
 import { DEFAULT_TABLETOP_DISPLAY_SETTINGS, resolveTabletopDisplay } from '@axe/domain/tabletop/tabletop-display';
 
 describe('GameTable', () => {
+  it('reads a legacy table image as a floor picture with the same placement and opacity', () => {
+    const legacy = new DOMParser().parseFromString(
+      '<game-table><table-image rotate="30" zIndex="-2" isLock="true">' +
+        '<data name="table-image"><data name="common"><data name="name">Carpet</data>' +
+        '<data name="width">3</data><data name="height">2</data><data name="opacityPercent">35</data>' +
+        '</data><data name="image"><data name="imageIdentifier" type="image">carpet-png</data></data></data>' +
+        '</table-image></game-table>',
+      'application/xml'
+    ).documentElement;
+    legacy.firstElementChild!.setAttribute('location.x', '-25');
+    legacy.firstElementChild!.setAttribute('location.y', '100');
+    const table = ObjectSerializer.instance.parseXml(legacy) as GameTable;
+    expect(table.floorPictures[0]).toMatchObject({
+      name: 'Carpet',
+      imageIdentifier: 'carpet-png',
+      location: { x: -25, y: 100 },
+      width: 3,
+      height: 2,
+      rotate: 30,
+      zindex: -2,
+      isLock: true,
+      opacityPercent: 35,
+    });
+    table.destroy();
+  });
   let store: ObjectStore;
 
   beforeEach(() => {

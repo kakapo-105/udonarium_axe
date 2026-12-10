@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { expect, Locator, Page, test } from '@playwright/test';
 
 import { openPanel, openSaveLoad, revealMenuEntry, waitAppReady } from './helpers';
@@ -16,18 +18,18 @@ const TINY_MP3 = Buffer.from(
   'base64'
 );
 
-/** Opens the image panel and hands back the pictures it lists. */
+/** Opens the image panel and hands it back. */
 async function openPictures(page: Page): Promise<Locator> {
   await openPanel(page, '画像');
   await expect(page.locator('file-storage')).toBeVisible({ timeout: 10000 });
-  return page.locator('file-storage img');
+  return page.locator('file-storage');
 }
 
-/** Opens the jukebox and hands back the sounds it lists. */
+/** Opens the jukebox and hands it back. */
 async function openSounds(page: Page): Promise<Locator> {
   await openPanel(page, 'ジュークボックス');
   await expect(page.locator('jukebox')).toBeVisible({ timeout: 10000 });
-  return page.locator('jukebox .text-ui-text.truncate');
+  return page.locator('jukebox');
 }
 
 /** Opens the inventory and hands back its graveyard tab, which says how many pieces lie there. */
@@ -74,29 +76,35 @@ test.describe('the room this browser starts on', () => {
     test.setTimeout(120_000);
     await waitAppReady(page);
     const pictures = await openPictures(page);
-    const picturesBefore = await pictures.count();
-    await page.locator('file-storage input[type="file"][accept="image/*"]').setInputFiles({
+    const addedPicture = pictures.getByRole('img', { name: 'tiny.png', exact: true });
+    await expect(addedPicture).toHaveCount(0);
+    await pictures.locator('input[type="file"][accept="image/*"]').setInputFiles({
       name: 'tiny.png',
       mimeType: 'image/png',
       buffer: TINY_PNG,
     });
-    await expect(pictures).toHaveCount(picturesBefore + 1, { timeout: 10_000 });
+    await expect(addedPicture).toBeVisible({ timeout: 10_000 });
     const sounds = await openSounds(page);
-    const soundsBefore = await sounds.count();
-    await page.locator('jukebox [data-testid="jukebox-file-input"]').setInputFiles({
+    const addedSound = sounds.getByText('tiny.mp3', { exact: true });
+    await expect(addedSound).toHaveCount(0);
+    await sounds.getByTestId('jukebox-file-input').setInputFiles({
       name: 'tiny.mp3',
       mimeType: 'audio/mpeg',
       buffer: TINY_MP3,
     });
-    await expect(sounds).toHaveCount(soundsBefore + 1, { timeout: 15_000 });
+    await expect(addedSound).toBeVisible({ timeout: 15_000 });
 
     const menu = await openSaveLoad(page);
     await menu.getByTestId('save-load-start-room-keep').click();
     await expect(page.getByText('次からこのブラウザでは、この部屋で始まります。')).toBeVisible({ timeout: 30_000 });
 
     await waitAppReady(page);
-    await expect(await openPictures(page)).toHaveCount(picturesBefore + 1, { timeout: 15_000 });
-    await expect(await openSounds(page)).toHaveCount(soundsBefore + 1, { timeout: 15_000 });
+    await openPictures(page);
+    // A room ZIP stores images by their content hash.
+    const imageId = createHash('sha256').update(TINY_PNG).digest('hex');
+    await expect(pictures.getByRole('img', { name: `${imageId}.png`, exact: true })).toBeVisible({ timeout: 15_000 });
+    await openSounds(page);
+    await expect(addedSound).toBeVisible({ timeout: 15_000 });
   });
 
   test('starts on the sample, and says so, where the room kept cannot be read', async ({ page }) => {

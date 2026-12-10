@@ -1767,64 +1767,145 @@ describe('JukeboxEngine', () => {
     });
   });
 
-  describe('playing a jingle once', () => {
-    function playerOf(jukebox: Jukebox): AudioPlayer {
-      return (engineOf(jukebox) as unknown as { audioPlayer: AudioPlayer }).audioPlayer;
-    }
-
-    function makeJukebox(): Jukebox {
-      const jukebox = heard(new Jukebox());
-      jukebox.initialize();
-      return jukebox;
-    }
-
+  describe('jingles', () => {
     beforeEach(() => {
       stubAudioPlayerPlay();
       stubAudioPlayerStop();
-      for (const identifier of ['town', 'jingle']) AudioStorage.instance.add(makeReadyAudio(identifier));
+      vi.spyOn(AudioPlayer.prototype, 'seekTo').mockImplementation(() => {});
+      for (const identifier of ['town', 'battle', 'fanfare']) AudioStorage.instance.add(makeReadyAudio(identifier));
     });
 
-    it('does not loop it, though the room repeats one track', () => {
-      const jukebox = makeJukebox();
+    /** The sound the engine last started a player on. */
+    function lastPlayed(): string | undefined {
+      return (vi.mocked(AudioPlayer.prototype.play).mock.lastCall?.[0] as AudioFile | undefined)?.identifier;
+    }
+
+    /** A jukebox heard here, playing the town track on repeat, 42 seconds in. */
+    function playingTown(): Jukebox {
+      const jukebox = heard(new Jukebox());
+      jukebox.initialize();
       jukebox.repeatMode = 'one';
-
-      jukebox.playOnce('jingle', 'town');
-
-      expect(jukebox.audioIdentifier).toBe('jingle');
-      expect(playerOf(jukebox).loop).toBe(false);
-    });
-
-    it('goes back to the music it was played over when it ends, looping that again', () => {
-      const jukebox = makeJukebox();
-      jukebox.repeatMode = 'one';
-      jukebox.playOnce('jingle', 'town');
-
-      jukebox.moveOnFromEnd();
-
-      expect(jukebox.audioIdentifier).toBe('town');
-      expect(jukebox.isPlaying).toBe(true);
-      expect(jukebox.playsOnce).toBe(false);
-      expect(playerOf(jukebox).loop).toBe(true);
-    });
-
-    it('falls silent when it ends with nothing to go back to', () => {
-      const jukebox = makeJukebox();
-      jukebox.playOnce('jingle');
-
-      jukebox.moveOnFromEnd();
-
-      expect(jukebox.isPlaying).toBe(false);
-      expect(jukebox.audioIdentifier).toBe('');
-    });
-
-    it('is forgotten when the room plays a track as music', () => {
-      const jukebox = makeJukebox();
-      jukebox.playOnce('jingle', 'town');
-
       jukebox.play('town');
+      vi.spyOn(AudioPlayer.prototype, 'currentTime', 'get').mockReturnValue(42);
+      return jukebox;
+    }
 
-      expect(jukebox.playsOnce).toBe(false);
-      expect(jukebox.afterOnce).toBe('');
+    /** Takes in an update of the jukebox from another peer, with these fields changed. */
+    function hearRoom(jukebox: Jukebox, change: Record<string, unknown>): void {
+      const context = jukebox.toContext();
+      context.syncData = { ...context.syncData, ...change };
+      jukebox.apply(context);
+    }
+
+    it('plays it once through the music’s channel on a player of its own, though the room repeats one track', () => {
+      const jukebox = playingTown();
+      const town = soundingPlayer();
+
+      jukebox.playJingle('fanfare');
+
+      const jingle = soundingPlayer();
+      expect(jingle).not.toBe(town);
+      expect(lastPlayed()).toBe('fanfare');
+      expect(jingle.loop).toBe(false);
+      expect(jingle.followsLoopPoints).toBe(false);
+      expect(jingle.volumeType).toBe(VolumeType.MASTER);
+      expect(jingle.fader).toBe(1);
+      jukebox.destroy();
+    });
+
+    it('brings the room’s track back from where it was held once the jingle has played out here', () => {
+      const jukebox = playingTown();
+      jukebox.playJingle('fanfare');
+      const jingle = soundingPlayer();
+      const seek = vi.mocked(AudioPlayer.prototype.seekTo);
+
+      jingle.onEnded!();
+
+      expect(jukebox.isPlaying).toBe(true);
+      expect(jukebox.jingle).toBeNull();
+      expect(lastPlayed()).toBe('town');
+      expect(seek).toHaveBeenLastCalledWith(42);
+      jukebox.destroy();
+    });
+
+    it('starts the requested track after a jingle in place of the held track', () => {
+      const jukebox = playingTown();
+      jukebox.playJingle('fanfare', 'battle');
+      const jingle = soundingPlayer();
+
+      expect(jingle.loop).toBe(false);
+      jingle.onEnded!();
+      expect(jukebox.jingle).toBeNull();
+      expect(jukebox.audioIdentifier).toBe('battle');
+      expect(jukebox.isPlaying).toBe(true);
+      expect(lastPlayed()).toBe('battle');
+      jukebox.destroy();
+    });
+
+    it('cuts the jingle when the room plays another track', () => {
+      const jukebox = playingTown();
+      jukebox.playJingle('fanfare');
+      const jingle = soundingPlayer();
+      const stop = vi.mocked(AudioPlayer.prototype.stop);
+      stop.mockClear();
+
+      jukebox.play('battle');
+
+      expect(stop.mock.instances).toContain(jingle);
+      expect(jingle.onEnded).toBeNull();
+      expect(lastPlayed()).toBe('battle');
+      jukebox.destroy();
+    });
+
+    it('starts a jingle another peer played once its file arrives here, while the room still plays it', () => {
+      const jukebox = heard(new Jukebox());
+      jukebox.initialize();
+      const lazy = makeAudioFile({ identifier: 'lazy-jingle' });
+      AudioStorage.instance.add(lazy);
+      const play = vi.mocked(AudioPlayer.prototype.play);
+      hearRoom(jukebox, { audioIdentifier: '', isPlaying: false });
+      hearRoom(jukebox, { jingleAudioIdentifier: 'lazy-jingle', jingleCount: 1, jingleOver: '', jingleResumes: false });
+      expect(play).not.toHaveBeenCalled();
+
+      const context = (lazy as unknown as { context: Record<string, unknown> }).context;
+      context['blob'] = new Blob(['data']);
+      context['url'] = 'blob:data';
+      updateAudioResource$.emit();
+
+      expect(lastPlayed()).toBe('lazy-jingle');
+      jukebox.destroy();
+    });
+
+    it('does not start a jingle whose file arrives after the room has moved on from it', () => {
+      const jukebox = heard(new Jukebox());
+      jukebox.initialize();
+      const lazy = makeAudioFile({ identifier: 'lazy-jingle' });
+      AudioStorage.instance.add(lazy);
+      const play = vi.mocked(AudioPlayer.prototype.play);
+      hearRoom(jukebox, { audioIdentifier: '', isPlaying: false });
+      hearRoom(jukebox, { jingleAudioIdentifier: 'lazy-jingle', jingleCount: 1, jingleOver: '', jingleResumes: false });
+      hearRoom(jukebox, { jingleAudioIdentifier: '' });
+
+      const context = (lazy as unknown as { context: Record<string, unknown> }).context;
+      context['blob'] = new Blob(['data']);
+      context['url'] = 'blob:data';
+      updateAudioResource$.emit();
+
+      expect(play).not.toHaveBeenCalled();
+      jukebox.destroy();
+    });
+
+    it('cuts the jingle as the engine is let go', () => {
+      const jukebox = playingTown();
+      jukebox.playJingle('fanfare');
+      const jingle = soundingPlayer();
+      const stop = vi.mocked(AudioPlayer.prototype.stop);
+      stop.mockClear();
+
+      engineOf(jukebox).dispose();
+
+      expect(stop.mock.instances).toContain(jingle);
+      jukebox.destroy();
     });
   });
 });

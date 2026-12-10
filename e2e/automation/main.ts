@@ -18,6 +18,7 @@ import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
+import { setTableBgmSetting } from '@axe/domain/tabletop/table-bgm';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { decodeVnEmote } from '@axe/domain/visual-novel/vn-emote';
@@ -118,7 +119,12 @@ window.__automationTest = {
       piece.location = { name: 'concealed', x: 50 * (index + 1), y: 50 };
       images.push(stored.identifier);
     }
-    return images;
+    const audio = await AudioStorage.instance.addAsync(
+      new File(['ID3 archive test music'], 'archive.mp3', { type: 'audio/mpeg' })
+    );
+    if (!audio) throw new Error('Test sound was not stored.');
+    setTableBgmSetting(TableSelecter.instance.viewTable!, audio.identifier);
+    return { images, bgm: audio.identifier };
   },
   pieceNamed(name: string) {
     const found = ObjectStore.instance.getObjects(GameCharacter).find((piece) => piece.name === name);
@@ -188,7 +194,7 @@ declare global {
       prepare(role: PeerRole): void;
       seed(): { pieceId: string; hiddenId: string; tabId: string };
       snapshot(): void;
-      seedArchive(): Promise<string[]>;
+      seedArchive(): Promise<{ images: string[]; bgm: string }>;
       pieceNamed(name: string): { identifier: string; owner: string; place: string } | null;
       position(id: string): unknown;
       messages(id: string): string[];
