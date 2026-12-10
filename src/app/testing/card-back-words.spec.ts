@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { posix } from 'node:path';
 
-/** Every source file and template of the app, specs left out. */
+/** The slash-separated path of every source file and template of the app, specs left out. */
 function sourcesIn(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
-    const path = join(directory, entry);
+    const path = posix.join(directory, entry);
     if (statSync(path).isDirectory()) return sourcesIn(path);
     return (path.endsWith('.ts') || path.endsWith('.html')) && !path.endsWith('.spec.ts') ? [path] : [];
   });
@@ -50,7 +50,7 @@ const BACK_PLACES: Readonly<Record<string, BackPlace>> = {
  */
 function cardBackReaders(): string[] {
   return sourcesIn('src/app')
-    .filter((path) => !path.includes('coin') && path !== join('src/app/domain/card/card.ts'))
+    .filter((path) => !path.includes('coin') && path !== 'src/app/domain/card/card.ts')
     .filter((path) => /\b(backImage|laidImage)\b/.test(readFileSync(path, 'utf8')))
     .sort();
 }
