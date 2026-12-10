@@ -25,14 +25,17 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 describe('LocalFiles', () => {
   let base: string;
   let root: string;
+  let elsewhere: string;
   let files: LocalFiles;
 
   beforeEach(() => {
     base = mkdtempSync(join(tmpdir(), 'axe-mcp-files-'));
     root = join(base, 'kept');
+    elsewhere = join(base, 'elsewhere');
     mkdirSync(join(root, 'art'), { recursive: true });
+    mkdirSync(elsewhere);
     writeFileSync(join(root, 'art', 'goblin.png'), Buffer.from([1, 2, 3]));
-    writeFileSync(join(base, 'secret.txt'), 'not for the AI');
+    writeFileSync(join(elsewhere, 'secret.txt'), 'not for the AI');
     files = new LocalFiles(root);
   });
 
@@ -42,13 +45,18 @@ describe('LocalFiles', () => {
     expect(await files.read('art/goblin.png')).toEqual({ name: 'goblin.png', type: 'image/png', base64: 'AQID' });
   });
 
-  it('refuses a path, or a link, that leads out of the folder', async () => {
-    symlinkSync(join(base, 'secret.txt'), join(root, 'link.txt'));
-
-    await expect(files.read('../secret.txt')).rejects.toThrow(/outside/);
-    await expect(files.read(join(base, 'secret.txt'))).rejects.toThrow(/outside/);
-    await expect(files.read('link.txt')).rejects.toThrow(/outside/);
+  it('refuses a path that leads out of the folder', async () => {
+    await expect(files.read('../elsewhere/secret.txt')).rejects.toThrow(/outside/);
+    await expect(files.read(join(elsewhere, 'secret.txt'))).rejects.toThrow(/outside/);
     await expect(files.write('../written.zip', { name: 'a', type: 'b', base64: 'AQID' })).rejects.toThrow(/outside/);
+  });
+
+  it('refuses a link that leads out of the folder', async () => {
+    // Windows can create junctions without the permissions a symbolic link requires.
+    symlinkSync(elsewhere, join(root, 'link'), process.platform === 'win32' ? 'junction' : 'dir');
+
+    await expect(files.read('link/secret.txt')).rejects.toThrow(/outside/);
+    await expect(files.write('link/written.zip', { name: 'a', type: 'b', base64: 'AQID' })).rejects.toThrow(/outside/);
   });
 
   it('writes a new file inside the folder, and none over one already there', async () => {
