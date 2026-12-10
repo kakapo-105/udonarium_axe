@@ -149,15 +149,13 @@ describe('AgentChatTools check_chat', () => {
 
   it('says, rolls and changes nothing, and shows nobody the seat typing', async () => {
     holdRoomSettings();
+    // Let the fixture's local object-change batch finish before observing the check.
     await delay();
     const sendLine = vi.spyOn(TestBed.inject(ChatSendService), 'send');
+    // Watch new sends as they are queued and direct local dispatches as they are emitted.
+    // Queued fixture updates can still loop back through receiveEvents, which uses emitEach.
     const sendOut = vi.spyOn(Network.instance, 'send');
-    const heard: string[] = [];
-    const stopHearing = networkMessage$.subscribe((message) => {
-      const about = message.data as { aliasName?: string; identifier?: string } | null;
-      if (about?.identifier === PeerCursor.myCursor.identifier) return;
-      heard.push(`${message.eventName} ${about?.aliasName ?? ''} ${about?.identifier ?? ''}`.trim());
-    });
+    const dispatchLocally = vi.spyOn(networkMessage$, 'emit');
     const rolled: string[] = [];
     const stopRolls = diceRolled$.subscribe(({ sourceMessageIdentifier }) => rolled.push(sourceMessageIdentifier));
     const added: string[] = [];
@@ -175,7 +173,7 @@ describe('AgentChatTools check_chat', () => {
       expect(checked.findings).toBeDefined();
       expect(sendLine).not.toHaveBeenCalled();
       expect(sendOut).not.toHaveBeenCalled();
-      expect(heard).toEqual([]);
+      expect(dispatchLocally).not.toHaveBeenCalled();
       expect(rolled).toEqual([]);
       expect(added).toEqual([]);
       expect(written).toEqual([]);
@@ -183,7 +181,6 @@ describe('AgentChatTools check_chat', () => {
       expect(stamina.currentValue).toBe(10);
       expect(goblin.buffs.list()).toEqual([]);
     } finally {
-      stopHearing();
       stopRolls();
       stopLines();
       stopWrites();
