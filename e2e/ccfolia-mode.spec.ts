@@ -155,7 +155,12 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await takeRole(page, '見学');
   await openFabMenu(page);
   await expect(page.getByTestId('fab-ai-link')).toHaveCount(0);
-  await expect(page.getByTestId('fab-entry-gameResources')).toHaveCount(0);
+  await page.getByTestId('fab-entry-gameResources').click();
+  const resources = page.getByTestId('fab-submenu-gameResources');
+  await expect(resources.getByTestId('fab-entry-minigames')).toBeVisible();
+  for (const key of ['inventory', 'characterRoster', 'statusAilment', 'handOverview', 'diceTableSetting']) {
+    await expect(resources.getByTestId('fab-entry-' + key)).toHaveCount(0);
+  }
   await expect(page.getByTestId('fab-entry-media')).toHaveCount(0);
 
   await takeRole(page, 'GM');
