@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { becomeGm, closePanels, idleOnCanvas, openPanel, waitAppReady } from '../helpers';
+import { becomeGm, closeFabMenu, closePanels, idleOnCanvas, openPanel, waitAppReady } from '../helpers';
 import { solidPng } from '../png-helpers';
 
 /**
@@ -43,6 +43,7 @@ test.describe('the sky over a table drawn on a canvas', () => {
     await waitAppReady(page);
     await becomeGm(page);
     await closePanels(page);
+    await closeFabMenu(page);
     await idleOnCanvas(page);
     expect(await skyShown(page)).toBe(false);
     const viewport = page.viewportSize()!;
@@ -52,6 +53,7 @@ test.describe('the sky over a table drawn on a canvas', () => {
     await openPanel(page, 'テーブル設定');
     await page.getByTestId('table-sky-kind').selectOption('clock');
     await closePanels(page);
+    await closeFabMenu(page);
 
     await expect.poll(() => skyShown(page)).toBe(true);
     await idleOnCanvas(page);
