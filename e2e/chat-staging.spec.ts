@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { closeFabMenu, say, waitAppReady } from './helpers';
+import { becomeGm, closeFabMenu, say, waitAppReady } from './helpers';
 
 test.describe('staging a line from the chat input', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
+    // Take the GM seat to speak as the unowned sample monster in the fork's offline room.
+    await becomeGm(page);
     await closeFabMenu(page);
   });
 
