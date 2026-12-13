@@ -4,6 +4,7 @@ import {
   becomeGm,
   chatInput,
   closeFabMenu,
+  connectionPanel,
   dragDockEdge,
   openPanel,
   openTableContextMenu,
@@ -33,6 +34,7 @@ test.describe('visual novel mode', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('ui-lang', 'ja'));
     await waitAppReady(page);
+    await connectionPanel(page);
     await openPanel(page, 'ノベルモード');
     await expect(page.locator('visual-novel-overlay')).toBeVisible();
   });
@@ -53,7 +55,7 @@ test.describe('visual novel mode', () => {
     await page.mouse.move(x, y, { steps: 4 });
     await expect(page.getByTestId('panel-dock-band')).toBeVisible();
     await page.mouse.up();
-    await expect(frame.getByTestId('panel-undock')).toBeVisible();
+    await expect(frame.getByTestId('docked-tool-head')).toBeVisible();
 
     await chatInput(chat).fill('ドックからノベルモードへ');
     await chat.getByTestId('chat-input-send').click();

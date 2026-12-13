@@ -25,6 +25,7 @@ import { createDefaultStatusAilments } from '@axe/domain/character/builtin-statu
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DEFAULT_CHAT_TABS } from '@axe/domain/chat/constants';
+import { CHOHAN_TABLE_IDENTIFIER, ChohanTable } from '@axe/domain/chohan/chohan-table';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { MarkDown } from '@axe/domain/data/mark-down';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
@@ -42,6 +43,7 @@ import { Config } from '@axe/domain/peer/config';
 import { DEFAULT_CURSOR_IMAGE_IDENTIFIER, DEFAULT_CURSOR_NAME, PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { normalizePeerRole } from '@axe/domain/peer/peer-role';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
+import { SICBO_TABLE_IDENTIFIER, SicboTable } from '@axe/domain/sicbo/sicbo-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { VN_STAGE_IDENTIFIER, VnStage } from '@axe/domain/visual-novel/vn-stage';
@@ -177,6 +179,12 @@ export class AppInitializationService {
 
     const alarm = new Alarm('Alarm');
     alarm.initialize();
+
+    const chohan = new ChohanTable(CHOHAN_TABLE_IDENTIFIER);
+    chohan.initialize();
+
+    const sicbo = new SicboTable(SICBO_TABLE_IDENTIFIER);
+    sicbo.initialize();
 
     const reloadCheck = new ReloadCheck('ReloadCheck');
     reloadCheck.initialize();

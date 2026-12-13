@@ -1,6 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 
-import { MENU_GROUP_OF, pointerOff, waitAppReady } from '../helpers';
+import { type FabGroup, MENU_GROUP_OF, pointerOff, waitAppReady } from '../helpers';
 
 export { becomeGm, closePanels } from '../helpers';
 
@@ -58,6 +58,7 @@ export async function prepare(page: Page) {
   await expect(page.locator('#app-loading')).toHaveCount(0, { timeout: 30_000 });
   await page.addStyleTag({ content: NO_RESTORE_OFFER });
   await page.addStyleTag({ content: NO_TRANSITIONS });
+  await page.addStyleTag({ content: NO_MESSAGE_TIMES });
 }
 
 /**
@@ -80,6 +81,13 @@ async function drawWhileClockHeld(page: Page) {
 const NO_RESTORE_OFFER = 'room-restore-banner { display: none !important; }';
 
 /**
+ * Keeps the time a chat message was sent off the shots, leaving the room it takes. What the room
+ * says as it opens is sent before the shots hold the clock, so it is stamped with the day the run
+ * is made.
+ */
+const NO_MESSAGE_TIMES = '.msg-timestamp { visibility: hidden !important; }';
+
+/**
  * Has every change of style take effect at once on a table drawn on a canvas. The canvas draws a
  * piece the page lays out from a picture of it taken as the page lays it out, and a transition runs
  * on real time, so a picture taken partway through one would catch it at a different stage each run.
@@ -95,6 +103,50 @@ export async function reseedRandom(page: Page, seed = 0x2f6e2b1) {
   await page.evaluate((next) => {
     (window as unknown as { reseedRandom(seed: number): void }).reseedRandom(next);
   }, seed);
+}
+
+/**
+ * Presses a button with the browser's source of chance, the one a game of chance throws its dice
+ * from, giving these bytes for that press alone.
+ */
+export async function pressWithChance(page: Page, button: Locator, bytes: readonly number[]) {
+  await page.evaluate((given) => {
+    const real = crypto.getRandomValues.bind(crypto);
+    Object.assign(window, { realRandomValues: real });
+    crypto.getRandomValues = (<T extends ArrayBufferView | null>(array: T): T => {
+      if (array instanceof Uint8Array) given.forEach((byte, i) => (array[i] = byte));
+      return array;
+    }) as typeof crypto.getRandomValues;
+  }, bytes);
+  await button.click();
+  await page.evaluate(() => {
+    crypto.getRandomValues = (
+      window as unknown as { realRandomValues: typeof crypto.getRandomValues }
+    ).realRandomValues;
+  });
+}
+
+/**
+ * Waits until a minigame's scene has drawn and its picture holds from one look to the next, which is
+ * when what it plays has come to rest. The canvas is not read: the scene keeps nothing of a frame once
+ * it has been shown.
+ */
+export async function sceneAtRest(page: Page, stage: Locator) {
+  let last: Buffer | null = null;
+  await expect
+    .poll(
+      async () => {
+        if ((await stage.getAttribute('data-drawn')) !== 'true') return false;
+        const box = await stage.boundingBox();
+        if (!box) return false;
+        const shot = await page.screenshot({ clip: box });
+        const still = last !== null && shot.equals(last);
+        last = shot;
+        return still;
+      },
+      { timeout: 45_000, intervals: [500] }
+    )
+    .toBe(true);
 }
 
 /**
@@ -171,6 +223,27 @@ export async function settleLazy(page: Page, arrived: Locator) {
       { timeout: 20_000, intervals: [100] }
     )
     .toBe(true);
+}
+
+/**
+ * Opens a small menu of the menu's drawer with the clock held, opening the drawer first where taking
+ * a seat or anything else has shut it: the page draws only as the clock is run, so each press is
+ * followed by a little of it. Returns the small menu.
+ */
+export async function openMenuGroup(page: Page, group: FabGroup): Promise<Locator> {
+  const toggle = page.getByTestId('fab-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+    await toggle.click();
+    await settle(page);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
+  const menu = page.getByTestId(`fab-submenu-${group}`);
+  if (!(await menu.isVisible())) {
+    await page.getByTestId(`fab-entry-${group}`).click();
+    await settle(page);
+  }
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
 export async function rightClickTable(page: Page, position: { x: number; y: number }): Promise<Locator> {
@@ -392,6 +465,8 @@ export interface SnapOptions {
   animationAt?: number;
   /** How long a picture may take to settle; a large 3D board rasterised in software takes seconds per shot. */
   timeout?: number;
+  /** The part of the page shot, for a scene that is all the shot is about, as a panel's own picture. */
+  clip?: { x: number; y: number; width: number; height: number };
 }
 
 export async function snap(page: Page, name: string, options: SnapOptions = {}) {

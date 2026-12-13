@@ -115,6 +115,18 @@ export class PeerCursor extends GameObject {
    */
   @SyncVar() doorLockProtocol = '';
 
+  /**
+   * This seat's bet at the chō-han table, as `writeBet` writes it; empty while it has none. Kept here so
+   * every seat writes only its own.
+   */
+  @SyncVar() chohanBet = '';
+
+  /**
+   * This seat's bet at the sic bo table, as `writeBet` writes it; empty while it has none. Kept here so
+   * every seat writes only its own.
+   */
+  @SyncVar() sicboBets = '';
+
   @SyncVar() voteAnswer = -1; // the index of the option chosen in the vote; -2 for an abstention
   @SyncVar() voteId = -1; // the ID of the vote answered
 

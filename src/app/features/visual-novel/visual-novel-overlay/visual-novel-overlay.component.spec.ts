@@ -11,6 +11,7 @@ import { By } from '@angular/platform-browser';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { NO_SYSTEM_AVATAR, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -40,7 +41,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
-import { tableRangeOf } from '@axe/domain/ui/panel-dock';
+import { DOCK_ISLAND_GAP_PX, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { leftOfSlot, VN_STAGE_SLOT_COUNT } from '@axe/domain/visual-novel/vn-stage-cast';
 import { chatStreamPanelName } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { VisualNovelOverlayComponent } from '@axe/features/visual-novel/visual-novel-overlay/visual-novel-overlay.component';
@@ -634,8 +635,8 @@ describe('VisualNovelOverlayComponent', () => {
 
     it('keeps clear of what stands at the edges of the screen, the menu down the left among them, wherever the balloon is put', () => {
       standAtEdge(new DOMRect(12, 70, 56, 540));
-      standAtEdge(new DOMRect(300, 8, 400, 44));
-      standAtEdge(new DOMRect(200, window.innerHeight - 95, 600, 83));
+      standAtEdge(new DOMRect(60, 8, 640, 44));
+      standAtEdge(new DOMRect(60, window.innerHeight - 95, 640, 83));
 
       for (const place of ['portrait', 'fixed'] as const) {
         TestBed.inject(VisualNovelSettingsService).setBalloonPlace(place);
@@ -648,6 +649,33 @@ describe('VisualNovelOverlayComponent', () => {
         expect(room('bottom')).toBe('103px');
         fixture.destroy();
       }
+    });
+
+    it('leaves the height over the balloon whole beside a widget in a far corner, and keeps under one over it', () => {
+      const corner = { left: window.innerWidth - 300, top: 62, width: 290, height: 99 };
+      standAtEdge(new DOMRect(corner.left, corner.top, corner.width, corner.height));
+
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+      expect(room('top')).toBe(`${window.innerHeight - 8}px`);
+      expect(room('right')).toBe(`${window.innerWidth - 8}px`);
+      fixture.destroy();
+
+      addMessage('こんにちは', 'ボブ', addImage(), VN_STAGE_SLOT_COUNT - 1);
+      createComponent();
+      expect(room('top')).toBe(`${window.innerHeight - (corner.top + corner.height + 8)}px`);
+    });
+
+    it('keeps under what stands over any part of the balloon’s width, slid along into its room', () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.dataset['testid'] === 'vn-balloon' ? 400 : 0;
+      });
+      standAtEdge(new DOMRect(380, 8, 100, 44));
+
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(room('top')).toBe(`${window.innerHeight - 60}px`);
     });
 
     it('follows the menu brought out once the balloon is up, as the menu is drawn', () => {
@@ -690,8 +718,9 @@ describe('VisualNovelOverlayComponent', () => {
       addMessage('こんにちは', 'アリス', addImage(), 0);
       createComponent();
 
+      const gaps = 4 * DOCK_ISLAND_GAP_PX;
       expect(room('left')).toBe('8px');
-      expect(room('right')).toBe(`${screen.width - 300 - 240 - 8}px`);
+      expect(room('right')).toBe(`${screen.width - 300 - 240 - gaps - 8}px`);
     });
 
     it('keeps between the bands docked at the top and the bottom, counted up from the foot of the stage', () => {
@@ -702,8 +731,9 @@ describe('VisualNovelOverlayComponent', () => {
       addMessage('こんにちは', 'アリス', addImage(), 0);
       createComponent();
 
+      const gaps = 4 * DOCK_ISLAND_GAP_PX;
       expect(room('bottom')).toBe('8px');
-      expect(room('top')).toBe(`${screen.height - 150 - 200 - 8}px`);
+      expect(room('top')).toBe(`${screen.height - 150 - 200 - gaps - 8}px`);
     });
 
     it('takes in the bars novel mode itself stands at the edges of the screen, its line to type in among them', () => {
@@ -1330,13 +1360,23 @@ describe('VisualNovelOverlayComponent', () => {
     expect(component.portraitEmoteClass()).toBe('animate-vn-tremble');
   });
 
-  it('gives a line without one the plain shape and the usual entrance', () => {
+  it('gives a line without one the plain shape, the usual entrance and the hop', () => {
     addMessage('こんにちは');
     createComponent();
     expect(component.bubbleBoxClass()).toContain('vn-bubble-normal');
     expect(component.bubbleEnterClass()).toBe('vn-enter-normal');
     expect(component.bubbleAnimationClass()).toBe('');
+    expect(component.portraitEmoteClass()).toBe('animate-vn-hop');
+  });
+
+  it('leaves the speaker still on a line without a motion where the reader has the hop off', () => {
+    const prefs = TestBed.inject(ChatPreferencesService);
+    prefs.setPortraitHop(false);
+    addMessage('こんにちは');
+    createComponent();
     expect(component.portraitEmoteClass()).toBe('');
+    prefs.setPortraitHop(true);
+    TestBed.tick();
   });
 
   it('gives a shout the hard entrance and the spikes behind it', () => {

@@ -5,6 +5,7 @@ import { StartRoomService } from '@axe/application/file/start-room.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -19,6 +20,7 @@ import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
+import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService, MotionSetting } from '@axe/application/ui/motion.service';
@@ -47,13 +49,16 @@ import {
   menuCommandOf,
   MenuCustomName,
   MenuCycleName,
+  MenuMark,
+  menuMarkOf,
   MenuSeat,
   MenuToggleName,
   SMALL_SCREEN_ABSENT,
 } from '@axe/domain/ui/menu-command';
 import { isMenuGroup, MenuLayout, MenuNode } from '@axe/domain/ui/menu-layout';
+import { roomPanelNamed } from '@axe/domain/ui/room-panel';
 import { nextViewMode, viewModeIcon, viewModeLabelKey } from '@axe/domain/ui/view-mode';
-import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { type PanelPressWay, RoomPanelService } from '@axe/features/panels/room-panel.service';
 import type { Table3dQualitySetting } from '@axe/infrastructure/table-3d/table-3d-quality';
 
 const THEME_ICONS: Readonly<Record<Theme, string>> = {
@@ -106,11 +111,17 @@ export interface MenuEntryView {
   /** Written in place of the mark, for the language. */
   text: string | null;
   lit: boolean | null;
+  /** How the button shows what pressing it leaves standing, the same on every menu (see `MenuMark`). */
+  mark: MenuMark;
+  /** Whether what the mark stands for stands now: the panel it opens, the switch on, the tool in hand. */
+  markOn: boolean;
   /** Whether it is drawn faintly, which a switch over the table is while it stands off. */
   dim: boolean;
   disabled: boolean;
   /** What it draws instead of a button, where it draws its own thing. */
   custom: MenuCustomName | null;
+  /** Whether something waits behind it for this reader, which a dot in its corner marks (see `noticeOf`). */
+  notice: boolean;
 }
 
 /** One small menu of a menu, with whatever of it this seat is offered. */
@@ -125,6 +136,8 @@ export interface MenuGroupView {
   /** What somebody called it, which is written instead of the key when it is there. */
   label: string | null;
   entries: readonly MenuEntryView[];
+  /** Whether anything in it waits for this reader, so that the dot shows on the closed menu too. */
+  notice: boolean;
 }
 
 export type MenuNodeView = MenuEntryView | MenuGroupView;
@@ -137,6 +150,7 @@ export function isMenuGroupView(node: MenuNodeView): node is MenuGroupView {
 @Injectable({ providedIn: 'root' })
 export class MenuCommandService {
   private readonly roomPanels = inject(RoomPanelService);
+  private readonly minigameView = inject(MinigameViewService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
   private readonly tabletop = inject(TabletopService);
@@ -172,6 +186,7 @@ export class MenuCommandService {
   private readonly ruler = inject(RulerService);
   private readonly topDownLook = inject(TopDownLookService);
   private readonly dense = inject(DenseLayoutService);
+  private readonly docking = inject(DockingChoiceService);
 
   private readonly roomFiles = inject(RoomFilesService);
   private filePicker: (() => void) | null = null;
@@ -212,6 +227,7 @@ export class MenuCommandService {
           labelKey: node.labelKey ?? '',
           label: node.label ?? null,
           entries,
+          notice: entries.some((entry) => entry.notice),
         });
         continue;
       }
@@ -247,9 +263,12 @@ export class MenuCommandService {
       prefixKey: node.label ? null : this.prefixKeyOf(command),
       text: this.textOf(command),
       lit: this.litOf(command),
+      mark: menuMarkOf(command),
+      markOn: this.markOnOf(command),
       dim: command.dims === true && this.litOf(command) === false,
       disabled: this.disabledOf(command),
       custom: command.action.kind === 'custom' ? command.action.custom : null,
+      notice: this.noticeOf(command),
     };
   }
 
@@ -339,6 +358,8 @@ export class MenuCommandService {
           return this.overlay.speech() ? 'chat_bubble' : 'speaker_notes_off';
         case 'denseLayout':
           return this.dense.chosen() ? 'density_small' : 'density_medium';
+        case 'docking':
+          return this.docking.chosen() ? 'view_sidebar' : 'web_asset_off';
         default:
           return command.icon;
       }
@@ -396,6 +417,8 @@ export class MenuCommandService {
           return this.turnFocus.followsGathering() ? 'feature.turnFocus.gatherOn' : 'feature.turnFocus.gatherOff';
         case 'denseLayout':
           return this.dense.chosen() ? 'app.fab.denseOn' : 'app.fab.denseOff';
+        case 'docking':
+          return this.docking.chosen() ? 'app.fab.dockingOn' : 'app.fab.dockingOff';
         default:
           return command.labelKey;
       }
@@ -403,11 +426,27 @@ export class MenuCommandService {
     return command.labelKey;
   }
 
-  /** The name written out, for the places that show text rather than a translation key. */
-  labelOf(command: MenuCommand): string {
-    const prefix = this.prefixKeyOf(command);
-    if (prefix) return `${this.t(prefix)}: ${this.t(this.labelKeyOf(command))}`;
-    return this.t(this.labelKeyOf(command));
+  /**
+   * What an entry is told by, on every menu: a name somebody gave it, or the command's own with a
+   * word in front where the name alone would not say what it is, and a tool in hand said to be in use
+   * after it (see `MenuMark`).
+   */
+  entryLabel(entry: MenuEntryView): string {
+    const name = entry.label ?? this.t(entry.labelKey);
+    return this.saidInUse(!entry.label && entry.prefixKey ? `${this.t(entry.prefixKey)}: ${name}` : name, entry);
+  }
+
+  /**
+   * A name a command is told by somewhere it is not an entry of a menu, as a slot of the hotbar,
+   * with a tool in hand said to be in use after it as the menus say it (see `entryLabel`).
+   */
+  markedLabel(command: MenuCommand, label: string): string {
+    return this.saidInUse(label, { mark: menuMarkOf(command), markOn: this.markOnOf(command) });
+  }
+
+  /** A name with a tool its mark stands for said to be in use after it, while it is in hand. */
+  private saidInUse(label: string, { mark, markOn }: Pick<MenuEntryView, 'mark' | 'markOn'>): string {
+    return mark === 'tool' && markOn ? this.t('common.menuMark.inUseLabel', { label }) : label;
   }
 
   /** What is written in place of a mark, for the language, which has none. */
@@ -415,6 +454,29 @@ export class MenuCommandService {
     const action = command.action;
     if (action.kind === 'cycle' && action.cycle === 'language') return this.language.currentLang().toUpperCase();
     return null;
+  }
+
+  /**
+   * Whether what the button of a command marks stands now (see `MenuMark`): a panel it opens standing
+   * by its name, a switch on or a tool in hand. A command that draws its own button tells its own.
+   */
+  markOnOf(command: MenuCommand): boolean {
+    const action = command.action;
+    if (action.kind === 'panel') return this.roomPanels.isStanding(action.panel);
+    return this.litOf(command) === true;
+  }
+
+  /**
+   * Whether something waits behind a command for this reader: a round open at one of the minigames
+   * that they may bet on and have not, while the minigames panel is not open; at the game a command
+   * opens the panel on, where it opens on one. Nothing is put over the table for it.
+   */
+  noticeOf(command: MenuCommand): boolean {
+    const action = command.action;
+    if (action.kind !== 'panel') return false;
+    const asked = roomPanelNamed(action.panel);
+    if (asked.panel !== 'minigames' || this.roomPanels.isStanding('minigames')) return false;
+    return asked.part ? this.minigameView.awaitsBet(asked.part) : this.minigameView.anyAwaitsBet();
   }
 
   /** Whether a switch stands on, or null for what has no off. */
@@ -459,6 +521,8 @@ export class MenuCommandService {
         return this.topDownLook.chosen().labelsBelow;
       case 'denseLayout':
         return this.dense.chosen();
+      case 'docking':
+        return this.docking.chosen();
       case 'widgetPlToolbar':
         return this.widgets.plToolbar();
       case 'widgetGmToolbar':
@@ -482,6 +546,16 @@ export class MenuCommandService {
     }
   }
 
+  /**
+   * Whether the command opens a panel that may stand several at a time, so that it can be asked to
+   * open one more (see `run`); not one that opens one more at every press already.
+   */
+  opensAnother(command: MenuCommand): boolean {
+    if (command.action.kind !== 'panel') return false;
+    const panel = command.action.panel;
+    return this.roomPanels.mayOpenAnother(panel) && !this.roomPanels.opensAnotherAtPress(panel);
+  }
+
   /** Whether the command cannot be pressed just now. */
   disabledOf(command: MenuCommand): boolean {
     const action = command.action;
@@ -499,10 +573,13 @@ export class MenuCommandService {
     return false;
   }
 
-  /** What the first-person entry is called, by whether there is a view to leave or a piece to take one from. */
+  /**
+   * What the first-person entry is called: its own name while the view is taken up, the tool's mark
+   * saying it is in use, and otherwise by whether there is a piece to take a view from.
+   */
   private firstPersonLabelKey(): string {
     if (this.firstPerson.forced()) return 'app.fab.firstPersonShared';
-    if (this.firstPerson.showing()) return 'app.fab.firstPersonExit';
+    if (this.firstPerson.showing()) return 'app.fab.firstPersonEnter';
     const seats = this.firstPerson.seats().length;
     if (seats < 1) return 'app.fab.firstPersonNoSeat';
     return seats > 1 ? 'app.fab.firstPersonChoose' : 'app.fab.firstPersonEnter';
@@ -533,31 +610,34 @@ export class MenuCommandService {
   }
 
   /**
-   * Does what the command is for.
+   * Does what the command is for. A command that opens a panel presses the panel's button (see
+   * `RoomPanelService.press`): opens it, brings it forward or closes it, or opens one more as `way`
+   * asks.
    *
    * The role is asked again here rather than trusted from whoever drew the button, since an
    * arrangement is stored on the screen it belongs to and a stored name proves nothing. Whatever
    * runs puts the guide to the buttons away, since it was read to find what to press, bar the one
    * that brings it out.
    */
-  run(command: MenuCommand): MenuRunResult {
+  run(command: MenuCommand, way: PanelPressWay = {}): MenuRunResult {
+    // The room mode narrows the menu; callers of the command still use its normal permissions.
     if (!isMenuCommandOffered(command, this.seat())) return 'notOffered';
     if (!this.isAvailable(command)) return 'unavailable';
 
     const action = command.action;
     if (action.kind !== 'act' || action.act !== 'buttonGuide') this.buttonGuide.hide();
-    const result = this.carryOut(command);
+    const result = this.carryOut(command, way);
     // What was used last is offered again at the top of the menu: what opens or does something,
     // not a setting of this seat's that is pressed in turn through its choices.
     if (result === 'done' && !command.stays) this.recent.note(command.key);
     return result;
   }
 
-  private carryOut(command: MenuCommand): MenuRunResult {
+  private carryOut(command: MenuCommand, way: PanelPressWay): MenuRunResult {
     const action = command.action;
     switch (action.kind) {
       case 'panel':
-        this.roomPanels.open(action.panel);
+        this.roomPanels.press(action.panel, way);
         return 'done';
       case 'toggle':
         this.toggle(action.toggle);
@@ -629,6 +709,9 @@ export class MenuCommandService {
         return;
       case 'denseLayout':
         this.dense.toggle();
+        return;
+      case 'docking':
+        this.docking.toggle();
         return;
       case 'widgetPlToolbar':
         this.widgets.togglePlToolbar();

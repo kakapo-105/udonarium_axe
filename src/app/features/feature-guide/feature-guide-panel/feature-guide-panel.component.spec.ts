@@ -107,7 +107,7 @@ describe('FeatureGuidePanelComponent', () => {
     expect(cardOf('mapEditor').querySelector('[data-testid="feature-guide-place"]')?.textContent).toContain(
       'テーブル関連'
     );
-    expect(cardOf('roomSnapshot').querySelector('[data-testid="feature-guide-unplaced"]')).toBeTruthy();
+    expect(cardOf('topDownLook').querySelector('[data-testid="feature-guide-unplaced"]')).toBeTruthy();
   });
 
   it('lights the place this screen keeps an entry, when the way to it is pressed', async () => {

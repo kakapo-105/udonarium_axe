@@ -1,23 +1,36 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, openPanel, openPanelFrom, openSeatDisplay, panelAtRest, waitAppReady } from './helpers';
+import {
+  closeFabMenu,
+  openPanel,
+  openPanelFrom,
+  openSeatDisplay,
+  panelAtRest,
+  putConnectionPanelAway,
+  waitAppReady,
+} from './helpers';
 
 /** The frame of the panel a component stands in. */
 function frameOf(page: Page, selector: string): Locator {
   return page.locator('ui-panel', { has: page.locator(selector) }).getByTestId('ui-panel');
 }
 
+/** How far in from the right edge of the screen the panel of the arrangements is carried, short of docking it there. */
+const EDGE_KEPT_PX = 24;
+
 /**
- * Opens the panel the arrangements are kept from, and carries it off to the right: it opens over
- * the bars of the panels opened before it, which the test goes on to take hold of.
+ * Opens the panel the arrangements are kept from, and carries it over to the right, short of the
+ * edge it would be docked at: it may open over the bars of the panels opened before it, which the
+ * test goes on to take hold of.
  */
 async function openLayouts(page: Page): Promise<Locator> {
   const display = await openSeatDisplay(page);
   await openPanelFrom(page, display.getByTestId('fab-panel-layouts'));
   await closeFabMenu(page);
   const frame = frameOf(page, 'panel-layout-panel');
-  await boxOf(frame);
-  await dragBy(page, frame, { x: 640, y: 40 });
+  const opened = await boxOf(frame);
+  const right = page.viewportSize()!.width - EDGE_KEPT_PX;
+  await dragBy(page, frame, { x: right - (opened.x + opened.width), y: 40 });
   await boxOf(frame);
   return page.getByTestId('panel-layout-panel');
 }
@@ -40,6 +53,12 @@ async function boxOf(frame: Locator): Promise<{ x: number; y: number; width: num
   return last!;
 }
 
+/** Brings a frame up over the panels opened after it, by a press on its bar near its left edge. */
+async function bringUp(page: Page, frame: Locator): Promise<void> {
+  const bar = (await frame.getByTestId('panel-titlebar').first().boundingBox())!;
+  await page.mouse.click(bar.x + 40, bar.y + bar.height / 2);
+}
+
 /** Carries a frame by its bar, taken near its left edge, clear of the buttons at its right. */
 async function dragBy(page: Page, frame: Locator, by: { x: number; y: number }): Promise<void> {
   const bar = await frame.getByTestId('panel-titlebar').first().boundingBox();
@@ -52,11 +71,7 @@ async function dragBy(page: Page, frame: Locator, by: { x: number; y: number }):
 test.describe('keeping an arrangement of the panels and bringing it back', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
-    // The connection panel opens over the left of the screen, where the bars of the others are.
-    await page
-      .locator('ui-panel', { has: page.locator('peer-menu') })
-      .getByTestId('panel-close')
-      .dispatchEvent('click');
+    await putConnectionPanelAway(page);
     await closeFabMenu(page);
   });
 
@@ -88,6 +103,7 @@ test.describe('keeping an arrangement of the panels and bringing it back', () =>
     await closeFabMenu(page);
     await expect(page.locator('file-storage')).toHaveCount(1);
 
+    await bringUp(page, frameOf(page, 'panel-layout-panel'));
     await row.getByTestId('panel-layout-apply').click();
 
     await expect(page.locator('file-storage')).toHaveCount(0);

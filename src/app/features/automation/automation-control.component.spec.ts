@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
 import { WIDGET_AUTOMATION } from '@axe/application/ui/widget-place';
 import { AutomationControlComponent } from '@axe/features/automation/automation-control.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 
 describe('AutomationControlComponent', () => {
   function create() {
@@ -22,8 +24,11 @@ describe('AutomationControlComponent', () => {
     await fixture.whenStable();
 
     expect(panel.hasAttribute('appdraggable')).toBe(true);
+    const draggable = fixture.debugElement.query(By.directive(DraggableDirective)).injector.get(DraggableDirective);
+    draggable.onstart.emit(new MouseEvent('mousedown'));
     panel.style.left = '40px';
     panel.style.top = '60px';
+    draggable.onend.emit(new MouseEvent('mouseup'));
     fixture.destroy();
 
     expect(TestBed.inject(WidgetLayoutService).spotOf(WIDGET_AUTOMATION)).toEqual({ left: 40, top: 60 });

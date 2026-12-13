@@ -37,6 +37,7 @@ import {
   RoomVolumes,
   writeRoomVolumes,
 } from '@axe/domain/media/room-volumes';
+import { asMinigameLook, DEFAULT_MINIGAME_LOOK, type MinigameLook } from '@axe/domain/minigame/minigame-look';
 import { CONFIG_RULE_ANSWERS, withRuleAnswers, zoneRuleAnswersOf } from '@axe/domain/peer/config-rule-answers';
 import { type PlayLimits, readPlayLimits } from '@axe/domain/peer/play-limits';
 import { allowsDiagonal, asDiagonalMove, DiagonalMove } from '@axe/domain/tabletop/move/diagonal-move';
@@ -142,6 +143,8 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_facingMark') protected _facingMark: string = '';
   @SyncVar('_pieceImageInCell') protected _pieceImageInCell: string = '';
   @SyncVar('_diceStage') private _diceStage: string = '';
+  @SyncVar('_chohanLook') private _chohanLook: string = '';
+  @SyncVar('_chohanItemStakes') private _chohanItemStakes: string = '';
 
   // How the room plays engagement zones, which is the room's own decision rather than a table's.
   @SyncVar('_zoneEnabled') protected _zoneEnabled: string = '';
@@ -179,6 +182,33 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
   set diceStage(stage: DiceStage) {
     this._diceStage = stage === 'off' ? '' : stage;
+  }
+
+  /**
+   * The dressing the table of the room's games of chance wears for whoever has not picked one of their
+   * own.
+   *
+   * The default one unless the game master chose otherwise, so a room saved before there was a table
+   * wears what every room wears. Kept under the name it was given when chō-han was the only game, which
+   * rooms saved since and the versions before still read.
+   */
+  get minigameLook(): MinigameLook {
+    return asMinigameLook(this._chohanLook);
+  }
+  set minigameLook(look: MinigameLook) {
+    this._chohanLook = look === DEFAULT_MINIGAME_LOOK ? '' : look;
+  }
+
+  /**
+   * Whether a bet at any of the room's games of chance may be staked out of a number on a character's
+   * sheet, which it may unless the game master said no; written as `off` when not, and empty otherwise.
+   * Kept under the name it was given when chō-han was the only game.
+   */
+  get minigameItemStakes(): boolean {
+    return this._chohanItemStakes !== 'off';
+  }
+  set minigameItemStakes(allowed: boolean) {
+    this._chohanItemStakes = allowed ? '' : 'off';
   }
 
   /** The game system the room rolls dice with by default; blank reads as the generic `DiceBot`. */

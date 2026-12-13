@@ -203,6 +203,7 @@ describe('AgentChatTools', () => {
   });
 
   it('returns the dice bot’s answer with a line that rolls', async () => {
+    vi.useFakeTimers();
     const stop = diceRolled$.subscribe(() => undefined);
     const pending = call('roll_dice', { command: '2d6+1' });
     await vi.waitFor(() => expect(said()).toHaveLength(1));

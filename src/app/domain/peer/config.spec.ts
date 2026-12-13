@@ -932,6 +932,68 @@ describe('Config', () => {
     });
   });
 
+  describe('the table of the room’s games of chance', () => {
+    const attributesOf = (syncData: unknown) => (syncData as { attributes: Record<string, unknown> }).attributes;
+
+    it('dresses the table in the default way and lets characters be staked until the room says otherwise', () => {
+      expect(Config.instance.minigameLook).toBe('wa');
+      expect(Config.instance.minigameItemStakes).toBe(true);
+    });
+
+    it('keeps what the room chose', () => {
+      Config.instance.minigameLook = 'casino';
+      Config.instance.minigameItemStakes = false;
+
+      expect(Config.instance.minigameLook).toBe('casino');
+      expect(Config.instance.minigameItemStakes).toBe(false);
+    });
+
+    it('writes the defaults as empty, the same as a room that never chose', () => {
+      Config.instance.minigameLook = 'neon';
+      Config.instance.minigameItemStakes = false;
+
+      Config.instance.minigameLook = 'wa';
+      Config.instance.minigameItemStakes = true;
+
+      expect(Config.instance.getAttribute('_chohanLook')).toBe('');
+      expect(Config.instance.getAttribute('_chohanItemStakes')).toBe('');
+    });
+
+    it('reads what a loaded room carries, and takes what it does not know as the default', () => {
+      Config.instance.setAttribute('_chohanLook', 'pirate');
+      Config.instance.setAttribute('_chohanItemStakes', 'off');
+      expect(Config.instance.minigameLook).toBe('pirate');
+      expect(Config.instance.minigameItemStakes).toBe(false);
+
+      Config.instance.setAttribute('_chohanLook', 'moon');
+      expect(Config.instance.minigameLook).toBe('wa');
+    });
+
+    it('falls back to the defaults in a room from an older build, which carries neither attribute', () => {
+      Config.instance.minigameLook = 'court';
+      Config.instance.minigameItemStakes = false;
+
+      Config.instance.removeAttribute('_chohanLook');
+      Config.instance.removeAttribute('_chohanItemStakes');
+
+      expect(Config.instance.minigameLook).toBe('wa');
+      expect(Config.instance.minigameItemStakes).toBe(true);
+    });
+
+    it('keeps the choice when an older peer writes the config back with the attributes it was sent', () => {
+      Config.instance.minigameLook = 'festival';
+      Config.instance.minigameItemStakes = false;
+      const echoed = Config.instance.toContext();
+      attributesOf(echoed.syncData)['_defaultDiceBot'] = 'Cthulhu7th';
+      echoed.majorVersion += 1;
+
+      Config.instance.apply(echoed);
+
+      expect(Config.instance.minigameLook).toBe('festival');
+      expect(Config.instance.minigameItemStakes).toBe(false);
+    });
+  });
+
   describe('system avatar', () => {
     it('starts with no picture of its own', () => {
       expect(Config.instance.systemAvatarIdentifier).toBe('');

@@ -5,14 +5,8 @@ function item(command: string): MenuItem {
   return { id: command, command };
 }
 
-function group(
-  id: string,
-  icon: string,
-  labelKey: string,
-  commands: readonly string[],
-  named: { testId?: string; menuTestId?: string } = {}
-): MenuGroup {
-  return { id, icon, labelKey, items: commands.map(item), ...named };
+function group(id: string, icon: string, labelKey: string, commands: readonly string[]): MenuGroup {
+  return { id, icon, labelKey, items: commands.map(item) };
 }
 
 /**
@@ -20,8 +14,13 @@ function group(
  *
  * Who is here and what is being said come first, then the room, the table's own tools gathered
  * under one entry, what the game is played with, and what is put in front of the table. Saving and
- * loading, the widgets and this seat's display follow, each a small menu of its own, and last of all
- * the guide to everything the app can do and the way to have every button say what it is.
+ * loading, the widgets and this screen's display follow, each a small menu of its own, then the AI,
+ * and last of all the guide to everything the app can do and the way to have every button say what
+ * it is. What came later to a small menu stands after what it has always held, so a hand that knows
+ * the drawer finds everything where it was.
+ *
+ * Every command the drawer can hold is in it once, but for the choices of how a table seen from
+ * straight above is shown, which the tabletop display sets and which no menu comes with.
  */
 const FAB: MenuLayout = {
   nodes: [
@@ -37,6 +36,11 @@ const FAB: MenuLayout = {
       'visualNovel',
       'firstPersonView',
       'ruler',
+      'darkness',
+      'fog',
+      'groundBrush',
+      'objectList',
+      'partyList',
     ]),
     group('gameResources', 'backpack', 'app.fab.gameResources', [
       'inventory',
@@ -46,6 +50,15 @@ const FAB: MenuLayout = {
       'diceTableSetting',
       'handRail',
       'handOverview',
+      'characterGenerator',
+      'ownedCharacters',
+      'npcBar',
+      'targetList',
+      'turnNext',
+      'turnPrev',
+      'releaseOwnership',
+      'myDice',
+      'minigames',
     ]),
     group('media', 'movie', 'app.fab.media', [
       'images',
@@ -56,60 +69,55 @@ const FAB: MenuLayout = {
       'battleCutIn',
       'scenarioText',
     ]),
-    group(
-      'saveLoad',
-      'sd_storage',
-      'app.fab.saveLoad',
-      ['save', 'zipLoad', 'importCharacter', 'startRoomKeep', 'startRoomForget'],
-      {
-        testId: 'fab-save-load',
-        menuTestId: 'save-load',
-      }
-    ),
-    group(
-      'widgets',
-      'widgets',
-      'app.fab.widgets',
-      [
-        'widgetPlToolbar',
-        'widgetGmToolbar',
-        'widgetClock',
-        'widgetGameClock',
-        'widgetCompass',
-        'widgetRecording',
-        'widgetConnectionQuality',
-        'widgetMiniPlayer',
-        'widgetHotbar',
-        'widgetPlaceDock',
-      ],
-      { testId: 'fab-widgets', menuTestId: 'seat-widgets' }
-    ),
-    group(
-      'display',
-      'display_settings',
-      'app.fab.display',
-      [
-        'viewMode',
-        'theme',
-        'skin',
-        'soundSettings',
-        'motion',
-        'turnFocus',
-        'viewGather',
-        'pieceActions',
-        'toolbarFollowsTurn',
-        'renderLite',
-        'tableQuality',
-        'language',
-        'denseLayout',
-        'menuEditor',
-        'panelLayouts',
-        'useMobileLayout',
-      ],
-      { testId: 'fab-display', menuTestId: 'seat-display' }
-    ),
+    group('saveLoad', 'sd_storage', 'app.fab.saveLoad', [
+      'save',
+      'zipLoad',
+      'importCharacter',
+      'startRoomKeep',
+      'startRoomForget',
+      'roomSnapshot',
+      'replay',
+    ]),
+    group('widgets', 'widgets', 'app.fab.widgets', [
+      'widgetPlToolbar',
+      'widgetGmToolbar',
+      'widgetClock',
+      'widgetGameClock',
+      'widgetCompass',
+      'widgetRecording',
+      'widgetConnectionQuality',
+      'widgetMiniPlayer',
+      'widgetHotbar',
+      'widgetPlaceDock',
+    ]),
+    group('display', 'display_settings', 'app.fab.display', [
+      'viewMode',
+      'theme',
+      'skin',
+      'soundSettings',
+      'motion',
+      'turnFocus',
+      'viewGather',
+      'pieceActions',
+      'toolbarFollowsTurn',
+      'renderLite',
+      'tableQuality',
+      'language',
+      'denseLayout',
+      'docking',
+      'menuEditor',
+      'panelLayouts',
+      'useMobileLayout',
+      'nameLabels',
+      'resourceBars',
+      'buffs',
+      'speechBubbles',
+      'buffView',
+      'buffIconSize',
+    ]),
     item('manual'),
     item('aiLink'),
+    item('aiGm'),
     item('featureGuide'),
     item('buttonGuide'),
   ],

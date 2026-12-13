@@ -1,5 +1,12 @@
 import { DEFAULT_MENU_LAYOUTS, defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
-import { MENU_SURFACES, menuCommandFits, menuCommandOf, MenuSurface } from '@axe/domain/ui/menu-command';
+import {
+  MENU_COMMANDS,
+  MENU_SURFACES,
+  type MenuCommand,
+  menuCommandFits,
+  menuCommandOf,
+  MenuSurface,
+} from '@axe/domain/ui/menu-command';
 import {
   encodeMenuLayout,
   isMenuGroup,
@@ -10,6 +17,7 @@ import {
   menuPlaceOf,
   parseMenuLayout,
 } from '@axe/domain/ui/menu-layout';
+import { roomPanelNamed } from '@axe/domain/ui/room-panel';
 
 describe('how a menu is arranged', () => {
   describe('writing it down and reading it back', () => {
@@ -121,7 +129,7 @@ describe('how a menu is arranged', () => {
       }
     });
 
-    it('draws the drawer as it has always been drawn, then the AI link, the guide to the features and the guide to its buttons last', () => {
+    it('draws the drawer as it has always been drawn, the AI after it and the two guides last', () => {
       expect(DEFAULT_MENU_LAYOUTS.fab.nodes.map((node) => node.id)).toEqual([
         'peerMenu',
         'chat',
@@ -134,6 +142,7 @@ describe('how a menu is arranged', () => {
         'display',
         'manual',
         'aiLink',
+        'aiGm',
         'featureGuide',
         'buttonGuide',
       ]);
@@ -141,6 +150,63 @@ describe('how a menu is arranged', () => {
 
     it("offers this fork's user guide from the drawer", () => {
       expect(DEFAULT_MENU_LAYOUTS.fab.nodes.map((node) => node.id)).toContain('manual');
+    });
+
+    it('holds every command the drawer can hold once, but for how a table seen from straight above is shown and each game of the minigames', () => {
+      const placed = menuItemsOf(DEFAULT_MENU_LAYOUTS.fab).map((item) => item.command);
+      const aGame = (command: MenuCommand) =>
+        command.action.kind === 'panel' && roomPanelNamed(command.action.panel).panel === 'minigames';
+      const fitting = MENU_COMMANDS.filter((command) => menuCommandFits(command, 'fab'))
+        .filter((command) => command.key === 'minigames' || !aGame(command))
+        .map((command) => command.key)
+        .filter((key) => !key.startsWith('topDown'));
+
+      expect([...placed].sort()).toEqual([...fitting].sort());
+    });
+
+    it('keeps what each small menu has always held at its head, in the order it held them', () => {
+      const commandsOf = (id: string) =>
+        (DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === id) as MenuGroup).items.map((item) => item.command);
+
+      expect(commandsOf('table').slice(0, 8)).toEqual([
+        'tableSetting',
+        'scene',
+        'mapEditor',
+        'dungeonGenerator',
+        'tabletopDisplay',
+        'visualNovel',
+        'firstPersonView',
+        'ruler',
+      ]);
+      expect(commandsOf('gameResources').slice(0, 7)).toEqual([
+        'inventory',
+        'characterRoster',
+        'buffManager',
+        'statusAilment',
+        'diceTableSetting',
+        'handRail',
+        'handOverview',
+      ]);
+      expect(commandsOf('saveLoad').slice(0, 5)).toEqual([
+        'save',
+        'zipLoad',
+        'importCharacter',
+        'startRoomKeep',
+        'startRoomForget',
+      ]);
+      expect(commandsOf('display').slice(0, 3)).toEqual(['viewMode', 'theme', 'skin']);
+    });
+
+    it('sets what came later in the small menu it belongs to, the switch of docking beside the dense layout', () => {
+      const commandsOf = (id: string) =>
+        (DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === id) as MenuGroup).items.map((item) => item.command);
+
+      expect(commandsOf('table')).toEqual(expect.arrayContaining(['darkness', 'fog', 'objectList', 'partyList']));
+      expect(commandsOf('gameResources')).toEqual(expect.arrayContaining(['characterGenerator', 'npcBar', 'myDice']));
+      expect(commandsOf('saveLoad')).toEqual(expect.arrayContaining(['roomSnapshot', 'replay']));
+      expect(commandsOf('display')).toEqual(expect.arrayContaining(['nameLabels', 'buffView']));
+      const display = commandsOf('display');
+      expect(display[display.indexOf('denseLayout') + 1]).toBe('docking');
     });
 
     it('puts the inventory and then the list of pieces to aim at on both toolbars, next to the lists each already leads with', () => {
@@ -155,35 +221,6 @@ describe('how a menu is arranged', () => {
         'targetList',
       ]);
       expect(commands('plToolbar').slice(0, 3)).toEqual(['ownedCharacters', 'inventory', 'targetList']);
-    });
-
-    it('holds the table tools in the order it held them, the scenes after the settings, then the first-person view and the ruler', () => {
-      const table = DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === 'table') as MenuGroup;
-
-      expect(table.items.map((item) => item.command)).toEqual([
-        'tableSetting',
-        'scene',
-        'mapEditor',
-        'dungeonGenerator',
-        'tabletopDisplay',
-        'visualNovel',
-        'firstPersonView',
-        'ruler',
-      ]);
-    });
-
-    it('holds the list of the characters on the table among the game’s resources, after the inventory, and everyone’s hands after the hand', () => {
-      const resources = DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === 'gameResources') as MenuGroup;
-
-      expect(resources.items.map((item) => item.command)).toEqual([
-        'inventory',
-        'characterRoster',
-        'buffManager',
-        'statusAilment',
-        'diceTableSetting',
-        'handRail',
-        'handOverview',
-      ]);
     });
 
     it('hands out a copy, so arranging one screen does not arrange every screen', () => {

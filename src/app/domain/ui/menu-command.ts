@@ -119,6 +119,7 @@ export const MENU_TOGGLES = [
   'topDownBare',
   'topDownLabelsBelow',
   'denseLayout',
+  'docking',
   'widgetPlToolbar',
   'widgetGmToolbar',
   'widgetClock',
@@ -234,6 +235,27 @@ export interface MenuCommand {
    * Anything that opens something or acts on the room closes the menu behind it.
    */
   stays?: boolean;
+  /**
+   * Whether pressing it takes a tool in hand, worked on the table until it is pressed again, rather
+   * than switching what is shown (see `menuMarkOf`).
+   */
+  tool?: boolean;
+}
+
+/**
+ * How a button shows what pressing it leaves standing, the same on every menu: `panel` for one that
+ * opens a panel, marked under its mark while the panel stands; `switch` for one that turns something
+ * on and off, which always says which it stands at; `tool` for one that takes a tool in hand, framed
+ * and named in use while it is held; `none` for one that does something once, or moves on to its
+ * next choice, which shows nothing it leaves.
+ */
+export type MenuMark = 'panel' | 'switch' | 'tool' | 'none';
+
+/** How the button of a command shows what pressing it leaves standing (see `MenuMark`). */
+export function menuMarkOf(command: MenuCommand): MenuMark {
+  if (command.tool) return 'tool';
+  if (command.action.kind === 'panel') return 'panel';
+  return command.action.kind === 'toggle' ? 'switch' : 'none';
 }
 
 /** The menus away from the chat, which every command but the chat tools may be put on. */
@@ -247,6 +269,7 @@ type CommandOptions = {
   testId?: string;
   dims?: boolean;
   stays?: boolean;
+  tool?: boolean;
 };
 
 function make(
@@ -254,7 +277,7 @@ function make(
   icon: string,
   labelKey: string,
   action: MenuAction,
-  { audience = 'anyone', surfaces = EVERYWHERE, testId, dims, stays }: CommandOptions = {}
+  { audience = 'anyone', surfaces = EVERYWHERE, testId, dims, stays, tool }: CommandOptions = {}
 ): MenuCommand {
   return {
     key,
@@ -266,6 +289,7 @@ function make(
     ...(testId ? { testId } : {}),
     ...(dims ? { dims } : {}),
     ...(stays ? { stays } : {}),
+    ...(tool ? { tool } : {}),
   };
 }
 
@@ -332,6 +356,9 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('aiGm', 'support_agent', 'aiGm', 'feature.aiGm.title', { audience: 'gameMaster', testId: 'fab-ai-gm' }),
   panel('diceTableSetting', 'casino', 'diceTableSetting', 'feature.dice.tableSetting.title'),
   panel('myDice', 'format_paint', 'myDice', 'feature.dice.myDice.title', { audience: 'playing' }),
+  panel('minigames', 'toll', 'minigames', 'feature.minigame.title'),
+  panel('chohan', 'toll', 'chohan', 'feature.chohan.title'),
+  panel('sicbo', 'toll', 'sicbo', 'feature.sicbo.title'),
   panel('images', 'photo_library', 'fileStorage', 'app.fab.images'),
   panel('models', 'view_in_ar', 'modelLibrary', 'app.fab.models'),
   panel('jukebox', 'queue_music', 'jukebox', 'app.fab.jukebox'),
@@ -366,8 +393,9 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'gameMaster',
     testId: 'toolbar-ground-brush',
     dims: true,
+    tool: true,
   }),
-  toggle('ruler', 'straighten', 'app.fab.ruler', { audience: 'playing', testId: 'toolbar-ruler' }),
+  toggle('ruler', 'straighten', 'app.fab.ruler', { audience: 'playing', testId: 'toolbar-ruler', tool: true }),
   toggle('nameLabels', 'label', 'app.fab.namesShown', { testId: 'toolbar-names', dims: true }),
   toggle('resourceBars', 'align_horizontal_left', 'app.fab.resourceBarsShown', {
     testId: 'toolbar-resource-bars',
@@ -396,6 +424,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     dims: true,
   }),
   toggle('denseLayout', 'density_medium', 'app.fab.denseOff', { testId: 'seat-dense-layout', stays: true }),
+  toggle('docking', 'view_sidebar', 'app.fab.dockingOn', { testId: 'seat-docking', stays: true }),
   widget('widgetPlToolbar', 'person', 'app.fab.plTools', { audience: 'player', testId: 'seat-widget-plToolbar' }),
   widget('widgetGmToolbar', 'shield', 'app.fab.gmTools', {
     audience: 'gameMaster',
@@ -449,7 +478,11 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   act('releaseOwnership', 'key_off', 'app.fab.releaseOwnership', { audience: 'gameMaster' }),
   act('buttonGuide', 'help_outline', 'app.fab.buttonGuide'),
   act('manual', 'menu_book', 'app.fab.manual', { testId: 'fab-entry-manual' }),
-  act('firstPersonView', 'visibility', 'app.fab.firstPersonEnter', { audience: 'playing', surfaces: ['fab'] }),
+  act('firstPersonView', 'visibility', 'app.fab.firstPersonEnter', {
+    audience: 'playing',
+    surfaces: ['fab'],
+    tool: true,
+  }),
 
   custom('turnIndicator', 'hourglass_top', 'feature.turnOrder.title', { surfaces: TOOLBARS }),
   custom('persona', 'visibility', 'feature.gmTools.persona.title', {
@@ -466,6 +499,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'player',
     surfaces: ['plToolbar'],
     testId: 'first-person-enter',
+    tool: true,
   }),
   custom('firstPersonShare', 'visibility', 'feature.firstPerson.shareMenu', {
     audience: 'gameMaster',
@@ -496,6 +530,20 @@ const BY_KEY: ReadonlyMap<string, MenuCommand> = new Map(MENU_COMMANDS.map((comm
 /** The command that goes by this name, or null where no such command exists in this version. */
 export function menuCommandOf(key: string): MenuCommand | null {
   return BY_KEY.get(key) ?? null;
+}
+
+const BY_PANEL: ReadonlyMap<string, MenuCommand> = new Map(
+  MENU_COMMANDS.flatMap((command) =>
+    command.action.kind === 'panel' ? [[command.action.panel, command] as const] : []
+  )
+);
+
+/**
+ * The command that opens the room panel by this name, or null for a panel no command opens: its mark
+ * and its name are the panel's own, as a docked panel's head draws them.
+ */
+export function panelCommandOf(name: string): MenuCommand | null {
+  return BY_PANEL.get(name) ?? null;
 }
 
 /** Whether a seat is offered this command at all. What it is not offered never draws and never runs. */
@@ -584,7 +632,7 @@ export function menuLabelWithoutAside(label: string): string {
 /**
  * The commands for things the small-screen layout does not draw: the widgets that stand over the
  * table of a wide screen, the toolbars, the shelf in the master's toolbar, and the settings of
- * those, the dense layout of a wide screen among them. There they would switch something that is
+ * those, the dense layout and the docking of a wide screen among them. There they would switch something that is
  * not there, so the menus do not offer them.
  */
 export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
@@ -600,4 +648,5 @@ export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'toolbarFollowsTurn',
   'panelLayouts',
   'denseLayout',
+  'docking',
 ]);

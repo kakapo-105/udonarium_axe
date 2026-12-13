@@ -1,5 +1,11 @@
 {
   "common": {
+    "menuMark": {
+      "inUseLabel": "{{label}}（使用中）",
+      "inUse": "使用中",
+      "on": "ON",
+      "off": "OFF"
+    },
     "hiddenName": "？？？",
     "button": {
       "ok": "OK",
@@ -1030,6 +1036,8 @@
       },
       "miniJukebox": {
         "stopped": "— 停止中 —",
+        "noTracks": "曲がまだありません",
+        "addTracks": "曲を追加",
         "minimize": "最小化",
         "seekLock": "シークバーをロック",
         "seekUnlock": "シークバーのロック解除",
@@ -1762,6 +1770,233 @@
         "trouble_unstored": "このブラウザに画像を保存できませんでした。",
         "trouble_notAllowed": "見学中はダイスに画像を貼れません。",
         "trouble_removed": "GMが部屋から削除した画像です。"
+      }
+    },
+    "minigame": {
+      "title": "ミニゲーム",
+      "games": "ゲーム",
+      "awaitsBet": "張れる場が立っています",
+      "look": "場の装い",
+      "lookFollowRoom": "部屋の装いに合わせる（{{look}}）",
+      "lookRoom": "部屋の装い",
+      "lookSetRoom": "この装いを部屋の装いにする",
+      "lookSetRoomHint": "自分で装いを選んでいない人は、部屋の装いで場を見ます。",
+      "looks": {
+        "wa": "和の賭場",
+        "tavern": "酒場のテーブル",
+        "casino": "高級カジノ",
+        "neon": "ネオン街の裏カジノ",
+        "court": "宮廷のサロン",
+        "pirate": "海賊船の甲板",
+        "starship": "宇宙船の娯楽室",
+        "festival": "縁日の屋台"
+      },
+      "pointsUnit": "点",
+      "stake": "張るもの",
+      "stakePoints": "持ち点（{{points}}）",
+      "stakeItem": "{{item}}（{{value}}）",
+      "stakePointsShort": "持ち点",
+      "stakeItemShort": "{{character}}の{{item}}",
+      "stakeGone": "なくなった値",
+      "void": "無効",
+      "noBets": "まだ誰も張っていません",
+      "watchOnly": "見学の席では、張らずに場を見ていられます。",
+      "historyEmpty": "まだ勝負がありません",
+      "pointsNote": "持ち点はこのブラウザに残ります。0点になったら、ここに「1,000点に戻す」が出ます。",
+      "refill": "1,000点に戻す",
+      "confirm": {
+        "title": "キャラクターの値を張ります",
+        "now": "いまの値",
+        "writes": "勝負のときに、あなたのブラウザが{{character}}の{{item}}を書き換えます。書き換えた値は部屋のみんなに見えます。",
+        "bounds": "張れるのは、いまの値までです。値は0より下にならず、最大のある値は最大を超えません。",
+        "voids": "勝負の前に{{character}}か{{item}}がなくなったら、この張りは無効になります。",
+        "ok": "この値で張る",
+        "cancel": "やめる"
+      },
+      "refusal": {
+        "guest": "見学の席では張れません",
+        "missing": "場の用意がまだできていません",
+        "open": "もう場が立っています",
+        "closed": "場が立っていません",
+        "notCaller": "勝負と流すは場を立てた人が押せます",
+        "noAmount": "張る点を1以上にしてください",
+        "overHeld": "張るものの値より多くは張れません",
+        "itemStakesOff": "この部屋ではキャラクターの値を張れません",
+        "notYours": "張れるのは、自分が持ち主のコマの値だけです",
+        "noItem": "その値はもうありません"
+      },
+      "enlarge": "場面を広げる",
+      "shrink": "場面を戻す",
+      "scene": {
+        "draft": "下書き",
+        "dealerOnly": "胴元だけ",
+        "opens": "場を立てる"
+      }
+    },
+    "chohan": {
+      "title": "丁半",
+      "cho": "丁",
+      "han": "半",
+      "choHint": "偶数",
+      "hanHint": "奇数",
+      "face_1": "一",
+      "face_2": "二",
+      "face_3": "三",
+      "face_4": "四",
+      "face_5": "五",
+      "face_6": "六",
+      "you": "{{name}}（あなた）",
+      "dealerGone": "席を外した壺振り",
+      "statusIdle": "まだ場が立っていません",
+      "statusOpen": "{{dealer}}が壺を伏せました・{{count}}人が張っています",
+      "statusShown": "勝負がつきました",
+      "idleHint": "壺を振ると場が立ち、部屋のみんながこのパネルで丁か半に張れるようになります。",
+      "shake": "壺を振る",
+      "shakeNext": "壺を振る（次の勝負）",
+      "bets": "張り",
+      "yourBet": "あなたの張り",
+      "side": "丁か半か",
+      "amount": "張る点",
+      "amountAll": "全部",
+      "bet": "張る",
+      "rebet": "張り直す",
+      "withdraw": "張りを下げる",
+      "call": "勝負",
+      "sweep": "流す",
+      "callHint": "勝負と流すは壺を振った人が押せます。その人が部屋にいないときは誰でも押せます。",
+      "throwCall": "{{a}}・{{b}}の{{side}}",
+      "winners": "{{side}}に張った{{count}}人の勝ち",
+      "noWinners": "{{side}}に張った人はいません",
+      "history": "出目の流れ（新しい順に10回）",
+      "resultNote": "ほかの人の持ち点はその人のブラウザにあるので、増えた減ったの数だけを出します。キャラクターの値は部屋で見える値なので、前と後の値も出します。",
+      "stage": "丁半の場",
+      "cupDown": "壺が伏せてあります",
+      "cupUp": "壺は上がっています",
+      "confirm": {
+        "lead": "{{character}}の「{{item}}」を{{amount}}、{{side}}に張ります。",
+        "win": "当たったら",
+        "lose": "外れたら"
+      },
+      "scene": {
+        "side": "{{side}}（{{hint}}）",
+        "stackClick": "押す：{{points}}点積む　右クリック：1回分戻す",
+        "stackTap": "タップ：{{points}}点積む　長押し：1回分戻す",
+        "open": "壺を開ける（勝負）"
+      }
+    },
+    "sicbo": {
+      "title": "大小",
+      "stage": "大小の場",
+      "bowlDown": "器が伏せてあります",
+      "bowlUp": "器は上がっています",
+      "you": "{{name}}（あなた）",
+      "dealerGone": "席を外した胴元",
+      "statusIdle": "まだ場が立っていません",
+      "statusOpen": "{{dealer}}が器を伏せました・{{count}}人が張っています",
+      "statusShown": "勝負がつきました",
+      "idleHint": "器を振ると場が立ち、部屋のみんながこのパネルの盤に張れるようになります。",
+      "shake": "器を振る",
+      "shakeNext": "次の勝負（器を振る）",
+      "repeat": "前と同じ",
+      "spots": "{{count}}か所",
+      "call": "勝負",
+      "sweep": "流す",
+      "callHint": "勝負と流すは器を振った人が押せます。その人が部屋にいないときは誰でも押せます。",
+      "callName": {
+        "big": "大",
+        "small": "小",
+        "triple": "ゾロ目"
+      },
+      "callShort": {
+        "big": "大",
+        "small": "小",
+        "triple": "ゾロ"
+      },
+      "spot": {
+        "small": "小",
+        "big": "大",
+        "odd": "奇",
+        "even": "偶",
+        "anyTriple": "どれでもゾロ目",
+        "total": "合計{{total}}",
+        "triple": "{{face}}のゾロ目",
+        "double": "{{face}}のダブル",
+        "combo": "{{a}}と{{b}}の組",
+        "single": "{{face}}の目"
+      },
+      "spotHint": {
+        "small": "4〜10",
+        "big": "11〜17",
+        "odd": "奇数",
+        "even": "偶数"
+      },
+      "anyTripleShort": "どれでも",
+      "board": {
+        "evenMoney": {
+          "title": "大・小・奇・偶",
+          "note": "1:1　ゾロ目が出たら負け"
+        },
+        "triples": {
+          "title": "ゾロ目",
+          "note": "どれでも 1:24　指定 1:150"
+        },
+        "doubles": {
+          "title": "ダブル",
+          "note": "同じ目が2つ以上 1:8"
+        },
+        "totals": {
+          "title": "合計",
+          "note": "ゾロ目でも当たり"
+        },
+        "combos": {
+          "title": "2つの目の組",
+          "note": "両方が出たら 1:5"
+        },
+        "singles": {
+          "title": "1つの目",
+          "note": "出た数だけ 1:1・1:2・1:3"
+        }
+      },
+      "betOn": "{{spot}}に張る {{rate}}",
+      "markMine": "張った分 {{points}}",
+      "markDraft": "まだ張っていない分 {{points}}",
+      "markOthers": "ほかの人 {{points}}",
+      "boardHint": "区画を押すと、選んだチップを1枚置きます。右クリックか長押しで1枚外します。右上の金の丸は張った分、黒地に金の丸はまだ張っていない分（下の「張る」で決まる）、左上の青い丸はほかの人の合計です。",
+      "stakeNote": "張るものは、1回の勝負に1つです（持ち点か、1つのキャラクターの値）。区画はいくつでも選べ、合計は張るものの値までです。",
+      "chips": "置くチップ",
+      "chip": "{{points}}点のチップ",
+      "undo": "戻す",
+      "clear": "消す",
+      "total": "合計",
+      "remaining": "残り {{points}}",
+      "bet": "張る（{{points}}点）",
+      "rebet": "張り直す（{{points}}点）",
+      "withdraw": "張りを下げる",
+      "history": "出目の流れ",
+      "historyNote": "新しい順に10回",
+      "tripleNote": "ゾロ目のときは、大・小・奇・偶に張った分を胴元が取ります。",
+      "yourResult": "あなた（{{stake}}）",
+      "resultNote": "勝った区画は盤で光ります。ほかの人の持ち点はその人のブラウザにあるので、増えた減ったの数だけを出します。",
+      "confirmLead": "{{character}}の「{{item}}」から、{{count}}か所に合わせて{{amount}}を張ります。",
+      "confirmBest": "いちばん勝ったら",
+      "confirmWorst": "全部外れたら",
+      "confirmBestNote": "「いちばん勝ったら」は、216通りの出目のうち一番よいときです（{{dice}}）",
+      "throwCall": "{{a}}・{{b}}・{{c}}　合計{{total}}",
+      "houseTakes": "大・小・奇・偶は胴元の取り",
+      "layout": {
+        "loseOnTriple": "ゾロ目は負け",
+        "singleRate": "1:1・2・3"
+      },
+      "scene": {
+        "layClick": "押す：{{points}}点を置く　右クリック：1枚外す",
+        "layTap": "タップ：{{points}}点を置く　長押し：1枚外す",
+        "open": "器を開ける（勝負）"
+      },
+      "strip": {
+        "openBoard": "盤を開く",
+        "draftOne": "下書き：{{spot}}に{{change}}",
+        "draftMany": "下書き：{{count}}か所に{{change}}",
+        "bet": "張り：{{count}}か所に{{points}}"
       }
     },
     "effect": {
@@ -3156,6 +3391,17 @@
         "moveAllGraveyard": "選択をすべて墓場へ",
         "clear": "選択をクリア"
       },
+      "arrange": {
+        "title": "コマを並べる",
+        "selected": "選んだ{{count}}体をここから並べる",
+        "all": "卓のコマを全部、まとまりごとに並べる",
+        "shift": "重なっているコマをほどく",
+        "arranged": "{{count}}体を並べました",
+        "shifted": "{{count}}体をずらしました",
+        "noRoom": "{{count}}体は場所がなく、そのままです",
+        "undo": "元に戻す",
+        "separator": "。"
+      },
       "action": {
         "createCharacter": "キャラクターを作成",
         "createMask": "マップマスクを作成",
@@ -4159,6 +4405,11 @@
       "diceStage_table": "卓の上",
       "diceStage_both": "両方",
       "diceStageHint": "チャットで振ったダイスが 3D で転がり、出た目で止まります。シークレットのロールは振った人の画面にだけ出ます",
+      "sectionMinigames": "ミニゲーム",
+      "minigameLook": "部屋の装い",
+      "minigameLookHint": "自分で装いを選んでいない人は、この装いでミニゲームの場を見ます",
+      "minigameItemStakes": "キャラクターの値を張れる",
+      "minigameItemStakesHint": "切ると、持ち点だけで張ります",
       "sectionSpeechBubbles": "吹き出し",
       "speechBubbles": "キャラクターの発言を頭上の吹き出しに出す",
       "sectionTurnSound": "手番の効果音",
@@ -4499,6 +4750,14 @@
       }
     },
     "lobby": {
+      "welcome": {
+        "title": "ようこそ",
+        "heading": "Udonarium Axeへようこそ",
+        "lead": "卓で使う名前と役割を決めて始めます。あとからメニューの「接続」で変えられます。",
+        "details": "詳細（通信の設定・ロビー）",
+        "firstSteps": "はじめの手順で進める",
+        "start": "すぐ始める"
+      },
       "peerMenu": {
         "changeIcon": "アイコンを変更する",
         "nickname": "ニックネーム",
@@ -4851,7 +5110,20 @@
       "input": {
         "you": "（あなた）",
         "everyone": "全員",
-        "textareaPlaceholder": "Enter:送信 Shift+Enter:改行 Ctrl+上下:履歴 Ctrl+左右:タブ切替",
+        "keysHint": "Enter:送信 Shift+Enter:改行 Ctrl+上下:履歴 Ctrl+左右:タブ切替",
+        "keys": "キー操作",
+        "keySend": "送信",
+        "keyNewline": "改行",
+        "keyHistory": "前に書いた行を呼び出す",
+        "keyTab": "タブを切り替える",
+        "pickSpeaker": "話し手を選ぶ",
+        "pickTarget": "宛先を選ぶ",
+        "pickFilter": "名前で絞る",
+        "pickNone": "見つかりません",
+        "recentSpeakers": "さっき話した",
+        "otherSpeakers": "ほかのキャラクター",
+        "toEveryone": "全員へ",
+        "whisperTo": "{{name}}へ秘話",
         "viewOnly": "このタブは閲覧のみ（発言できません）",
         "diceBotNotFound": "※ダイスボットが見つかりません",
         "colorSetting": "色設定",
@@ -4867,6 +5139,10 @@
         "tools": "入力の設定",
         "myDice": "マイダイス",
         "stamp": "スタンプを入れる",
+        "staging": "演出",
+        "stagingChosen": "演出：{{labels}}",
+        "stagingLead": "次の1行に付きます",
+        "stagingBalloonNote": "卓の下端とノベルモードで出ます",
         "bar": "入力欄の操作",
         "colorSlot": "持ち色{{n}}",
         "colors": "発言の色",
@@ -5038,14 +5314,16 @@
         "portraitSize": "立ち絵サイズ",
         "portraitInWindow": "立ち絵をウィンドウ内に表示",
         "keepPortraitOutWindow": "ウィンドウ外の立ち絵を保持",
+        "portraitHop": "話すと立ち絵が跳ねる",
+        "portraitHopTooltip": "立ち絵のあるキャラクターが話すと、その立ち絵が1回跳ねます。演出で立ち絵の動きを選んだ行は、選んだ動きになります。この端末だけの設定です",
         "sectionSimple": "簡易表示",
         "showTime": "時間を表示",
         "showUserId": "IDを表示",
         "sectionScroll": "スクロール",
         "autoFollowScroll": "スクロール位置を最新に追従",
         "autoFollowScrollTooltip": "オフ時は同一タブ内の新着メッセージで自動スクロールしません",
-        "vnEmoteBadge": "ノベルモードの演出を表示",
-        "vnEmoteBadgeTooltip": "オンにすると、ノベルモードで付けた演出の名前が発言の隣に小さく並びます。書き出したログには入りません",
+        "vnEmoteBadge": "演出の名前を表示",
+        "vnEmoteBadgeTooltip": "オンにすると、チャット欄とノベルモードで付けた演出の名前が発言の隣に小さく並びます。書き出したログには入りません",
         "scope": "適用範囲",
         "scope_all": "全体",
         "scope_perTab": "タブ毎",
@@ -5348,6 +5626,20 @@
           "unknownEmptied": "「{{name}}」はシートにもパレットにもないため、空になります",
           "noSpeaker": "発言者がコマではないため、参照は埋まりません"
         },
+        "call": {
+          "round": "「{{name}}」は変数どうしが呼び合っている（{{route}}）ため、送ると参照が残ります",
+          "rollNotAtHead": "「{{name}}」はダイスで始まりますが、行の頭にないため振られません",
+          "lineBreak": "「{{name}}」の値の\\nは改行にならず、1行のまま送られます"
+        },
+        "var": {
+          "duplicate": "「{{name}}」は前の行でも決めているため、この行は使われません",
+          "round": "変数どうしが呼び合っている（{{route}}）ため、呼ぶと参照が残ります",
+          "noValue": "値がないため変数にならず、この行は発言として送られます",
+          "badName": "名前に空白か波かっこがあるため変数にならず、この行は発言として送られます",
+          "shadowsItem": "シートの項目「{{name}}」より、この変数が先に読まれます"
+        },
+        "via": "「{{name}}」の中：{{finding}}",
+        "nearName": "。「{{name}}」のことですか？",
         "edit": {
           "noSpeaker": "発言者がコマではないため、この操作は効きません",
           "keptOffTable": "見学しているあいだは、この操作は効きません"
@@ -7763,7 +8055,8 @@
         "chat": "チャットとダイス",
         "media": "演出と音",
         "gmTools": "GMの道具",
-        "records": "保存と記録"
+        "records": "保存と記録",
+        "screenSettings": "この画面の設定"
       },
       "entry": {
         "toolbarScenes": {
@@ -7866,6 +8159,11 @@
           "name": "詰めた表示",
           "summary": "メニューの列、GMツールとPLツールのボタン、チャットのログの顔を小さくして、卓を広く使います。このブラウザだけの設定です。",
           "keywords": "詰める つめる 詰めた表示 狭い せまい 小さく ちいさく コンパクト 密度 余白 よはく 卓を広く"
+        },
+        "docking": {
+          "name": "ドッキング",
+          "summary": "パネルや道具を画面の端にドッキングするかを切り替えます。使わないにすると、端にあった物は浮いて出て、運んでも端に入りません。このブラウザだけの設定です。",
+          "keywords": "どっきんぐ ドック どっく 端 はし 固定 こてい 使わない つかわない 無効 むこう オフ 浮かせる うかせる 従来 じゅうらい"
         },
         "rendering": {
           "name": "描画の軽さと画質",
@@ -7994,6 +8292,11 @@
           "summary": "トランプや自作のカードの山札を置き、引く・配る・めくる・手札にします。",
           "way": "卓の何もない所を右クリック（スマートフォンは長押し）して「トランプの山札を作成」を選びます。",
           "keywords": "かーど トランプ とらんぷ 山札 やまふだ 手札 てふだ 全員の手札 ぜんいんのてふだ デッキ TCG 配る"
+        },
+        "minigames": {
+          "name": "ミニゲーム",
+          "summary": "待ちの間などに、部屋のみんなで遊べる賭け事です。丁半と大小で、持ち点か、キャラクターの値を張ります。",
+          "keywords": "みにげーむ ミニゲーム ちょうはん 丁半 だいしょう 大小 シックボー しっくぼー 賭け かけ ばくち 博打 サイコロ さいころ 壺 つぼ 待ち時間"
         },
         "dice": {
           "name": "ダイス",
@@ -8309,6 +8612,7 @@
       "menuClose": "メニューを閉じる",
       "menuDocked": "メニュー（押すか右クリックで編集・ドッキング解除）",
       "menuName": "メニュー",
+      "openAnother": "もう1枚開く（Shift＋クリック）",
       "peerMenu": "接続",
       "chat": "チャット",
       "tableSetting": "テーブル設定",
@@ -8329,7 +8633,6 @@
       "visualNovel": "ノベルモード",
       "firstPersonEnter": "ダンジョンドリィマスターモード",
       "firstPersonChoose": "ダンジョンドリィマスターモード（コマを選ぶ）",
-      "firstPersonExit": "ダンジョンドリィマスターモードをやめる",
       "firstPersonNoSeat": "ダンジョンドリィマスターモード（見られるコマがいません）",
       "firstPersonShared": "ダンジョンドリィマスターモード（GM が共有中）",
       "gmTools": "GMツール",
@@ -8358,7 +8661,7 @@
       "recording": "録画",
       "fogOn": "戦場の霧: オン（クリックでオフ）",
       "fogOff": "戦場の霧: オフ（クリックでオン）",
-      "groundBrush": "地面を盛る・削る・塗る（canvasの卓）",
+      "groundBrush": "地面を盛る・削る・塗る",
       "ruler": "物差し",
       "namesShown": "名前: 表示中（クリックで隠す）",
       "namesHidden": "名前: 非表示（クリックで表示）",
@@ -8390,6 +8693,8 @@
       "sceneFollowsOff": "場面の切り替え: 手動だけ（クリックで行動順に合わせる）",
       "denseOn": "詰めた表示: オン（クリックでオフ）",
       "denseOff": "詰めた表示: オフ（クリックでオン）",
+      "dockingOn": "ドッキング: 使う（クリックで使わない）",
+      "dockingOff": "ドッキング: 使わない（クリックで使う）",
       "sheetSearch": "機能を探す",
       "sheetRecent": "最近使った",
       "sheetFavorites": "お気に入り",
@@ -8565,6 +8870,21 @@
   "feature.dataElement": {
     "placeholderName": "名前",
     "duplicateName": "同じキャラクターシート内に同名タグがあります",
+    "basicField": {
+      "name": "名前",
+      "size": "大きさ",
+      "altitude": "高度",
+      "width": "幅",
+      "height": "高さ",
+      "depth": "奥行き",
+      "length": "長さ",
+      "text": "本文",
+      "title": "タイトル",
+      "fontsize": "文字サイズ",
+      "fontcolor": "文字色",
+      "color": "色"
+    },
+    "referenceName": "参照名: {{name}}",
     "placeholderChoiceUnset": "選択肢未設定",
     "imageUnset": "画像未設定",
     "imageChange": "画像変更",
@@ -8998,7 +9318,13 @@
       "dockBandSplit": "ドッキングした帯の左右の割り振り",
       "dockJoin": "タブにまとめる",
       "dockStow": "ドッキングした所を畳む",
-      "dockUnstow": "{{names}}を広げる"
+      "dockScroll": "ドッキングした所を送る",
+      "dockUnstow": "{{names}}を広げる",
+      "dockToolFold": "{{name}}を畳む",
+      "dockToolUnfold": "{{name}}を広げる",
+      "dockToolMenu": "{{name}}のメニュー",
+      "dockToolClose": "{{name}}を閉じる",
+      "hideTool": "隠す"
     },
     "iconPicker": {
       "open": "{{name}}（クリックでアイコンを選ぶ）",

@@ -3,7 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { PANEL_FRAME_ATTRIBUTE } from '@axe/infrastructure/ui/screen-boxes';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
 import { hotbarPanelLayer, Z_FILLED_PANEL, Z_PANEL_OVER_MODAL } from '@axe/ui/z-layers';
@@ -283,6 +285,42 @@ describe('UIPanelComponent', () => {
 
       expect(component.width).toBe(width);
     });
+
+    it('widens a panel narrower than it is asked to stand, keeping its height, and gives the width back', () => {
+      fixture.detectChanges();
+      component.width = 420;
+      component.height = 600;
+
+      component.panelService.widenRequest$.emit(760);
+      expect([component.width, component.height]).toEqual([760, 600]);
+
+      component.panelService.widenRequest$.emit(null);
+      expect([component.width, component.height]).toEqual([420, 600]);
+    });
+
+    it('leaves a panel already as wide as it is asked to stand as it is', () => {
+      fixture.detectChanges();
+      component.width = 900;
+
+      component.panelService.widenRequest$.emit(760);
+      component.panelService.widenRequest$.emit(null);
+
+      expect(component.width).toBe(900);
+    });
+
+    it('keeps the size the reader resized a widened panel to, giving back nothing over it', () => {
+      fixture.detectChanges();
+      component.width = 420;
+      const panel = fixture.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement;
+      vi.spyOn(panel, 'offsetWidth', 'get').mockReturnValue(640);
+      vi.spyOn(panel, 'offsetHeight', 'get').mockReturnValue(700);
+
+      component.panelService.widenRequest$.emit(760);
+      component.onPanelResizeEnd();
+      component.panelService.widenRequest$.emit(null);
+
+      expect([component.width, component.height]).toEqual([640, 700]);
+    });
   });
 
   describe('resized by the reader', () => {
@@ -302,6 +340,53 @@ describe('UIPanelComponent', () => {
       expect(told).toEqual([{ width: 612, height: 488 }]);
       expect(component.width).toBe(612);
       expect(component.height).toBe(488);
+    });
+
+    it('has where it stands remembered for its panels', () => {
+      fixture.detectChanges();
+      const noteSettled = vi.spyOn(TestBed.inject(ScreenPlacesService), 'noteSettled').mockImplementation(() => {});
+
+      component.onPanelResizeEnd();
+
+      expect(noteSettled).toHaveBeenCalledWith(component);
+    });
+  });
+
+  describe('moved by the reader', () => {
+    type Grabbed = { onFrameDragStart(event: MouseEvent): void; onFrameDragEnd(): void };
+
+    it('has where it was let go of remembered for its panels, and nothing for a press that moved nothing', () => {
+      fixture.detectChanges();
+      const noteSettled = vi.spyOn(TestBed.inject(ScreenPlacesService), 'noteSettled').mockImplementation(() => {});
+      const grabbed = component as unknown as Grabbed;
+      const panel = fixture.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement;
+      const press = { target: panel } as unknown as MouseEvent;
+
+      grabbed.onFrameDragStart(press);
+      grabbed.onFrameDragEnd();
+      expect(noteSettled).not.toHaveBeenCalled();
+
+      grabbed.onFrameDragStart(press);
+      panel.style.left = '320px';
+      grabbed.onFrameDragEnd();
+      expect(noteSettled).toHaveBeenCalledWith(component);
+    });
+  });
+
+  describe('the room it takes on the screen', () => {
+    const marked = () =>
+      (fixture.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement).hasAttribute(
+        PANEL_FRAME_ATTRIBUTE
+      );
+
+    it('is marked for a panel opening to keep clear of while it is framed and shown, and not for one not drawn', () => {
+      fixture.detectChanges();
+      expect(marked()).toBe(true);
+
+      fixture = TestBed.createComponent(UIPanelComponent);
+      fixture.componentInstance.panelService.invisible = true;
+      fixture.detectChanges();
+      expect(marked()).toBe(false);
     });
   });
 
@@ -554,6 +639,24 @@ describe('UIPanelComponent', () => {
       expect(panel().classList.contains('inset-0!')).toBe(true);
       expect(panel().classList.contains('w-screen!')).toBe(true);
       expect(panel().style.height).toContain('100dvh');
+    });
+
+    it('rises from the bottom of the screen as high as what it holds where it is asked to, the table seen above it', () => {
+      fixture.debugElement.injector.get(PanelService).risesOnPhone = true;
+      setCompact(true);
+
+      expect(panel().classList.contains('inset-0!')).toBe(false);
+      expect(panel().classList.contains('inset-x-0!')).toBe(true);
+      expect(panel().classList.contains('top-auto!')).toBe(true);
+      expect(panel().style.height).toBe('auto');
+    });
+
+    it('stands as it is put on a wide screen, though asked to rise on a phone', () => {
+      fixture.debugElement.injector.get(PanelService).risesOnPhone = true;
+      setCompact(false);
+
+      expect(panel().classList.contains('inset-x-0!')).toBe(false);
+      expect(panel().classList.contains('top-auto!')).toBe(false);
     });
 
     it('does not fill a wide screen', () => {

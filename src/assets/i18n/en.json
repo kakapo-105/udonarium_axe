@@ -1,5 +1,11 @@
 {
   "common": {
+    "menuMark": {
+      "inUseLabel": "{{label}} (in use)",
+      "inUse": "In use",
+      "on": "ON",
+      "off": "OFF"
+    },
     "hiddenName": "???",
     "button": {
       "ok": "OK",
@@ -1030,6 +1036,8 @@
       },
       "miniJukebox": {
         "stopped": "— Stopped —",
+        "noTracks": "No tracks yet",
+        "addTracks": "Add tracks",
         "minimize": "Minimize",
         "seekLock": "Lock seek bar",
         "seekUnlock": "Unlock seek bar",
@@ -1762,6 +1770,233 @@
         "trouble_unstored": "The picture could not be kept in this browser.",
         "trouble_notAllowed": "Guests cannot put a picture on their dice.",
         "trouble_removed": "The GM deleted this picture from the room."
+      }
+    },
+    "minigame": {
+      "title": "Minigames",
+      "games": "Games",
+      "awaitsBet": "A round is open for your bet",
+      "look": "Dressing",
+      "lookFollowRoom": "Match the room ({{look}})",
+      "lookRoom": "Room's dressing",
+      "lookSetRoom": "Make this the room's dressing",
+      "lookSetRoomHint": "Anyone who hasn't chosen their own sees the table in the room's dressing.",
+      "looks": {
+        "wa": "Japanese gambling den",
+        "tavern": "Tavern table",
+        "casino": "Luxury casino",
+        "neon": "Neon back-alley casino",
+        "court": "Court salon",
+        "pirate": "Pirate ship deck",
+        "starship": "Starship lounge",
+        "festival": "Festival stall"
+      },
+      "pointsUnit": "pts",
+      "stake": "Stake",
+      "stakePoints": "Points ({{points}})",
+      "stakeItem": "{{item}} ({{value}})",
+      "stakePointsShort": "Points",
+      "stakeItemShort": "{{character}}'s {{item}}",
+      "stakeGone": "a value now gone",
+      "void": "Void",
+      "noBets": "Nobody has bet yet",
+      "watchOnly": "From a watching seat you can watch the table without betting.",
+      "historyEmpty": "No throws yet",
+      "pointsNote": "Your points stay in this browser. At 0 points, a button here gives you 1,000 again.",
+      "refill": "Back to 1,000",
+      "confirm": {
+        "title": "Stake a character's value",
+        "now": "Now",
+        "writes": "When the round is called, your browser rewrites {{character}}'s {{item}}. Everyone in the room sees the new value.",
+        "bounds": "You can stake up to the current value. The value never goes below 0, nor past its maximum where it has one.",
+        "voids": "If {{character}} or {{item}} is gone before the call, this bet is void.",
+        "ok": "Stake it",
+        "cancel": "Cancel"
+      },
+      "refusal": {
+        "guest": "Watching seats can't bet",
+        "missing": "The table isn't ready yet",
+        "open": "A round is already open",
+        "closed": "No round is open",
+        "notCaller": "Whoever opened the round calls or sweeps it",
+        "noAmount": "Bet at least 1",
+        "overHeld": "You can bet no more than the stake holds",
+        "itemStakesOff": "This room doesn't allow staking character values",
+        "notYours": "You can stake values of your own pieces only",
+        "noItem": "That value is gone"
+      },
+      "enlarge": "Spread the scene",
+      "shrink": "Put the scene back",
+      "scene": {
+        "draft": "Draft",
+        "dealerOnly": "Dealer only",
+        "opens": "Opens a round"
+      }
+    },
+    "chohan": {
+      "title": "Chō-han",
+      "cho": "Chō",
+      "han": "Han",
+      "choHint": "even",
+      "hanHint": "odd",
+      "face_1": "1",
+      "face_2": "2",
+      "face_3": "3",
+      "face_4": "4",
+      "face_5": "5",
+      "face_6": "6",
+      "you": "{{name}} (you)",
+      "dealerGone": "The dealer, who has left,",
+      "statusIdle": "No round is open",
+      "statusOpen": "{{dealer}} put the cup down · {{count}} bet so far",
+      "statusShown": "The round has been called",
+      "idleHint": "Shake the cup to open a round. Everyone in the room can then bet Chō or Han in this panel.",
+      "shake": "Shake the cup",
+      "shakeNext": "Shake the cup (next round)",
+      "bets": "Bets",
+      "yourBet": "Your bet",
+      "side": "Chō or Han",
+      "amount": "Amount",
+      "amountAll": "All",
+      "bet": "Bet",
+      "rebet": "Change bet",
+      "withdraw": "Take back",
+      "call": "Call",
+      "sweep": "Sweep",
+      "callHint": "Whoever shook the cup calls or sweeps the round. If they have left the room, anyone can.",
+      "throwCall": "{{a}}·{{b}}, {{side}}",
+      "winners": "{{count}} who bet {{side}} win",
+      "noWinners": "Nobody bet {{side}}",
+      "history": "Past throws (newest first, last 10)",
+      "resultNote": "Others' points live in their own browsers, so only the change shows. Character values are seen by the whole room, so the before and after show too.",
+      "stage": "Chō-han table",
+      "cupDown": "The cup is down",
+      "cupUp": "The cup is up",
+      "confirm": {
+        "lead": "Stake {{amount}} of {{character}}'s “{{item}}” on {{side}}.",
+        "win": "If you win",
+        "lose": "If you lose"
+      },
+      "scene": {
+        "side": "{{side}} ({{hint}})",
+        "stackClick": "Click: stack {{points}} · Right-click: one back",
+        "stackTap": "Tap: stack {{points}} · Hold: one back",
+        "open": "Lift the cup (call)"
+      }
+    },
+    "sicbo": {
+      "title": "Sic Bo",
+      "stage": "Sic bo table",
+      "bowlDown": "The bowl is down",
+      "bowlUp": "The bowl is up",
+      "you": "{{name}} (you)",
+      "dealerGone": "The dealer, who has left,",
+      "statusIdle": "No round is open",
+      "statusOpen": "{{dealer}} put the bowl down · {{count}} bet so far",
+      "statusShown": "The round has been called",
+      "idleHint": "Shake the bowl to open a round. Everyone in the room can then bet on the layout in this panel.",
+      "shake": "Shake the bowl",
+      "shakeNext": "Next round (shake the bowl)",
+      "repeat": "Same as before",
+      "spots": "{{count}} spots",
+      "call": "Call",
+      "sweep": "Sweep",
+      "callHint": "Whoever shook the bowl calls or sweeps the round. If they have left the room, anyone can.",
+      "callName": {
+        "big": "Big",
+        "small": "Small",
+        "triple": "Triple"
+      },
+      "callShort": {
+        "big": "Big",
+        "small": "Sm",
+        "triple": "Tri"
+      },
+      "spot": {
+        "small": "Small",
+        "big": "Big",
+        "odd": "Odd",
+        "even": "Even",
+        "anyTriple": "Any triple",
+        "total": "Total {{total}}",
+        "triple": "Triple {{face}}",
+        "double": "Double {{face}}",
+        "combo": "{{a}} & {{b}}",
+        "single": "Single {{face}}"
+      },
+      "spotHint": {
+        "small": "4–10",
+        "big": "11–17",
+        "odd": "odd",
+        "even": "even"
+      },
+      "anyTripleShort": "Any",
+      "board": {
+        "evenMoney": {
+          "title": "Small, odd, even, big",
+          "note": "1:1  a triple loses"
+        },
+        "triples": {
+          "title": "Triples",
+          "note": "any 1:24  each 1:150"
+        },
+        "doubles": {
+          "title": "Doubles",
+          "note": "two or more alike 1:8"
+        },
+        "totals": {
+          "title": "Totals",
+          "note": "a triple wins too"
+        },
+        "combos": {
+          "title": "Two-dice combinations",
+          "note": "both come up 1:5"
+        },
+        "singles": {
+          "title": "Single faces",
+          "note": "by how many come up 1:1, 1:2, 1:3"
+        }
+      },
+      "betOn": "Bet on {{spot}} {{rate}}",
+      "markMine": "bet {{points}}",
+      "markDraft": "not yet bet {{points}}",
+      "markOthers": "others {{points}}",
+      "boardHint": "Press a spot to lay the chip chosen on it. Right-click or press and hold to take one off. The gold dot at the top right is what you have bet, gold on black is what you have laid but not bet yet (the Bet button below puts it down), and the blue dot at the top left is what the others have on it.",
+      "stakeNote": "You stake one thing a round: your points or one character value. Lay chips on as many spots as you like, up to what the stake holds in all.",
+      "chips": "Chip to lay",
+      "chip": "{{points}}-point chip",
+      "undo": "Undo",
+      "clear": "Clear",
+      "total": "Total",
+      "remaining": "{{points}} left",
+      "bet": "Bet ({{points}} pts)",
+      "rebet": "Change bet ({{points}} pts)",
+      "withdraw": "Take back",
+      "history": "Past throws",
+      "historyNote": "newest first, last 10",
+      "tripleNote": "On a triple, the dealer takes what was bet on small, big, odd and even.",
+      "yourResult": "You ({{stake}})",
+      "resultNote": "The spots that won light up on the layout. Others' points live in their own browsers, so only the change shows.",
+      "confirmLead": "Stake {{amount}} of {{character}}'s “{{item}}” across {{count}} spots.",
+      "confirmBest": "At best",
+      "confirmWorst": "If all lose",
+      "confirmBestNote": "“At best” is the best of the 216 throws the dice can make ({{dice}}).",
+      "throwCall": "{{a}}·{{b}}·{{c}}  total {{total}}",
+      "houseTakes": "The house takes small, big, odd and even",
+      "layout": {
+        "loseOnTriple": "lose on a triple",
+        "singleRate": "1:1 / 2 / 3"
+      },
+      "scene": {
+        "layClick": "Click: lay {{points}} · Right-click: take one off",
+        "layTap": "Tap: lay {{points}} · Hold: take one off",
+        "open": "Lift the bowl (call)"
+      },
+      "strip": {
+        "openBoard": "Open the board",
+        "draftOne": "Draft: {{change}} on {{spot}}",
+        "draftMany": "Draft: {{change}} on {{count}} spots",
+        "bet": "Bet: {{points}} on {{count}} spots"
       }
     },
     "effect": {
@@ -3156,6 +3391,17 @@
         "moveAllGraveyard": "Move all to graveyard",
         "clear": "Clear selection"
       },
+      "arrange": {
+        "title": "Line up pieces",
+        "selected": "Line up the {{count}} selected pieces from here",
+        "all": "Line up every piece on the table by group",
+        "shift": "Move overlapping pieces apart",
+        "arranged": "Lined up {{count}} piece(s)",
+        "shifted": "Moved {{count}} piece(s) apart",
+        "noRoom": "{{count}} found no room and stayed put",
+        "undo": "Undo",
+        "separator": ". "
+      },
       "action": {
         "createCharacter": "Create character",
         "createMask": "Create map mask",
@@ -4159,6 +4405,11 @@
       "diceStage_table": "On the table",
       "diceStage_both": "Both",
       "diceStageHint": "Chat rolls tumble in 3D and land on the numbers rolled. A secret roll shows on the roller's screen alone",
+      "sectionMinigames": "Minigames",
+      "minigameLook": "Room's dressing",
+      "minigameLookHint": "Anyone who hasn't chosen their own sees the minigames table in this dressing",
+      "minigameItemStakes": "Allow staking character values",
+      "minigameItemStakesHint": "When off, bets are made with points only",
       "sectionSpeechBubbles": "Speech bubbles",
       "speechBubbles": "Show what characters say in a bubble over their pieces",
       "sectionTurnSound": "Turn sounds",
@@ -4499,6 +4750,14 @@
       }
     },
     "lobby": {
+      "welcome": {
+        "title": "Welcome",
+        "heading": "Welcome to Udonarium Axe",
+        "lead": "Choose the name and the role you use at the table to start. You can change them later from Connection in the menu.",
+        "details": "Details (connection settings and lobby)",
+        "firstSteps": "Follow the first steps",
+        "start": "Start now"
+      },
       "peerMenu": {
         "changeIcon": "Change icon",
         "nickname": "Nickname",
@@ -4851,7 +5110,20 @@
       "input": {
         "you": " (you)",
         "everyone": "Everyone",
-        "textareaPlaceholder": "Enter: send / Shift+Enter: new line / Ctrl+Up/Down: history / Ctrl+Left/Right: switch tab",
+        "keysHint": "Enter: send / Shift+Enter: new line / Ctrl+Up/Down: history / Ctrl+Left/Right: switch tab",
+        "keys": "Keys",
+        "keySend": "Send",
+        "keyNewline": "New line",
+        "keyHistory": "Bring back a line written before",
+        "keyTab": "Switch tab",
+        "pickSpeaker": "Choose who speaks",
+        "pickTarget": "Choose whom to speak to",
+        "pickFilter": "Filter by name",
+        "pickNone": "No match",
+        "recentSpeakers": "Spoken as lately",
+        "otherSpeakers": "Other characters",
+        "toEveryone": "To everyone",
+        "whisperTo": "Whisper to {{name}}",
         "viewOnly": "View only — you can't post in this tab",
         "diceBotNotFound": "* Dice bot not found",
         "colorSetting": "Color settings",
@@ -4867,6 +5139,10 @@
         "tools": "Input settings",
         "myDice": "My Dice",
         "stamp": "Put in a stamp",
+        "staging": "Staging",
+        "stagingChosen": "Staging: {{labels}}",
+        "stagingLead": "Goes with the next line",
+        "stagingBalloonNote": "Shown at the foot of the table and in novel mode",
         "bar": "Chat input tools",
         "colorSlot": "Colour {{n}}",
         "colors": "Speech colour",
@@ -5038,14 +5314,16 @@
         "portraitSize": "Portrait size",
         "portraitInWindow": "Show portrait inside window",
         "keepPortraitOutWindow": "Keep portrait outside window",
+        "portraitHop": "Portraits hop as their speaker speaks",
+        "portraitHopTooltip": "A character’s portrait hops once as they speak. A line staged with a portrait motion moves as chosen instead. Kept on this device only",
         "sectionSimple": "Simple view",
         "showTime": "Show time",
         "showUserId": "Show ID",
         "sectionScroll": "Scroll",
         "autoFollowScroll": "Auto-follow latest message",
         "autoFollowScrollTooltip": "When off, new messages on the same tab will not auto-scroll",
-        "vnEmoteBadge": "Show novel-mode expressions",
-        "vnEmoteBadgeTooltip": "When on, the expressions chosen in novel mode appear beside the line. They are never written into an exported log",
+        "vnEmoteBadge": "Show staging names",
+        "vnEmoteBadgeTooltip": "When on, the staging chosen for a line, in the chat input or in novel mode, appears beside the line. It is never written into an exported log",
         "scope": "Applies to",
         "scope_all": "Every tab",
         "scope_perTab": "Each tab",
@@ -5348,6 +5626,20 @@
           "unknownEmptied": "\"{{name}}\" is on neither the sheet nor the palette, so it comes out empty",
           "noSpeaker": "The speaker is no piece, so references are not filled in"
         },
+        "call": {
+          "round": "\"{{name}}\" leads into variables reading one another ({{route}}), so a reference is left when sent",
+          "rollNotAtHead": "\"{{name}}\" starts with a roll but is not at the head of the line, so it is not rolled",
+          "lineBreak": "The \\n in the value of \"{{name}}\" makes no line break, so it is sent as one line"
+        },
+        "var": {
+          "duplicate": "\"{{name}}\" is set on an earlier line, so this line is never read",
+          "round": "Variables read one another ({{route}}), so a reference is left wherever this is read",
+          "noValue": "No value, so this is no variable and the line is sent as chat",
+          "badName": "The name has a space or a brace in it, so this is no variable and the line is sent as chat",
+          "shadowsItem": "This variable is read before the sheet's item \"{{name}}\""
+        },
+        "via": "In \"{{name}}\": {{finding}}",
+        "nearName": ". Did you mean \"{{name}}\"?",
         "edit": {
           "noSpeaker": "The speaker is no piece, so this does nothing",
           "keptOffTable": "This does nothing while you are watching"
@@ -7763,7 +8055,8 @@
         "chat": "Chat and dice",
         "media": "Show and sound",
         "gmTools": "The GM’s tools",
-        "records": "Saving and records"
+        "records": "Saving and records",
+        "screenSettings": "Settings for this screen"
       },
       "entry": {
         "toolbarScenes": {
@@ -7866,6 +8159,11 @@
           "name": "Dense layout",
           "summary": "Makes the menu column, the buttons of the GM and PL tools and the faces in the chat log smaller, so more of the table shows. Kept in this browser alone.",
           "keywords": "dense compact tight small smaller buttons padding density space"
+        },
+        "docking": {
+          "name": "Docking",
+          "summary": "Turns docking panels and tools at the edges of the screen on or off. Off, whatever stood docked floats again and nothing docks however it is carried. Kept in this browser alone.",
+          "keywords": "docking dock edge side pin fix turn off disable float classic"
         },
         "rendering": {
           "name": "Lighter drawing and quality",
@@ -7994,6 +8292,11 @@
           "summary": "Puts down a deck of playing cards or your own, to draw from, deal, turn over and hold in a hand.",
           "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create trump deck”.",
           "keywords": "deck playing cards hand everyone's hands draw deal TCG"
+        },
+        "minigames": {
+          "name": "Minigames",
+          "summary": "Games of chance the whole room can play while waiting. In chō-han and sic bo, bet points or a character's value.",
+          "keywords": "minigames mini game chohan cho han sic bo sicbo tai sai big small dice gamble bet wager cup waiting"
         },
         "dice": {
           "name": "Dice",
@@ -8309,6 +8612,7 @@
       "menuClose": "Close menu",
       "menuDocked": "Menu (press or right-click to edit or undock)",
       "menuName": "Menu",
+      "openAnother": "Open another (Shift+click)",
       "peerMenu": "Connection",
       "chat": "Chat",
       "tableSetting": "Table",
@@ -8329,7 +8633,6 @@
       "visualNovel": "Novel mode",
       "firstPersonEnter": "Dungeondry Master mode",
       "firstPersonChoose": "Dungeondry Master mode (choose a piece)",
-      "firstPersonExit": "Leave Dungeondry Master mode",
       "firstPersonNoSeat": "Dungeondry Master mode (no piece to look out of)",
       "firstPersonShared": "Dungeondry Master mode (shared by the GM)",
       "gmTools": "GM tools",
@@ -8358,7 +8661,7 @@
       "recording": "Recording",
       "fogOn": "Fog of war: on (click to turn off)",
       "fogOff": "Fog of war: off (click to turn on)",
-      "groundBrush": "Raise, dig and paint the ground (canvas table)",
+      "groundBrush": "Raise, dig and paint the ground",
       "ruler": "Ruler",
       "namesShown": "Names: shown (click to hide)",
       "namesHidden": "Names: hidden (click to show)",
@@ -8390,6 +8693,8 @@
       "sceneFollowsOff": "Toolbar scene: by hand only (click to follow the turn order)",
       "denseOn": "Dense layout: on (click to turn off)",
       "denseOff": "Dense layout: off (click to turn on)",
+      "dockingOn": "Docking: on (click to turn off)",
+      "dockingOff": "Docking: off (click to turn on)",
       "sheetSearch": "Search for a feature",
       "sheetRecent": "Used lately",
       "sheetFavorites": "Favourites",
@@ -8565,6 +8870,21 @@
   "feature.dataElement": {
     "placeholderName": "Name",
     "duplicateName": "Another tag in this character sheet has the same name",
+    "basicField": {
+      "name": "Name",
+      "size": "Size",
+      "altitude": "Altitude",
+      "width": "Width",
+      "height": "Height",
+      "depth": "Depth",
+      "length": "Length",
+      "text": "Body",
+      "title": "Title",
+      "fontsize": "Font size",
+      "fontcolor": "Font colour",
+      "color": "Colour"
+    },
+    "referenceName": "Reference name: {{name}}",
     "placeholderChoiceUnset": "No choices configured",
     "imageUnset": "No image",
     "imageChange": "Change image",
@@ -8998,7 +9318,13 @@
       "dockBandSplit": "Split of the docked band",
       "dockJoin": "Group as tabs",
       "dockStow": "Fold the docked panels away",
-      "dockUnstow": "Bring out {{names}}"
+      "dockScroll": "Scroll the docked edge",
+      "dockUnstow": "Bring out {{names}}",
+      "dockToolFold": "Fold {{name}}",
+      "dockToolUnfold": "Unfold {{name}}",
+      "dockToolMenu": "{{name}} menu",
+      "dockToolClose": "Close {{name}}",
+      "hideTool": "Hide"
     },
     "iconPicker": {
       "open": "{{name}} (click to choose a mark)",

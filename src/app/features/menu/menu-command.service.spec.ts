@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
@@ -12,13 +14,15 @@ import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-
 import { TurnFocusPreferenceService } from '@axe/application/ui/turn-focus-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { CHOHAN_TABLE_IDENTIFIER, ChohanTable } from '@axe/domain/chohan/chohan-table';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { FirstPersonSeat } from '@axe/domain/tabletop/first-person/first-person-seats';
 import { defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
 import { MenuCommand, menuCommandOf } from '@axe/domain/ui/menu-command';
-import { menuItemsOf } from '@axe/domain/ui/menu-layout';
+import { menuItemsOf, type MenuLayout } from '@axe/domain/ui/menu-layout';
 import { MenuCommandService, MenuGroupView } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -45,6 +49,59 @@ describe('MenuCommandService', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     PeerCursor.myCursor = null!;
+  });
+
+  describe('the dot on what waits for this seat', () => {
+    const WITH_MINIGAMES: MenuLayout = {
+      nodes: [
+        {
+          id: 'gameResources',
+          icon: 'backpack',
+          items: [
+            { id: 'minigames', command: 'minigames' },
+            { id: 'chohan', command: 'chohan' },
+          ],
+        },
+      ],
+    };
+
+    let table: ChohanTable;
+
+    beforeEach(() => {
+      seatAs(PeerRole.Player);
+      PeerCursor.myCursor.peerId = 'me-peer';
+      table = new ChohanTable(CHOHAN_TABLE_IDENTIFIER);
+      table.initialize();
+    });
+
+    afterEach(() => {
+      for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    });
+
+    function dots(): [boolean, boolean, boolean] {
+      const group = commands.viewOf(WITH_MINIGAMES)[0] as MenuGroupView;
+      return [group.notice, group.entries[0].notice, group.entries[1].notice];
+    }
+
+    it('dots the minigames and chō-han, and the small menu holding them, while a round of chō-han waits on this seat’s bet', () => {
+      expect(dots()).toEqual([false, false, false]);
+      table.open('r1', 'someone', 1);
+      expect(dots()).toEqual([true, true, true]);
+
+      TestBed.inject(ChohanService).bet('cho', 10, { kind: 'points' });
+      expect(dots()).toEqual([false, false, false]);
+    });
+
+    it('dots nothing for a seat that only watches, nor while the minigames panel is open', () => {
+      table.open('r1', 'someone', 1);
+      const isStanding = vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockReturnValue(true);
+      expect(dots()).toEqual([false, false, false]);
+      expect(isStanding).toHaveBeenCalledWith('minigames');
+
+      vi.restoreAllMocks();
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      expect(dots()).toEqual([false, false, false]);
+    });
   });
 
   describe('the entries of an arrangement', () => {
@@ -253,6 +310,15 @@ describe('MenuCommandService', () => {
     });
   });
 
+  describe('asking for one more of a panel', () => {
+    it('is offered for a panel that may stand several at a time, but not one a press opens one more of already', () => {
+      expect(commands.opensAnother(commandOf('jukebox'))).toBe(true);
+      expect(commands.opensAnother(commandOf('chat'))).toBe(false);
+      expect(commands.opensAnother(commandOf('inventory'))).toBe(false);
+      expect(commands.opensAnother(commandOf('featureGuide'))).toBe(false);
+    });
+  });
+
   describe('who it will do it for', () => {
     it("refuses a watcher the master's own command, panel and all", () => {
       seatAs(PeerRole.Guest);
@@ -331,13 +397,14 @@ describe('MenuCommandService', () => {
       expect(enter).toHaveBeenCalledWith('b');
     });
 
-    it('leaves the view it stands in, and reads as lit while it does', () => {
+    it('leaves the view it stands in, named as itself and marked as a tool in use while it does', () => {
       showing = true;
       const exit = vi.spyOn(firstPerson, 'exitSeat').mockImplementation(() => {});
       const command = commandOf('firstPersonView');
 
-      expect(commands.labelKeyOf(command)).toBe('app.fab.firstPersonExit');
+      expect(commands.labelKeyOf(command)).toBe('app.fab.firstPersonEnter');
       expect(commands.litOf(command)).toBe(true);
+      expect(commands.markOnOf(command)).toBe(true);
       commands.run(command);
       expect(exit).toHaveBeenCalled();
     });
@@ -363,6 +430,62 @@ describe('MenuCommandService', () => {
       expect(commands.offers(command)).toBe(true);
       seatAs(PeerRole.Guest);
       expect(commands.offers(command)).toBe(false);
+    });
+  });
+
+  describe('how its button marks what pressing it leaves standing', () => {
+    const ONE_OF_EACH = {
+      nodes: [
+        { id: 'inventory', command: 'inventory' },
+        { id: 'buffs', command: 'buffs' },
+        { id: 'ruler', command: 'ruler' },
+        { id: 'save', command: 'save' },
+      ],
+    };
+
+    function entryFor(key: string) {
+      return commands.entriesOf(ONE_OF_EACH).find((entry) => entry.command.key === key)!;
+    }
+
+    beforeEach(() => seatAs(PeerRole.Player));
+
+    it('marks an entry by what it opens, switches, takes in hand or only does', () => {
+      expect(commands.entriesOf(ONE_OF_EACH).map((entry) => entry.mark)).toEqual(['panel', 'switch', 'tool', 'none']);
+    });
+
+    it('marks a panel as open while one stands by its name, and not before', () => {
+      const standing = vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockReturnValue(false);
+      expect(entryFor('inventory').markOn).toBe(false);
+
+      standing.mockReturnValue(true);
+      expect(entryFor('inventory').markOn).toBe(true);
+      expect(standing).toHaveBeenCalledWith('inventory');
+    });
+
+    it('marks a switch as standing at the way it says it stands', () => {
+      const overlay = TestBed.inject(PieceOverlayPreferenceService);
+      const shown = overlay.buffs();
+
+      expect(entryFor('buffs').markOn).toBe(shown);
+      commands.run(commandOf('buffs'));
+      expect(entryFor('buffs').markOn).toBe(!shown);
+    });
+
+    it('marks a tool as in hand while it is held, and says it is in use after its name', () => {
+      const ruler = TestBed.inject(RulerService);
+      ruler.inHand.set(false);
+      expect(entryFor('ruler').markOn).toBe(false);
+      expect(commands.entryLabel(entryFor('ruler'))).toBe('物差し');
+
+      ruler.inHand.set(true);
+      expect(entryFor('ruler').markOn).toBe(true);
+      expect(commands.entryLabel(entryFor('ruler'))).toBe('物差し（使用中）');
+      expect(commands.markedLabel(commandOf('ruler'), '物差し')).toBe('物差し（使用中）');
+      expect(commands.markedLabel(commandOf('buffs'), 'バフ')).toBe('バフ');
+    });
+
+    it('marks nothing on what only does something', () => {
+      expect(entryFor('save').markOn).toBe(false);
     });
   });
 

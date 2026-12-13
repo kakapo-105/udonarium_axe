@@ -3,10 +3,10 @@ import { expect, Page, test } from '@playwright/test';
 import { chatInput, panelAtRest, waitAppReady } from './helpers';
 
 /**
- * Has the browser open the app as one that has never had the guide to the features up, the first
- * time the page loads and not when it loads again. Call before the page is opened.
+ * Has the browser open the app for the first time, to be welcomed, the first time the page loads and
+ * not when it loads again. Call before the page is opened.
  */
-async function neverSawTheGuide(page: Page): Promise<void> {
+async function firstTimeHere(page: Page): Promise<void> {
   await page.addInitScript(() => {
     if (sessionStorage.getItem('e2e-guide-forgotten')) return;
     localStorage.removeItem('ui-feature-guide-seen');
@@ -15,14 +15,19 @@ async function neverSawTheGuide(page: Page): Promise<void> {
 }
 
 test.describe('the guide to the features', () => {
-  test('opens with the first room of a browser new to it, finds a feature and opens it, and stays away after', async ({
+  test('is opened at the first steps from the welcome of a browser new to it, finds a feature and opens it, and stays away after', async ({
     page,
   }) => {
-    await neverSawTheGuide(page);
+    await firstTimeHere(page);
     await waitAppReady(page);
+    await expect(page.getByTestId('welcome-head')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('feature-guide-panel')).toHaveCount(0);
+    await page.getByTestId('welcome-first-steps').click();
     const guide = page.locator('feature-guide-panel');
     await expect(guide).toBeVisible({ timeout: 10000 });
     await panelAtRest(guide);
+    await expect(page.getByTestId('welcome-head')).toHaveCount(0);
+    await expect(page.locator('peer-menu')).toBeVisible();
 
     await guide.getByTestId('feature-guide-search').fill('いんべんとり');
     await expect(guide.locator('[data-feature="notes"]')).toHaveCount(0);
@@ -32,13 +37,37 @@ test.describe('the guide to the features', () => {
     await waitAppReady(page);
     await expect(chatInput(page)).toBeVisible();
     await expect(page.locator('feature-guide-panel')).toHaveCount(0);
+    await expect(page.locator('peer-menu')).toBeVisible();
+  });
+
+  test('lets a browser new to it start at once from the welcome, the connection panel left in sight above the guide opened beside it, nothing docked', async ({
+    page,
+  }) => {
+    await firstTimeHere(page);
+    await waitAppReady(page);
+    await expect(page.getByTestId('welcome-head')).toBeVisible({ timeout: 10000 });
+
+    await page.getByTestId('welcome-start').click();
+
+    const guide = page.locator('feature-guide-panel');
+    await expect(guide).toBeVisible({ timeout: 10000 });
+    await panelAtRest(guide);
+    await expect(page.getByTestId('welcome-head')).toHaveCount(0);
+    const connection = page.getByTestId('ui-panel').filter({ has: page.locator('peer-menu') });
+    await expect(connection).toBeVisible();
+    await panelAtRest(connection);
+    const above = (await connection.boundingBox())!;
+    const below = (await page.getByTestId('ui-panel').filter({ has: guide }).boundingBox())!;
+    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+    await expect(page.locator('[data-panel-docked]')).toHaveCount(0);
   });
 
   test('heads the guide with the first steps of the seat: a step is marked by hand, its place is lit, and the list is put away and brought back', async ({
     page,
   }) => {
-    await neverSawTheGuide(page);
+    await firstTimeHere(page);
     await waitAppReady(page);
+    await page.getByTestId('welcome-first-steps').click();
     const guide = page.locator('feature-guide-panel');
     await expect(guide).toBeVisible({ timeout: 10000 });
     await panelAtRest(guide);

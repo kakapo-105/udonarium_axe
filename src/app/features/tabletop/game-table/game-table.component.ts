@@ -85,7 +85,7 @@ import { tableForegroundOf } from '@axe/domain/tabletop/table-foreground';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
-import { hasDockColumns } from '@axe/domain/ui/panel-dock';
+import { dockInsetsOf, hasDockColumns } from '@axe/domain/ui/panel-dock';
 import { CardComponent } from '@axe/features/card/card/card.component';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
@@ -97,6 +97,7 @@ import { TableEffectOverlayComponent } from '@axe/features/effect/table-effect-o
 import { PeerCursorComponent } from '@axe/features/lobby/peer-cursor/peer-cursor.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ReplayRouteOverlayComponent } from '@axe/features/replay/replay-route-overlay/replay-route-overlay.component';
+import { ArrangePiecesMenuService } from '@axe/features/tabletop/arrange/arrange-pieces-menu.service';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { FloorPictureComponent } from '@axe/features/tabletop/floor-picture/floor-picture.component';
 import { FloorPictureMenuService } from '@axe/features/tabletop/floor-picture/floor-picture-menu.service';
@@ -226,6 +227,7 @@ const CHARACTER_GENERATOR_PANEL = { width: 460, height: 420 };
 })
 export class GameTableComponent {
   private readonly createMenu = inject(CreateObjectMenuService);
+  private readonly arrangeMenu = inject(ArrangePiecesMenuService);
   private readonly floorPictureRules = inject(FloorPictureService);
   private readonly floorPictureMenus = inject(FloorPictureMenuService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
@@ -590,6 +592,7 @@ export class GameTableComponent {
         void trackLazyLoad(
           import('@axe/features/character/game-data-element-buff/game-data-element-buff.component')
         ).catch(() => undefined);
+        void trackLazyLoad(import('@axe/ui/components/context-menu/context-menu.component')).catch(() => undefined);
       });
     });
   }
@@ -598,10 +601,7 @@ export class GameTableComponent {
   private frameFirstTable(): void {
     const layout = this.tableCamera.layout;
     if (!layout) return;
-    const panelsBeside = !this.viewport.isCompact();
-    this.gestureService.moveTo(
-      firstTableView(this.gestureService.tableView(), layout, this.currentTable, panelsBeside)
-    );
+    this.gestureService.moveTo(firstTableView(this.gestureService.tableView(), layout, this.currentTable));
   }
 
   /**
@@ -882,6 +882,7 @@ export class GameTableComponent {
         lockedFloorPictures: menuPosition ? this.floorPictureMenus.lockedMenuAt(menuPosition.x, menuPosition.y) : [],
         create: this.createMenu.tableMenuGroupsAt(objectPosition),
         party: this.createMenu.gatherPartyMenuAt(objectPosition),
+        arrange: this.arrangeMenu.menuAt(objectPosition),
         canEditSwitches,
         concealed: this.concealment.concealed().map((object) => ({
           label: listedThingLabel(object.name, this.t(`feature.boardSwitch.thing.${object.aliasName}`), this.t),
@@ -1123,6 +1124,7 @@ export class GameTableComponent {
     if (!this._initialized) return;
     const rect = this.rootElementRef().nativeElement.getBoundingClientRect();
     const columns = untracked(() => this.dock.columns());
+    const insets = dockInsetsOf(columns);
     this.tableCamera.setLayout({
       left: rect.left,
       top: rect.top,
@@ -1130,7 +1132,7 @@ export class GameTableComponent {
       height: rect.height,
       boardWidth: this.boardPx.width,
       boardHeight: this.boardPx.height,
-      ...(hasDockColumns(columns) ? { frameWidth: rect.width + columns.left + columns.right } : {}),
+      ...(hasDockColumns(columns) ? { frameWidth: rect.width + insets.left + insets.right } : {}),
     });
   }
 

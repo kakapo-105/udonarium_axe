@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -73,7 +73,7 @@ describe('TextNoteComponent', () => {
     note.destroy();
   });
 
-  it('is pointed at by its panel laid on the note, and turned by the frame round its foot, not by handles on the panel', () => {
+  it('is pointed at by its panel laid on the note, and turned by the frame round its foot, not by handles on the panel', async () => {
     const note = TextNote.create('メモ', '本文');
     fixture.componentRef.setInput('textNote', note);
     fixture.detectChanges();
@@ -88,6 +88,7 @@ describe('TextNoteComponent', () => {
     expect(panel.anchor).toEqual({ owner: note.identifier, part: 'panel', place: 'face' });
     expect(panel.element.classList).toContain('pointer-events-auto');
     expect(placed.some(({ element }) => element.matches('.rotate-grab'))).toBe(false);
+    for (const block of await fixture.getDeferBlocks()) await block.render(DeferBlockState.Complete);
     expect((fixture.nativeElement as HTMLElement).querySelector('turn-frame')).toBeTruthy();
     note.destroy();
   });
@@ -280,6 +281,56 @@ describe('TextNoteComponent', () => {
       expect(component.isEditing()).toBe(true);
       component.onTextAreaBlur();
       expect(component.isEditing()).toBe(false);
+    });
+
+    describe('while it is written in', () => {
+      function field(): HTMLTextAreaElement {
+        return fixture.nativeElement.querySelector('textarea[name="text-note-text"]');
+      }
+
+      function type(text: string): void {
+        field().value = text;
+        field().dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      }
+
+      async function afterTheWrite(): Promise<void> {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+
+      beforeEach(() => {
+        component.enterEdit();
+        fixture.detectChanges();
+      });
+
+      it('shows the text of the note in the field', () => {
+        expect(field().value).toBe('> @勇者\n> こんにちは\n本文');
+      });
+
+      it('writes what is typed to the note a moment after the typing stops', async () => {
+        type('書き直した');
+        expect(field().value).toBe('書き直した');
+
+        await afterTheWrite();
+
+        expect(note.text).toBe('書き直した');
+        expect(field().value).toBe('書き直した');
+      });
+
+      it('writes nothing while a word is being made with an input method, and the word once it is made', async () => {
+        field().dispatchEvent(new CompositionEvent('compositionstart'));
+        type('ほんぶ');
+        await afterTheWrite();
+        expect(note.text).toBe('> @勇者\n> こんにちは\n本文');
+        expect(field().value).toBe('ほんぶ');
+
+        field().value = '本部';
+        field().dispatchEvent(new CompositionEvent('compositionend'));
+        fixture.detectChanges();
+        await afterTheWrite();
+
+        expect(note.text).toBe('本部');
+      });
     });
   });
 

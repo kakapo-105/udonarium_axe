@@ -3,47 +3,80 @@ import { inject, Injectable, Injector, Type, ViewContainerRef } from '@angular/c
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { EFFECT_LIBRARY_MIN_SIZE, readEffectLibrarySize } from '@axe/application/effect/effect-library-size';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
+import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { PANEL_LEAST_HEIGHT_PX, PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { OPENING_GAP_PX, ScreenPlacesService } from '@axe/application/ui/screen-places.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
+import { type PanelCopyStand, type PanelPress, panelPress } from '@axe/domain/ui/panel-press';
 import {
+  type AskedRoomPanel,
   panelLabelKey,
   RoomPanelName,
   roomPanelNamed,
+  type RoomPanelPart,
   StandingRoomPanelName,
   STATUS_AILMENT_PANEL,
 } from '@axe/domain/ui/room-panel';
+import { heightClearOver } from '@axe/domain/ui/screen-box';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
-import { roomClearOf, screenEdgeBoxes } from '@axe/ui/screen-edge';
+import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 
 /**
  * How far down the first panel without a place of its own opens: clear of the toolbars along the
  * top of the screen, which stand over panels and would hide the buttons at the right of a title bar.
  */
-const FIRST_PANEL_TOP = 64;
-
-/** How far a panel given no place opens from the tools standing at the edges of the table's part of the screen. */
-const OPENING_GAP_PX = 8;
+export const FIRST_PANEL_TOP = 64;
 
 /** How wide a panel given no size of its own is taken to open, for the tools it would open under. */
 const OPENING_WIDTH_PX = 400;
 
-/** How far in from the left of the screen the panels the room opens with stand, clear of the menu down that side. */
+/** How far in from the left of the screen the chat window the room opens with stands, clear of the menu down that side. */
 export const START_PANEL_LEFT = 80;
 
-/** How far down from the top of the screen the connection panel opens, and the highest the chat window may stand. */
+/**
+ * How far in from the left the chat window the room opens with stands while the menu stands out as
+ * the sheet that names its entries, at the top left beside its button: clear of the sheet's right edge.
+ */
+export const START_PANEL_BESIDE_MENU = 384;
+
+/** The least left free to the right of the chat window the room opens with. */
+const START_PANEL_RIGHT_GAP = 16;
+
+/** The gap between the panels the room opens with, side by side and one above another. */
+const START_PANEL_GAP = 8;
+
+/**
+ * How much room the widgets that start down the right of the screen take from its right edge beside
+ * the chat window the room opens with: the game clock, the widest of them that low, and a gap at
+ * either side of it.
+ */
+export const START_RIGHT_TOOLS_PX = 256;
+
+/** The highest the chat window the room opens with may stand, from the top of the screen. */
 export const START_PANEL_TOP = 10;
 
 /** How large the chat window opens, on a screen wide enough to open it with the room. */
 export const START_CHAT_SIZE = { width: 660, height: 460 } as const;
 
+/** The least the chat window the room opens with is made wide to keep clear of the widgets down the right. */
+export const START_CHAT_LEAST_WIDTH = 560;
+
 /** How much is left free below the chat window the room opens with, on a screen tall enough to leave it. */
 export const START_CHAT_BOTTOM_GAP = 20;
 
-/** How wide the connection panel opens, the panel the room opens with in the top left corner. */
+/** How wide the connection panel opens, unless as the welcome (see `welcomePlace`). */
 export const PEER_MENU_WIDTH = 420;
+
+/** How high the connection panel opens, unless as the welcome (see `welcomePlace`). */
+export const PEER_MENU_HEIGHT = 300;
+
+/** The least the connection panel the room opens with is made high to keep clear of the chat window below it. */
+export const START_PEER_MENU_LEAST_HEIGHT = 160;
 
 /** How large the guide to the features opens, on a screen with room for it. */
 export const FEATURE_GUIDE_SIZE = { width: 560, height: 640 } as const;
@@ -51,40 +84,126 @@ export const FEATURE_GUIDE_SIZE = { width: 560, height: 640 } as const;
 /** The least the guide to the features can be made, which still shows one entry whole. */
 export const FEATURE_GUIDE_LEAST_SIZE = { width: 300, height: 320 } as const;
 
-/** How much is left free to the right of and below the guide to the features where it opens with the room. */
-export const START_GUIDE_GAP = 20;
+/** How large the connection panel opens as the welcome, on a screen with room for it (see `welcomePlace`). */
+export const WELCOME_SIZE = { width: 460, height: 500 } as const;
+
+/** How much is left free around the welcome, at the least, on a screen too small for it. */
+const WELCOME_GAP = 16;
 
 /**
- * How much is left free to the right of the guide on a screen with room for it: the width of the
- * dock of things to place, which stands down the right edge and over panels, and a gap beside it.
+ * Where the connection panel opens as the welcome to a browser opening the app for the first time:
+ * in the middle of the screen, as large as `WELCOME_SIZE`, or as large as the screen leaves room for
+ * within `WELCOME_GAP` of its edges.
  */
-export const START_GUIDE_DOCK_GAP = 160;
-
-/**
- * How far down the guide to the features opens with the room: below the widgets that stand in a
- * column down the top right corner, the clock in the story the lowest of those shown from the start.
- * Widgets stand over panels, so a panel opened behind them has its title bar and search box hidden.
- */
-export const START_GUIDE_TOP = 248;
-
-/**
- * Where the guide to the features stands when it opens with the room, the first time a browser
- * opens one: toward the right of the screen, clear of the panels that open down its left, of the
- * widgets in the top right corner and of the dock of things to place down the right edge. A screen too short for it below the widgets has it start higher,
- * down to the toolbars along the top, rather than run off the foot of the screen.
- */
-export function startGuidePlace(view: { readonly width: number; readonly height: number }): PanelOption {
-  const roomForDock = view.width >= FEATURE_GUIDE_SIZE.width + START_GUIDE_DOCK_GAP + START_GUIDE_GAP;
-  const right = roomForDock ? START_GUIDE_DOCK_GAP : START_GUIDE_GAP;
-  const width = Math.min(FEATURE_GUIDE_SIZE.width, Math.max(0, view.width - START_GUIDE_GAP - right));
-  const lowest = view.height - START_GUIDE_GAP - FEATURE_GUIDE_LEAST_SIZE.height;
-  const top = Math.max(FIRST_PANEL_TOP, Math.min(START_GUIDE_TOP, lowest));
-  const height = Math.min(FEATURE_GUIDE_SIZE.height, Math.max(0, view.height - top - START_GUIDE_GAP));
-  return { width, height, left: Math.max(0, view.width - width - right), top };
+export function welcomePlace(view: { readonly width: number; readonly height: number }): PanelOption {
+  const width = Math.min(WELCOME_SIZE.width, Math.max(0, view.width - 2 * WELCOME_GAP));
+  const height = Math.min(WELCOME_SIZE.height, Math.max(0, view.height - 2 * WELCOME_GAP));
+  return { width, height, left: Math.round((view.width - width) / 2), top: Math.round((view.height - height) / 2) };
 }
 
-/** What a panel may be asked for and still be opened again by its name alone: where it stands and how large. */
-const PLACE_OPTIONS: ReadonlySet<string> = new Set(['left', 'top', 'width', 'height']);
+/** Where a panel stands and how large, as the room opens with it. */
+export type StartPlace = Required<Pick<PanelOption, 'left' | 'top' | 'width' | 'height'>>;
+
+/**
+ * Where the chat window the room opens with stands: toward the bottom of the screen, as high as
+ * `START_CHAT_SIZE` and no higher than `START_PANEL_TOP`; to the right of the menu's sheet where that
+ * stands out (`sheetOut`), as far as the screen leaves room, and clear of the menu down the left
+ * otherwise; and as wide as `START_CHAT_SIZE`, or as the room left before the widgets down the right
+ * (see `START_RIGHT_TOOLS_PX`), but no narrower than `START_CHAT_LEAST_WIDTH`.
+ */
+export function startChatPlace(
+  view: { readonly width: number; readonly height: number },
+  sheetOut: boolean
+): StartPlace {
+  const { height } = START_CHAT_SIZE;
+  const top = Math.max(START_PANEL_TOP, view.height - height - START_CHAT_BOTTOM_GAP);
+  const from = sheetOut ? START_PANEL_BESIDE_MENU : START_PANEL_LEFT;
+  const width = Math.min(
+    START_CHAT_SIZE.width,
+    Math.max(START_CHAT_LEAST_WIDTH, view.width - from - START_RIGHT_TOOLS_PX)
+  );
+  const beside = Math.min(START_PANEL_BESIDE_MENU, view.width - width - START_PANEL_RIGHT_GAP);
+  const left = sheetOut ? Math.max(START_PANEL_LEFT, beside) : START_PANEL_LEFT;
+  return { left, top, width, height };
+}
+
+/**
+ * Where the connection panel the room opens with stands: above the chat window, at its left (see
+ * `startChatPlace`), clear of the toolbars along the top of the screen, as high as `PEER_MENU_HEIGHT`
+ * or as the room above the chat window leaves, but no lower than `START_PEER_MENU_LEAST_HEIGHT`.
+ */
+export function peerMenuStartPlace(
+  view: { readonly width: number; readonly height: number },
+  sheetOut: boolean
+): StartPlace {
+  const chat = startChatPlace(view, sheetOut);
+  const room = chat.top - START_PANEL_GAP - FIRST_PANEL_TOP;
+  const height = Math.max(START_PEER_MENU_LEAST_HEIGHT, Math.min(PEER_MENU_HEIGHT, room));
+  return { left: chat.left, top: FIRST_PANEL_TOP, width: PEER_MENU_WIDTH, height };
+}
+
+/**
+ * Where the guide to the features opens after the welcome: to the right of the chat window the room
+ * opens with (see `startChatPlace`), at the height of the connection panel, as large as
+ * `FEATURE_GUIDE_SIZE` or as the room before `toolsAt`, where the widgets down the right of the
+ * screen start, leaves. Where that leaves it narrower than `FEATURE_GUIDE_LEAST_SIZE`, it stands over
+ * the chat window instead, as wide as that room leaves from its left and as high as the room below
+ * its top, the connection panel above it left in sight for the first of the first steps.
+ */
+export function featureGuideStartPlace(
+  view: { readonly width: number; readonly height: number },
+  sheetOut: boolean,
+  toolsAt: number
+): StartPlace {
+  const chat = startChatPlace(view, sheetOut);
+  const top = FIRST_PANEL_TOP;
+  const height = Math.max(
+    FEATURE_GUIDE_LEAST_SIZE.height,
+    Math.min(FEATURE_GUIDE_SIZE.height, view.height - top - START_CHAT_BOTTOM_GAP)
+  );
+  const right = toolsAt - START_PANEL_GAP;
+  const besideChat = chat.left + chat.width + START_PANEL_GAP;
+  const width = Math.min(FEATURE_GUIDE_SIZE.width, right - besideChat);
+  if (width >= FEATURE_GUIDE_LEAST_SIZE.width) return { left: besideChat, top, width, height };
+  return {
+    left: chat.left,
+    top: chat.top,
+    width: Math.max(FEATURE_GUIDE_LEAST_SIZE.width, Math.min(FEATURE_GUIDE_SIZE.width, right - chat.left)),
+    height: Math.max(
+      FEATURE_GUIDE_LEAST_SIZE.height,
+      Math.min(FEATURE_GUIDE_SIZE.height, view.height - chat.top - START_CHAT_BOTTOM_GAP)
+    ),
+  };
+}
+
+/**
+ * The panels the room opens with, in the order they are to stand, each later one over those before:
+ * on a screen with room for panels beside the table, the connection panel and the chat window below
+ * it (see `peerMenuStartPlace`, `startChatPlace`); and, to a browser opening the app for the first
+ * time (`welcoming`), the chat window with the connection panel as the welcome over it in place of
+ * the connection panel, in the middle of the screen (see `welcomePlace`). On a phone's screen
+ * (`compact`) the room opens with nothing, but the welcome rising from its bottom over the table.
+ * The two panels go back to the edge their kinds were last docked at in this browser, as a reload
+ * finds them; the welcome stands in the middle, as every panel opened anew floats.
+ */
+export function startPanels(
+  view: { readonly width: number; readonly height: number },
+  compact: boolean,
+  welcoming: boolean,
+  sheetOut = false
+): [RoomPanelName, PanelOption][] {
+  if (compact) return welcoming ? [['peerMenu', { risesOnPhone: true }]] : [];
+  const chat: [RoomPanelName, PanelOption] = ['chatWindow', { ...startChatPlace(view, sheetOut), returnsToDock: true }];
+  if (welcoming) return [chat, ['peerMenu', welcomePlace(view)]];
+  return [['peerMenu', { ...peerMenuStartPlace(view, sheetOut), returnsToDock: true }], chat];
+}
+
+/**
+ * What a panel may be asked for and still be opened again by its name alone: where it stands and how
+ * large, whether it rises from the bottom of a phone's screen, and whether it goes back to the edge
+ * its kind was last docked at.
+ */
+const PLACE_OPTIONS: ReadonlySet<string> = new Set(['left', 'top', 'width', 'height', 'risesOnPhone', 'returnsToDock']);
 
 /**
  * Whether the options a panel is opened with ask only for where it stands and how large, so that
@@ -94,9 +213,27 @@ function asksOnlyForPlace(extra: PanelOption): boolean {
   return Object.keys(extra).every((key) => PLACE_OPTIONS.has(key));
 }
 
+/** The options a panel was opened with, but for going back to the edge its kind was docked at: it opens afloat. */
+function afloat(extra: PanelOption): PanelOption {
+  const { returnsToDock: _back, ...rest } = extra;
+  return rest;
+}
+
 interface RoomPanel {
   load: () => Promise<Type<unknown>>;
   option: PanelOption;
+  /**
+   * Whether each copy of the panel shows something of its own, a tab or a mode picked in it, as
+   * several are kept open side by side; its button then opens one more at every press, rather than
+   * bringing forward or closing one standing.
+   */
+  eachItsOwn?: true;
+}
+
+/** How a press on the button of one of the room's panels asks for it (see `RoomPanelService.press`). */
+export interface PanelPressWay {
+  /** Whether one more is asked for beside those standing, as with Shift held. */
+  readonly another?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -105,9 +242,13 @@ export class RoomPanelService {
   private readonly t = inject(TRANSLATE_FN);
   private readonly injector = inject(Injector);
   private readonly aiLinkView = inject(AiLinkViewService);
+  private readonly minigameView = inject(MinigameViewService);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
   private readonly dock = inject(PanelDockService);
+  private readonly places = inject(ScreenPlacesService);
   private readonly document = inject(DOCUMENT);
+  private readonly viewport = inject(ViewportService);
+  private readonly menuState = inject(MenuStateService);
 
   private opened = 0;
 
@@ -134,14 +275,204 @@ export class RoomPanelService {
   }
 
   /**
-   * The panel a name asks for, turned to the half of it the name means where it is one the panel used
-   * to go by. From there on the panel goes by its own name: moved into a window of its own and brought
-   * back, it is opened again by that, and keeps the half it was showing.
+   * The panel a name asks for, turned to the part of it the name means where it means one. From there
+   * on the panel goes by its own name: moved into a window of its own and brought back, it is opened
+   * again by that, and keeps the part it was showing.
    */
   private turnedTo(name: RoomPanelName): StandingRoomPanelName {
-    const { panel, half } = roomPanelNamed(name);
-    if (half) this.aiLinkView.show(half);
-    return panel;
+    const asked = roomPanelNamed(name);
+    this.turnTo(asked);
+    return asked.panel;
+  }
+
+  /**
+   * Turns a panel with parts to the part a name asks for, before it is drawn or brought forward: the
+   * half of the AI link panel, or the game among the minigames, which asked for by its own name opens
+   * on the game that waits for a bet (see `MinigameViewService.showFitting`). Every panel with parts is
+   * turned here, so each is turned the same whichever way it is asked for.
+   */
+  private turnTo(asked: AskedRoomPanel): void {
+    switch (asked.panel) {
+      case 'aiLink':
+        if (asked.part) this.aiLinkView.show(asked.part);
+        return;
+      case 'minigames':
+        if (asked.part) this.minigameView.show(asked.part);
+        else this.minigameView.showFitting();
+        return;
+    }
+  }
+
+  /** Whether a panel with parts shows the part a name asks for, as {@link turnTo} turns it. */
+  private showsPart(asked: RoomPanelPart): boolean {
+    switch (asked.panel) {
+      case 'aiLink':
+        return this.aiLinkView.tab() === asked.part;
+      case 'minigames':
+        return this.minigameView.game() === asked.part;
+    }
+  }
+
+  /**
+   * Presses the button of one of the room's panels, as a toolbar, the menu, a hotbar slot or a key
+   * does (see `panelPress`): opens it where none stands by its name, brings forward one standing out
+   * of sight or behind other panels, and closes the one in front. One standing only in a window of
+   * its own has that window brought forward instead. A name that means a part of a panel shows that
+   * part where the panel stands in front showing another.
+   *
+   * Asked for `another`, a panel that may stand several at a time opens one more beside those
+   * standing; one that stands one at a time is pressed as ever, a second of it being none. A panel
+   * whose copies each show something of their own opens one more at every press (see
+   * {@link opensAnotherAtPress}).
+   */
+  press(name: RoomPanelName, way: PanelPressWay = {}): void {
+    const asked = roomPanelNamed(name);
+    if ((way.another && this.mayOpenAnother(name)) || this.opensAnotherAtPress(name)) {
+      this.open(name);
+      return;
+    }
+    const copies = this.copiesOf(asked.panel);
+    const pressed = this.pressOn(copies);
+    if (pressed.kind === 'close' && asked.part && !this.showsPart(asked)) {
+      this.turnTo(asked);
+      return;
+    }
+    this.carryOut(name, copies, pressed);
+  }
+
+  /**
+   * Has one of the room's panels seen: brings forward one standing by its name, out of sight or
+   * not, or the window of its own it stands in, and opens it where none stands. For what sends the
+   * reader to a panel, which is never to close it.
+   */
+  show(name: RoomPanelName): void {
+    const copies = this.copiesOf(roomPanelNamed(name).panel);
+    const pressed = this.pressOn(copies);
+    this.carryOut(name, copies, pressed.kind === 'close' ? { kind: 'forward', copy: pressed.copy } : pressed);
+  }
+
+  /**
+   * Opens what follows the welcome as it is put away (see `WelcomeService`): on a phone's screen, the
+   * guide to the features where its first steps are asked for (`firstSteps`), as panels open there;
+   * on a wider one, the connection panel where the room opens with it, and the guide to the features
+   * to its right, before the widgets standing down the right of the screen (see
+   * `featureGuideStartPlace`).
+   */
+  afterWelcome(firstSteps: boolean): void {
+    if (this.viewport.isCompact()) {
+      if (firstSteps) this.show('featureGuide');
+      return;
+    }
+    const window = this.document.defaultView;
+    const view = { width: window?.innerWidth ?? 0, height: window?.innerHeight ?? 0 };
+    const sheetOut = this.menuState.open() && !this.menuState.narrow();
+    this.openInTurn([
+      ['peerMenu', { ...peerMenuStartPlace(view, sheetOut), returnsToDock: true }],
+      ['featureGuide', featureGuideStartPlace(view, sheetOut, this.toolsDownTheRight(view))],
+    ]);
+  }
+
+  /**
+   * Where across the screen the widgets standing down its right start, beside the rows the guide to
+   * the features opens over: the left edge of the nearest of those standing in its right half, or
+   * the right edge of the screen where none does.
+   */
+  private toolsDownTheRight(view: { readonly width: number }): number {
+    const bottom = FIRST_PANEL_TOP + FEATURE_GUIDE_SIZE.height;
+    const lefts = screenEdgeBoxes(this.document, true)
+      .filter((box) => box.left >= view.width / 2 && box.top < bottom && box.bottom > FIRST_PANEL_TOP)
+      .map((box) => box.left);
+    return Math.min(view.width, ...lefts);
+  }
+
+  /**
+   * Whether one of the room's panels stands by its name, on the table or in a window of its own.
+   * Read as a signal, it follows panels as they come and go.
+   */
+  isStanding(name: RoomPanelName): boolean {
+    return this.copiesOf(roomPanelNamed(name).panel).length > 0;
+  }
+
+  /** What a press does to the copies of a panel standing, as each stands now (see `panelPress`). */
+  private pressOn(copies: readonly PanelService[]): PanelPress {
+    return panelPress(
+      copies.map((copy) => this.standOf(copy)),
+      this.frontOrder()
+    );
+  }
+
+  private carryOut(name: RoomPanelName, copies: readonly PanelService[], pressed: PanelPress): void {
+    switch (pressed.kind) {
+      case 'open':
+        this.open(name);
+        return;
+      case 'focusAway':
+        copies[pressed.copy].standingFrame?.frameDocument().defaultView?.focus();
+        return;
+      case 'forward':
+        this.turnedTo(name);
+        copies[pressed.copy].bringForward();
+        return;
+      case 'close':
+        copies[pressed.copy].close();
+        return;
+    }
+  }
+
+  /** Whether one of the room's panels may stand several at a time, so that one more can be opened beside those standing. */
+  mayOpenAnother(name: RoomPanelName): boolean {
+    return this.panelOf(roomPanelNamed(name).panel).option.single === undefined;
+  }
+
+  /**
+   * Whether a press on the button of one of the room's panels opens one more of it whatever stands:
+   * a chat window, an inventory, the file list or the object list, each copy of which shows a tab, a
+   * mode or a filter of its own.
+   */
+  opensAnotherAtPress(name: RoomPanelName): boolean {
+    return this.panelOf(roomPanelNamed(name).panel).eachItsOwn === true;
+  }
+
+  /**
+   * The panels standing that were opened by a name, in the order they were opened; a panel opened
+   * with something of its own to set up is known by no name, and is none of them.
+   */
+  private copiesOf(name: StandingRoomPanelName): readonly PanelService[] {
+    return this.panelService.standingPanels().filter((panel) => panel.reopenName === name);
+  }
+
+  /** How a panel stands, as pressing its button reads it. */
+  private standOf(panel: PanelService): PanelCopyStand {
+    const frame = panel.standingFrame;
+    const docking = frame?.docking() ?? null;
+    return {
+      away: frame !== null && frame.frameDocument() !== this.document,
+      frontTab: frame?.frontPanel() === panel,
+      folded: frame?.isFolded() ?? false,
+      docked: docking !== null,
+      stowed: docking !== null && this.dock.isStowed(docking.spot.side),
+      order: frame?.stackOrder() ?? 0,
+    };
+  }
+
+  /**
+   * Where the floating panel in front of all the others on the table stands among them. A panel
+   * kept on a layer of its own, as a cut-in, or drawn with no frame or not at all, takes no turn
+   * among them and is left out.
+   */
+  private frontOrder(): number {
+    const frames = new Set(
+      this.panelService
+        .standingPanels()
+        .filter((panel) => !panel.layer && !panel.isCutIn && !panel.invisible && !panel.frameless && !panel.isGhost())
+        .map((panel) => panel.standingFrame)
+    );
+    let front = Number.NEGATIVE_INFINITY;
+    for (const frame of frames) {
+      if (!frame || frame.docking() || frame.frameDocument() !== this.document) continue;
+      front = Math.max(front, frame.stackOrder());
+    }
+    return front;
   }
 
   /**
@@ -216,10 +547,17 @@ export class RoomPanelService {
 
   /**
    * What one of the room's panels is opened with, however its code comes: its title, its place, and
-   * what its bar offers. A panel given no place opens a step down and across from the last (see
-   * `openingCorner`), and as much lower than it is drawn as the tools over the table put it below
-   * where it would open without them, so that it reaches no further down than it would: what stands
-   * below it, as the chat, is left in view. It is no lower than it may be made.
+   * what its bar offers.
+   *
+   * A panel asked for nothing, opened by its name alone with no copy of it standing, opens where it
+   * was left in this browser, at the size it was left at (see `ScreenPlacesService.recall`).
+   * One never left, a second copy beside one standing, and one opened with something to set up open
+   * in the clear nearest a step down and across from the last (see `openingCorner` and
+   * `PanelOption.seeksRoom`), as much lower than it is drawn as the tools over the table put that
+   * step below where it would be without them, so that it reaches no further down than it would:
+   * what stands below it, as the chat, is left in view. It is no lower than it may be made. A panel
+   * asked for a place, as an arrangement of the windows and the panels the room opens with ask,
+   * opens just there.
    */
   private optionFor<T>(
     name: StandingRoomPanelName,
@@ -229,6 +567,10 @@ export class RoomPanelService {
   ): PanelOption {
     const panel = this.panelOf(name);
     const given = { ...panel.option, ...extra };
+    const byName = setup === undefined && asksOnlyForPlace(extra);
+    const unplaced = extra.left === undefined && extra.top === undefined && host === undefined;
+    const asksNothing = unplaced && setup === undefined && Object.keys(extra).length === 0;
+    const kept = asksNothing && this.copiesOf(name).length === 0 ? this.places.recall(name) : null;
     const { left, top, lowered } = this.openingCorner(given.width ?? OPENING_WIDTH_PX);
     const option: PanelOption = {
       title: this.t(panelLabelKey(name)),
@@ -238,10 +580,12 @@ export class RoomPanelService {
       left,
       top,
       ...extra,
-      ...(extra.top === undefined && given.height !== undefined && lowered > 0
-        ? { height: Math.max(given.minHeight ?? PANEL_LEAST_HEIGHT_PX, given.height - lowered) }
-        : {}),
-      ...(setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
+      ...(kept ??
+        (extra.top === undefined && given.height !== undefined && lowered > 0
+          ? { height: Math.max(given.minHeight ?? PANEL_LEAST_HEIGHT_PX, given.height - lowered) }
+          : {})),
+      ...(unplaced && !kept ? { seeksRoom: true } : {}),
+      ...(byName ? { reopenAs: name } : {}),
     };
     this.opened += 1;
     return option;
@@ -250,9 +594,9 @@ export class RoomPanelService {
   /**
    * Where a panel this wide given no place opens: a step down and across from the last, counted
    * from the top left of the table's part of the screen, and below the tools standing over the
-   * table across the width it opens at (see `roomClearOf`), which stand over panels and would hide
+   * table across the width it opens at (see `heightClearOver`), which stand over panels and would hide
    * what a panel opened under them shows. A tool off to the side of it is left out, and so is a
-   * part out only while it is used, as the menu's drawer the panel is opened from (see
+   * part out only while it is used, as the menu's sheet the panel is opened from (see
    * `SCREEN_EDGE_PASSING`). Its bar is kept within the table's part of the screen. `lowered` is how
    * far below where it would open without the tools that is.
    */
@@ -262,8 +606,12 @@ export class RoomPanelService {
       range.left,
       Math.min(range.left + 100 + ((this.opened % 20) + 1) * 5, range.right - FIRST_PANEL_TOP)
     );
-    const across = screenEdgeBoxes(this.document, true).filter((box) => box.right > left && box.left < left + width);
-    const clear = roomClearOf(range, across, OPENING_GAP_PX);
+    const clear = heightClearOver(
+      range,
+      screenEdgeBoxes(this.document, true),
+      { left, right: left + width },
+      OPENING_GAP_PX
+    );
     const step = (this.opened % 10) * 20;
     const onTable = (top: number) => Math.max(range.top, Math.min(top, range.bottom - FIRST_PANEL_TOP));
     const usual = onTable(range.top + FIRST_PANEL_TOP + step);
@@ -276,7 +624,8 @@ export class RoomPanelService {
    * already out as a tab (`PanelWindowService.joinControl`).
    *
    * They are offered only on a panel standing on the table: one already in a window has the
-   * operating system's own frame to close, and closing it brings the panel back here.
+   * operating system's own frame to close, and closing it brings the panel back here, afloat as a
+   * panel opened anew, whatever edge its kind was docked at.
    */
   private popOutControl<T>(
     name: RoomPanelName,
@@ -300,8 +649,8 @@ export class RoomPanelService {
             key: `room:${name}`,
             // Opened again the way it was opened here, so a panel asked for at a size, with a
             // title of its own or something to set up keeps all of it on the way out and back.
-            open: (host) => this.open(name, { ...extra, left: 0, top: 0 }, setup, host),
-            restore: () => this.open(name, extra, setup),
+            open: (host) => this.open(name, { ...afloat(extra), left: 0, top: 0 }, setup, host),
+            restore: () => this.open(name, afloat(extra), setup),
             pose: frame?.pose(),
           });
           // Closed only once the window is really there: one the browser refuses would
@@ -319,11 +668,12 @@ export class RoomPanelService {
         return {
           load: () => import('@axe/features/chat/chat-window/chat-window.component').then((m) => m.ChatWindowComponent),
           option: { width: 700, height: 500, minWidth: 300, minHeight: 460 },
+          eachItsOwn: true,
         };
       case 'peerMenu':
         return {
           load: () => import('@axe/features/lobby/peer-menu/peer-menu.component').then((m) => m.PeerMenuComponent),
-          option: { width: PEER_MENU_WIDTH, height: 300 },
+          option: { width: PEER_MENU_WIDTH, height: PEER_MENU_HEIGHT },
         };
       case 'tableSetting':
         return {
@@ -348,6 +698,7 @@ export class RoomPanelService {
               (m) => m.GameObjectInventoryComponent
             ),
           option: { width: 450, height: 600 },
+          eachItsOwn: true,
         };
       case 'menuEditor':
         return {
@@ -385,12 +736,14 @@ export class RoomPanelService {
               (m) => m.GameObjectListPanelComponent
             ),
           option: { width: 460, height: 620, left: 100, top: 40 },
+          eachItsOwn: true,
         };
       case 'fileStorage':
         return {
           load: () =>
             import('@axe/features/file/file-storage/file-storage.component').then((m) => m.FileStorageComponent),
           option: { width: 450, height: 600 },
+          eachItsOwn: true,
         };
       case 'modelLibrary':
         return {
@@ -551,6 +904,14 @@ export class RoomPanelService {
               (m) => m.MyDiceSettingComponent
             ),
           option: { width: 440, height: 560, single: 'my-dice' },
+        };
+      case 'minigames':
+        return {
+          load: () =>
+            import('@axe/features/minigame/minigame-panel/minigame-panel.component').then(
+              (m) => m.MinigamePanelComponent
+            ),
+          option: { width: 600, height: 820, minWidth: 340, minHeight: 520, single: 'minigames' },
         };
       case 'diceTableSetting':
         return {

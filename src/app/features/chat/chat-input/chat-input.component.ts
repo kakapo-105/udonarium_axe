@@ -46,8 +46,10 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
 import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
+import { observeSize } from '@axe/core/util/observe-size';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { chatColorOf } from '@axe/domain/chat/chat-color';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { composeChatOutgoing, composeStampOutgoing } from '@axe/domain/chat/chat-outgoing';
@@ -57,6 +59,7 @@ import { inlineStampsAlone, inlineStampToken, isInlineStampId } from '@axe/domai
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
 import { holdsTargetNumber, mayPinTargetNumber } from '@axe/domain/chat/target-number';
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
+import { lintFindingText } from '@axe/domain/chat-syntax/chat-lint-message';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
@@ -67,6 +70,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { vnEmoteLabels } from '@axe/domain/visual-novel/vn-emote-label';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import type { ChatEditorField } from '@axe/features/chat/chat-editor/chat-editor';
 import { CHAT_HIGHLIGHT_LIMIT } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -77,6 +81,11 @@ import { ChatInputColorsComponent } from '@axe/features/chat/chat-input/chat-inp
 import { ChatInputDiceBotHelper } from '@axe/features/chat/chat-input/chat-input-dicebot';
 import { allowsChat } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { ChatInputHistory } from '@axe/features/chat/chat-input/chat-input-history';
+import { ChatInputStaging } from '@axe/features/chat/chat-input/chat-input-staging';
+import { ChatInputStagingComponent } from '@axe/features/chat/chat-input/chat-input-staging.component';
+import { type ChatPickRow, recentSpeakersOf, speakerRows } from '@axe/features/chat/chat-input/chat-pick-list';
+import { ChatPickListComponent } from '@axe/features/chat/chat-input/chat-pick-list.component';
+import { barFitsRow } from '@axe/features/chat/chat-input/chat-row-fit';
 import {
   type ChatSyntaxGroup,
   chatSyntaxGroups,
@@ -103,6 +112,30 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 /** The room a select's list wants above it before it opens upward: the most it shows at once. */
 const LIST_ROOM = 240;
 
+/** The popovers a chat input opens from its buttons, of which one stands open at a time. */
+type InputPopover = 'colors' | 'findings' | 'keys' | 'speaker' | 'staging' | 'target';
+
+/** The width each popover would like. */
+const POPOVER_WIDTHS: Record<InputPopover, number> = {
+  colors: 160,
+  findings: 320,
+  keys: 290,
+  speaker: 260,
+  staging: 300,
+  target: 220,
+};
+
+/**
+ * The keys the box answers to, each with what it does, as the list opened from the bar of buttons
+ * over the box shows them: the keys held together, and the words for what they do.
+ */
+const KEY_ROWS: readonly { readonly chord: readonly string[]; readonly label: string }[] = [
+  { chord: ['Enter'], label: 'feature.chat.input.keySend' },
+  { chord: ['Shift', 'Enter'], label: 'feature.chat.input.keyNewline' },
+  { chord: ['Ctrl', '↑↓'], label: 'feature.chat.input.keyHistory' },
+  { chord: ['Ctrl', '←→'], label: 'feature.chat.input.keyTab' },
+];
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-input',
@@ -126,6 +159,8 @@ const LIST_ROOM = 240;
     ChatToolbarComponent,
     RovingToolbarDirective,
     ChatInputColorsComponent,
+    ChatInputStagingComponent,
+    ChatPickListComponent,
   ],
 })
 export class ChatInputComponent {
@@ -133,6 +168,8 @@ export class ChatInputComponent {
   private readonly mobileLayout = inject(MobileLayoutService);
   private readonly denseLayout = inject(DenseLayoutService);
   protected readonly barButtonClass = CHAT_INPUT_BAR_BUTTON_CLASS;
+  /** The keys the box answers to, listed from a button by the formatting buttons, or at the foot of a docked input. */
+  protected readonly keyRows = KEY_ROWS;
   protected readonly barWordButtonClass =
     'text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent px-1 py-0 text-[12px] font-semibold transition-colors hover:shadow-none pointer-coarse:h-8 pointer-coarse:min-w-8 dense:pointer-fine:h-5.5';
   protected readonly ruleClass = 'bg-ui-border-panel h-4 w-px shrink-0 @max-[420px]:hidden';
@@ -144,16 +181,30 @@ export class ChatInputComponent {
    */
   protected readonly targetNumberBandClass =
     'border-ui-border-panel text-ui-text rounded-ui-sm box-border flex min-h-7 min-w-0 items-center gap-2 border border-solid px-2 py-0 text-[11px]';
+  /** The mark on what was found in the line where it stands along the foot of a docked frame, by the send button. */
+  protected readonly findingsFootClass =
+    'border-ui-border-panel bg-ui-elevated text-ui-muted data-[severity=error]:text-ui-danger data-[severity=warning]:text-ui-warning data-[severity=info]:text-ui-accent m-0 mr-0.5 flex h-5 cursor-pointer items-center gap-0.5 rounded-full border border-solid px-1.5 text-[11px] leading-none font-semibold hover:shadow-none [&_i]:text-[13px]!';
+  /** The chip saying whom a docked input's line goes to, which turns the colour of a whisper while it is one. */
+  protected readonly targetChipClass =
+    'text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-expanded:bg-ui-hover data-[whisper]:bg-ui-accent-bg data-[whisper]:text-ui-accent rounded-ui-sm m-0 flex h-7 max-w-[55%] min-w-0 shrink cursor-pointer items-center gap-1 border-none bg-transparent pr-0.5 pl-1.5 text-[12.5px] transition-colors hover:shadow-none data-[whisper]:font-bold';
   protected readonly findingRowClass =
     'text-ui-text hover:bg-ui-hover data-[severity=error]:[&_i]:text-ui-danger data-[severity=warning]:[&_i]:text-ui-warning data-[severity=info]:[&_i]:text-ui-accent rounded-ui-sm m-0 flex w-full cursor-pointer items-start gap-2 border-none bg-transparent px-2 py-1 text-left text-[12px] leading-snug [&_i]:mt-px [&_i]:text-[15px]!';
 
   private readonly colorsButton = viewChild<ElementRef<HTMLElement>>('colorsButton');
   private readonly colorsPanel = viewChild(ChatInputColorsComponent);
+  private readonly stagingButton = viewChild<ElementRef<HTMLElement>>('stagingButton');
+  private readonly stagingPanel = viewChild(ChatInputStagingComponent);
   private readonly findingsButton = viewChild<ElementRef<HTMLElement>>('findingsButton');
   private readonly findingsPanel = viewChild<ElementRef<HTMLElement>>('findingsPanel');
+  private readonly keysButton = viewChild<ElementRef<HTMLElement>>('keysButton');
+  private readonly keysPanel = viewChild<ElementRef<HTMLElement>>('keysPanel');
   /** The bar of buttons over the box, which the bar over a selection keeps clear of. */
   private readonly editsBar = viewChild<ElementRef<HTMLElement>>('editsBar');
-  private readonly panel = signal<{ which: 'colors' | 'findings'; popover: AnchoredPopover } | null>(null);
+  private readonly speakerButton = viewChild<ElementRef<HTMLElement>>('speakerButton');
+  private readonly targetButton = viewChild<ElementRef<HTMLElement>>('targetButton');
+  private readonly speakerList = viewChild('speakerList', { read: ChatPickListComponent });
+  private readonly targetList = viewChild('targetList', { read: ChatPickListComponent });
+  private readonly panel = signal<{ which: InputPopover; popover: AnchoredPopover } | null>(null);
 
   /**
    * The popover standing open from the bar or the box: the speech colours, or what was found in the
@@ -165,20 +216,20 @@ export class ChatInputComponent {
   });
 
   /** Opens a popover over its button, upward as the chat sits at the foot of the screen, or shuts it. */
-  protected togglePanel(which: 'colors' | 'findings'): void {
+  protected togglePanel(which: InputPopover): void {
     const wasOpen = this.openPanel() === which;
     this.closePanel();
     if (wasOpen) return;
-    const anchor = which === 'colors' ? this.colorsButton() : this.findingsButton();
-    const panel = which === 'colors' ? this.colorsPanel()?.panel() : this.findingsPanel();
+    if (which === 'speaker') this.noteRecentSpeakers();
+    const { anchor, panel } = this.popoverParts(which);
     if (!anchor || !panel) return;
     const popover = new AnchoredPopover(
       () => anchor.nativeElement,
       () => panel.nativeElement,
       {
-        width: which === 'colors' ? 160 : 320,
+        width: POPOVER_WIDTHS[which],
         minHeight: 40,
-        align: 'end',
+        align: which === 'speaker' || which === 'target' ? 'start' : 'end',
         prefer: 'up',
       }
     );
@@ -188,6 +239,27 @@ export class ChatInputComponent {
       return;
     }
     afterNextRender(() => popover.place(), { injector: this.injector });
+  }
+
+  /** The button a popover hangs off, and the popover itself, while both are drawn. */
+  private popoverParts(which: InputPopover): {
+    anchor: ElementRef<HTMLElement> | undefined;
+    panel: ElementRef<HTMLElement> | undefined;
+  } {
+    switch (which) {
+      case 'colors':
+        return { anchor: this.colorsButton(), panel: this.colorsPanel()?.panel() };
+      case 'findings':
+        return { anchor: this.findingsButton(), panel: this.findingsPanel() };
+      case 'keys':
+        return { anchor: this.keysButton(), panel: this.keysPanel() };
+      case 'speaker':
+        return { anchor: this.speakerButton(), panel: this.speakerList()?.panel() };
+      case 'staging':
+        return { anchor: this.stagingButton(), panel: this.stagingPanel()?.panel() };
+      case 'target':
+        return { anchor: this.targetButton(), panel: this.targetList()?.panel() };
+    }
   }
 
   protected closePanel(): void {
@@ -469,7 +541,7 @@ export class ChatInputComponent {
   /** What a finding says, in the reader's language. */
   protected findingText(found: ChatDiagnostic): string {
     this.language.currentLang();
-    return this.t(`feature.chat.lint.${found.code}`, found.params ? { ...found.params } : undefined);
+    return lintFindingText(found, this.t);
   }
 
   /**
@@ -486,16 +558,21 @@ export class ChatInputComponent {
     field?.select({ from: found.from, to: found.to });
   }
 
-  /** What the empty box says in place of its keys, in the plain box and the editor alike. */
+  /**
+   * What the empty box says, in the plain box and the editor alike: the panel's own words where it
+   * fills the box its own way, and a short call to write otherwise. The keys are told by the send
+   * button (see `sendTitle`), so the box is left to what is written in it.
+   */
   protected readonly placeholderText = computed(() => {
     this.language.currentLang();
-    const own = this.placeholder();
-    if (own) return own;
-    return this.t(
-      this.compactDisplay() || this.isCompact() || this.narrow()
-        ? 'feature.chat.input.textareaPlaceholderShort'
-        : 'feature.chat.input.textareaPlaceholder'
-    );
+    return this.placeholder() || this.t('feature.chat.input.textareaPlaceholderShort');
+  });
+
+  /** What the send button says as the pointer comes over it: that it sends, and the keys the box is written with where they are its own. */
+  protected readonly sendTitle = computed(() => {
+    this.language.currentLang();
+    const send = this.t('feature.chat.input.send');
+    return this.placeholder() ? send : `${send}\n${this.t('feature.chat.input.keysHint')}`;
   });
 
   /** Puts the caret in the box lines are typed into, where there is one. */
@@ -529,6 +606,11 @@ export class ChatInputComponent {
    */
   readonly low = input(false);
   /**
+   * The kind of edge the chat is docked at, which it writes in a box laid out for as no floating
+   * window is (see `ChatWindowComponent.docked`); null while it floats.
+   */
+  readonly docked = input<'column' | 'band' | null>(null);
+  /**
    * Whether the input is laid out for a phone, where the room above the box is one row and no more:
    * a small picture of the speaker, the speaker, whom it is said to and the dice bot along it, the
    * buttons for how the line goes out along the top of the box with those for what it says, and the
@@ -544,13 +626,42 @@ export class ChatInputComponent {
   /**
    * Whether the bar of buttons that edit the line stands in the row of the speaker, whom it is said to
    * and the dice bot rather than along the top of the box, which then has the bar's height as well:
-   * in the dense layout and in a low band, beside the portrait. Where the row has too little width
-   * left for it, the bar goes on to a line of its own under the selects, still over the box and always
-   * to be pressed.
+   * wherever the portrait stands beside the box and the row holds the selects and the bar side by
+   * side (see `rowFits`), and always in the dense layout and in a low band. There, where the row has
+   * too little width left for it, the bar goes on to a line of its own under the selects, still over
+   * the box and always to be pressed.
    */
   protected readonly barInSpeakerRow = computed(
-    () => !this.compactDisplay() && (this.denseLayout.active() || this.low()) && !this.boxFullWidth()
+    () => !this.compactDisplay() && !this.boxFullWidth() && (this.denseLayout.active() || this.low() || this.rowFits())
   );
+
+  /**
+   * Whether the row over the box holds the selects and the bar of buttons side by side, each as wide
+   * as it is on one line; measured as the input, the row or the bar changes size.
+   */
+  private readonly rowFits = signal(true);
+  private readonly selectsRow = viewChild<ElementRef<HTMLElement>>('selectsRow');
+
+  /**
+   * Measures whether the bar fits the row over the box each time the row, a part of it, the bar or
+   * what the bar holds changes size, as when the buttons of the bar arrive in place of the room kept
+   * for them.
+   */
+  private followRowFit(): void {
+    effect((onCleanup) => {
+      const row = this.selectsRow()?.nativeElement;
+      const bar = this.editsBar()?.nativeElement;
+      if (!row || !bar) return;
+      const check = () => {
+        const fits = barFitsRow(row, bar);
+        if (fits !== null) this.rowFits.set(fits);
+      };
+      const watched = [row, bar, ...Array.from(row.children), ...Array.from(bar.children)];
+      const stops = watched.map((element) => observeSize(element, check));
+      afterNextRender(check, { injector: this.injector });
+      onCleanup(() => stops.forEach((stop) => stop()));
+    });
+  }
   /**
    * Whether the box keeps room for the mark on findings beside its text rather than under it, either
    * only while there are findings: a palette's box running the full width is a line tall, and growing
@@ -725,6 +836,7 @@ export class ChatInputComponent {
 
   constructor() {
     afterNextRender(() => this.toolbarWanted.set(true));
+    this.followRowFit();
     this.destroyRef.onDestroy(() => this.closePanel());
     this.objectChange.onObjectChangedForAlias(
       [GameCharacter.aliasName],
@@ -897,6 +1009,16 @@ export class ChatInputComponent {
   /** The colours the lines go out in, for whoever is speaking. */
   protected readonly colors: ChatInputColors = new ChatInputColors({ sendFrom: () => this.sendFrom });
 
+  /** How the next line is staged, as picked from the staging button's popover; gone once it is sent. */
+  protected readonly staging = new ChatInputStaging();
+
+  /** What the staging button says it is, with what is chosen for the next line where anything is. */
+  protected readonly stagingTitle = computed(() => {
+    const labels = vnEmoteLabels(this.staging.emote(), this.t);
+    if (labels.length < 1) return this.t('feature.chat.input.staging');
+    return this.t('feature.chat.input.stagingChosen', { labels: labels.join('・') });
+  });
+
   /** Which of the three colour slots the next line is sent in. */
   readonly colorSelectNo = this.colors.selected.asReadonly();
 
@@ -974,6 +1096,108 @@ export class ChatInputComponent {
       image = object.image;
     }
     return image ? image : ImageFile.Empty;
+  }
+
+  /**
+   * Who speaks, as the top of a docked input shows them: the name, the picture beside the line, the
+   * first letter of the name for a speaker without one, the colour the letter stands on, and the
+   * colour the name is drawn in: the line's own where it reads on the page, the page's text colour
+   * where it does not.
+   */
+  protected readonly speakerLook = computed(() => {
+    const identifier = this.sendFrom;
+    this.objectChange.versionOf(identifier)();
+    this.objectChange.fileVersion();
+    this.objectChange.trackMyCursor();
+    const speaker = this.objectStore.get(identifier);
+    const name =
+      speaker instanceof GameCharacter ? this.names.shown(speaker) : speaker instanceof PeerCursor ? speaker.name : '';
+    return {
+      name,
+      url: this.imageFile.url,
+      initial: [...name.trim()][0] ?? '',
+      face: this.colors.colorOf(this.colors.selected()),
+      ink: this.colors.nameInk() ?? 'var(--ui-text)',
+    };
+  });
+
+  /** The speakers this seat spoke as lately in the tab, read as the list of speakers opens. */
+  private readonly recentSpeakers = signal<string[]>([]);
+
+  private noteRecentSpeakers(): void {
+    const tab = this.objectStore.get(this.chatTabidentifier());
+    this.recentSpeakers.set(tab instanceof ChatTab ? recentSpeakersOf(tab.chatMessages) : []);
+  }
+
+  /**
+   * The speakers a docked input lists to pick from, with their faces: those spoken as lately first,
+   * then the other characters, then this seat itself where it may speak as itself here.
+   */
+  protected readonly speakerChoices = computed<ChatPickRow[]>(() => {
+    this.language.currentLang();
+    this.objectChange.fileVersion();
+    this.objectChange.trackMyCursor();
+    const rows: ChatPickRow[] = this.gameCharacters().map((character) => ({
+      id: character.identifier,
+      name: this.names.shown(character),
+      face: { url: character.imageFile?.url ?? '', ink: chatColorOf(character, 0) },
+    }));
+    if (!this.onlyCharacters()) {
+      const me = this.myPeer;
+      rows.push({
+        id: me.identifier,
+        name: me.name,
+        note: this.t('feature.chat.input.you'),
+        face: { url: me.image?.url ?? '', ink: chatColorOf(me, 0) },
+      });
+    }
+    return speakerRows(rows, this.recentSpeakers(), {
+      recent: this.t('feature.chat.input.recentSpeakers'),
+      others: this.t('feature.chat.input.otherSpeakers'),
+    });
+  });
+
+  /** Whom a docked input's line goes to, as its chip says it: everyone, or a whisper to one seat. */
+  protected readonly targetLabel = computed(() => {
+    this.language.currentLang();
+    const to = this._sendTo();
+    if (!to) return this.t('feature.chat.input.toEveryone');
+    this.objectChange.versionOf(to)();
+    const peer = this.objectStore.get(to);
+    return this.t('feature.chat.input.whisperTo', { name: peer instanceof PeerCursor ? peer.name : '' });
+  });
+
+  /** The seats a docked input lists to send the line to: everyone first, then each seat to whisper to. */
+  protected readonly targetRows = computed<ChatPickRow[]>(() => {
+    this.language.currentLang();
+    this.objectChange.collectionOf(PeerCursor.aliasName)();
+    this.objectChange.trackMyCursor();
+    this._sendTo();
+    const peers = this.otherPeers;
+    for (const peer of peers) this.objectChange.versionOf(peer.identifier)();
+    return [
+      { id: '', name: this.t('feature.chat.input.everyone'), icon: 'groups' },
+      ...peers.map((peer) => ({
+        id: peer.identifier,
+        name: peer.name,
+        note: peer === this.myPeer ? this.t('feature.chat.input.you') : undefined,
+        icon: 'lock',
+      })),
+    ];
+  });
+
+  /** Speaks as the one picked from the list, and goes back to the box. */
+  protected pickSpeaker(identifier: string): void {
+    this.closePanel();
+    this.sendFrom = identifier;
+    this.focusInput();
+  }
+
+  /** Sends the line to the one picked from the list, and goes back to the box. */
+  protected pickTarget(identifier: string): void {
+    this.closePanel();
+    this.sendTo = identifier;
+    this.focusInput();
   }
 
   /**
@@ -1151,7 +1375,8 @@ export class ChatInputComponent {
 
   /**
    * Sends what the box holds, with the number to beat the reader picked for it where they picked
-   * one, and clears the box, the reply, the quote and the pick.
+   * one and the staging picked for it, and clears the box, the reply, the quote, the pick and the
+   * staging.
    */
   private sendDraft(): void {
     if (!this.sendFrom.length) this.sendFrom = this.myPeer.identifier;
@@ -1169,8 +1394,10 @@ export class ChatInputComponent {
       quoteOf: this.quoteTarget()?.identifier ?? '',
       toTicker: this.showsTickerSwitch() && this.sendsToTicker(),
       targetNumber: this.lintSession.targetNumber()?.chosen?.total,
+      vnEmote: this.staging.code(),
     };
     this.chosenTargetNumber.set('');
+    this.staging.reset();
     DiceBot.gameSystemForLineAsync(this.gameType, draft.text)
       .then((gameSystem) => this.chat.emit(composeChatOutgoing({ ...draft, gameSystem })))
       .catch((reason: unknown) => Logger.error('[ChatInput] 発言を送れませんでした', reason));
@@ -1208,7 +1435,8 @@ export class ChatInputComponent {
 
   /**
    * Sends a stamp as a line of its own, from whoever the box speaks as and to whoever it speaks to,
-   * in its colour, as a line made of one stamp alone goes out.
+   * in its colour and with the staging picked, as a line made of one stamp alone goes out, and clears
+   * the staging.
    */
   sendStamp(stampId: string): void {
     if (!this.canSpeak() || !this.stampRules.allows('line', stampId)) return;
@@ -1223,11 +1451,13 @@ export class ChatInputComponent {
           portraitIndex: this.portraitIndex,
           color: this.selectChatColor,
           bubbles: this.colors.selectedBubbles,
+          vnEmote: this.staging.code(),
         },
         stampId,
         words
       )
     );
+    this.staging.reset();
   }
 
   /**

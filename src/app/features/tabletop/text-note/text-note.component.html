@@ -23,7 +23,8 @@
       #textArea
       [style.font-size.px]="fontPx()"
       name="text-note-text"
-      [(ngModel)]="text"
+      [value]="text"
+      (appTypedText)="text = $event"
       spellcheck="false"
       id="text-area"
     ></textarea>
@@ -93,7 +94,11 @@
       </div>
     </div>
     @if (!isLock()) {
-      <turn-frame [owner]="id" [stand]="turnStand()" />
+      @defer (on immediate) {
+        <turn-frame [owner]="id" [stand]="turnStand()" />
+      } @error {
+        <ng-container appReloadNotice />
+      }
     }
   </div>
   @if (altitudeGuide(); as guide) {

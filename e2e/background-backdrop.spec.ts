@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, openPanel, tableMenuSpot, waitAppReady } from './helpers';
+import { closeFabMenu, openPanel, tableMenuSpot, takeSeat, waitAppReady } from './helpers';
 import { solidPng } from './png-helpers';
 
 const PICTURES = [
@@ -9,8 +9,7 @@ const PICTURES = [
 ];
 
 async function becomeGameMaster(page: Page) {
-  const connection = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
-  await connection.getByRole('button', { name: /^\s*GM\s*$/ }).click();
+  await takeSeat(page, 'GM');
   await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
 }
 
@@ -45,8 +44,9 @@ test.describe('background layers placed at the back', () => {
 
     const follows = page.getByTestId('backdrop-layer-follow');
     await expect(follows).toHaveCount(2);
-    await page.locator('ui-panel', { has: settings }).getByTestId('panel-close').click();
     await closeFabMenu(page);
+    await page.locator('ui-panel', { has: settings }).getByTestId('panel-close').dispatchEvent('click');
+    await expect(settings).toHaveCount(0);
     const shifts = async () =>
       follows.evaluateAll((elements) =>
         elements.map((element) => Number(/translate3d\(([-\d.]+)px/.exec(element.style.transform)?.[1] ?? NaN))

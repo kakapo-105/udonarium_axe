@@ -17,7 +17,7 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import {
   BOTTOM_SHEET_FRAME_COMPONENT,
-  CONFIRM_DIALOG_COMPONENT,
+  CONFIRM_DIALOG_LOADER,
   ContentFrame,
   MODAL_FRAME_COMPONENT,
 } from '@axe/application/ui/overlay-components';
@@ -40,6 +40,7 @@ import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand } from '@axe/testing/docked-stand-ins';
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -145,7 +146,11 @@ describe('the windows about something a seat may lose sight of', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, ...DOCKING_PROVIDERS, { provide: CONFIRM_DIALOG_COMPONENT, useValue: class {} }],
+      providers: [
+        ...TEST_PROVIDERS,
+        ...DOCKING_PROVIDERS,
+        { provide: CONFIRM_DIALOG_LOADER, useValue: () => Promise.resolve(class {}) },
+      ],
     });
     table = new GameTable();
     table.width = 10;
@@ -368,7 +373,7 @@ describe('the windows about something a seat may lose sight of', () => {
 
     expect(stands(hidden)).toBe(false);
     expect(dock.dockedFrames().map((held) => held.frame)).toEqual([seen.standingFrame]);
-    expect(seen.standingFrame!.restingBox().height).toBe(window.innerHeight);
+    expect(seen.standingFrame!.restingBox().height).toBe(window.innerHeight - 2 * DOCK_ISLAND_GAP_PX);
   });
 
   it('watches whatever the content comes to show instead', async () => {
@@ -443,6 +448,7 @@ describe('the windows about something a seat may lose sight of', () => {
     const fromPanel = AboutBodyComponent.questions.at(-1)!;
     expect(fromPanel).not.toBe(TestBed.inject(ConfirmService));
     const asking = fromPanel.ask('この画像を外しますか？');
+    await settle();
     expect(shown.up()).toBe(1);
 
     concealment.conceal(piece);

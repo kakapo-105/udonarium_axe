@@ -11,12 +11,14 @@ import {
 import { Title } from '@angular/platform-browser';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatFontService } from '@axe/application/chat/chat-font.service';
+import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
 import { DiceThrowService } from '@axe/application/dice/dice-throw.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { AudioAnalysisService } from '@axe/application/media/audio-analysis.service';
 import { CutInService } from '@axe/application/media/cut-in.service';
+import { MinigameTableShowService } from '@axe/application/minigame/minigame-table-show.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -36,13 +38,13 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
+import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PAGE_ADDRESS } from '@axe/application/ui/page-address.token';
-import type { PanelOption } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
@@ -52,6 +54,7 @@ import { StartupLoadingService } from '@axe/application/ui/startup-loading.servi
 import { ThemeService } from '@axe/application/ui/theme.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
+import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { VoicePreferenceService } from '@axe/application/voice/voice-preference.service';
 import { voiceEndpoint } from '@axe/application/voice/voice-request';
@@ -61,7 +64,6 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { parseInviteLink } from '@axe/domain/peer/invite-link';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { RoomPanelName } from '@axe/domain/ui/room-panel';
 import type { Vote } from '@axe/domain/vote/vote';
 import { AlarmEventHandlerService } from '@axe/features/alarm/alarm-event-handler.service';
 import { AutomationControlComponent } from '@axe/features/automation/automation-control.component';
@@ -72,15 +74,19 @@ import { BattleCutInStateService } from '@axe/features/battle-cut-in/battle-cut-
 import { DefeatMoveEventHandlerService } from '@axe/features/battle-cut-in/defeat-move-event-handler.service';
 import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/button-guide-event-handler.service';
 import { CardEventHandlerService } from '@axe/features/card/card-event-handler.service';
+import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import { HandDragGhostComponent } from '@axe/features/card/hand-rail/hand-drag-ghost.component';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
 import { CcfoliaRoomImportEventHandlerService } from '@axe/features/ccfolia-room-import/ccfolia-room-import-event-handler.service';
 import { PictureEffectChatEventHandlerService } from '@axe/features/character/picture-effect-chat/picture-effect-chat-event-handler.service';
 import { ResetUndoEventHandlerService } from '@axe/features/character/reset-undo/reset-undo-event-handler.service';
+import { ChatPortraitStageComponent } from '@axe/features/chat/chat-portrait-stage/chat-portrait-stage.component';
 import { ChatSettingsEventHandlerService } from '@axe/features/chat/chat-settings-event-handler.service';
 import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-event-handler.service';
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
 import { StampPackDropEventHandlerService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-drop-event-handler.service';
+import { ChohanEventHandlerService } from '@axe/features/chohan/chohan-event-handler.service';
+import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show/chohan-table-show.component';
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
@@ -111,14 +117,7 @@ import { SurfaceSpotlightEventHandlerService } from '@axe/features/menu/surface-
 import { ToolbarSceneEventHandlerService } from '@axe/features/menu/toolbar-scene-event-handler.service';
 import { MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
 import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
-import {
-  RoomPanelService,
-  START_CHAT_BOTTOM_GAP,
-  START_CHAT_SIZE,
-  START_PANEL_LEFT,
-  START_PANEL_TOP,
-  startGuidePlace,
-} from '@axe/features/panels/room-panel.service';
+import { RoomPanelService, startPanels } from '@axe/features/panels/room-panel.service';
 import { PlToolbarComponent } from '@axe/features/pl-tools/pl-toolbar/pl-toolbar.component';
 import { ReplayBoardBannerComponent } from '@axe/features/replay/replay-board-banner/replay-board-banner.component';
 import { ReplayEventHandlerService } from '@axe/features/replay/replay-event-handler.service';
@@ -126,6 +125,8 @@ import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/
 import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-staging-banner/replay-staging-banner.component';
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
+import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handler.service';
+import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
@@ -204,6 +205,7 @@ import { version as APP_VERSION } from '@pkg';
     InterruptPromptComponent,
     SnackbarComponent,
     ChatTickerComponent,
+    ChatPortraitStageComponent,
     FabDrawerComponent,
     FeatureSearchComponent,
     UiPlaceSpotlightComponent,
@@ -211,6 +213,8 @@ import { version as APP_VERSION } from '@pkg';
     PlaceBandComponent,
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
+    ChohanTableShowComponent,
+    SicboTableShowComponent,
     ReloadNoticeDirective,
     AutomationControlComponent,
     VoiceStatusComponent,
@@ -227,8 +231,13 @@ export class AppComponent {
   private readonly language = inject(LanguageService);
   protected readonly visualNovel = inject(VisualNovelModeService);
   protected readonly battleCutIn = inject(BattleCutInStateService);
+  protected readonly tableShow = inject(MinigameTableShowService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
+  /** The card carried out of a hand, whose ghost is fetched the first time one is carried. */
+  protected readonly handDrag = inject(HandDragService);
+  /** The portraits of the chats docked at an edge, whose stage at the foot of the table is fetched the first time one stands. */
+  protected readonly portraitStage = inject(PortraitStageService);
   /** The brush that shapes the ground, whose band is fetched the first time it is taken up. */
   protected readonly groundBrush = inject(GroundBrushService);
   protected readonly ruler = inject(RulerService);
@@ -314,6 +323,8 @@ export class AppComponent {
 
   protected readonly isTableSplit = computed(() => this.mobile.isActive() && !this.visualNovel.active());
   private readonly roomPanels = inject(RoomPanelService);
+  private readonly welcome = inject(WelcomeService);
+  private readonly menuState = inject(MenuStateService);
   private readonly fileArchiver = inject(FileArchiver);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
@@ -376,6 +387,8 @@ export class AppComponent {
     inject(BattleChatEventHandlerService);
     inject(DefeatMoveEventHandlerService);
     inject(VoteEventHandlerService);
+    inject(ChohanEventHandlerService);
+    inject(SicboEventHandlerService);
     inject(CardEventHandlerService);
     inject(VisualNovelEventHandlerService);
     inject(CutInEventHandlerService);
@@ -408,23 +421,12 @@ export class AppComponent {
     afterNextRender(() => {
       startupLoading.begin();
       this.overlays.main = this.modalLayerViewContainerRef();
-      const startPanels: [RoomPanelName, PanelOption][] = [
-        ['peerMenu', { left: START_PANEL_LEFT, top: START_PANEL_TOP }],
-      ];
-      if (!this.viewport.isCompact()) {
-        const { width, height } = START_CHAT_SIZE;
-        const top = Math.max(START_PANEL_TOP, window.innerHeight - height - START_CHAT_BOTTOM_GAP);
-        startPanels.push(['chatWindow', { width, height, left: START_PANEL_LEFT, top }]);
-      }
-      // A browser that has never had the guide to the features up is shown it once, with its first room.
-      if (!this.overlayMode.active() && this.featureGuide.takeFirstShowing()) {
-        const place = this.viewport.isCompact()
-          ? {}
-          : startGuidePlace({ width: window.innerWidth, height: window.innerHeight });
-        startPanels.push(['featureGuide', place]);
-      }
-      // The chat window overlaps the connection panel, and stands over it; the guide stands over both.
-      this.roomPanels.openInTurn(startPanels);
+      const welcoming = !this.overlayMode.active() && this.featureGuide.takeFirstShowing();
+      const compact = this.viewport.isCompact();
+      if (welcoming) this.welcome.begin();
+      const view = { width: window.innerWidth, height: window.innerHeight };
+      const sheetOut = this.menuState.open() && !this.menuState.narrow();
+      this.roomPanels.openInTurn(startPanels(view, compact, welcoming, sheetOut));
     });
   }
 }
