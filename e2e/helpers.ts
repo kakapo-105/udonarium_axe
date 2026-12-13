@@ -638,12 +638,10 @@ export async function waitMobileShell(page: Page): Promise<void> {
   await expect(page.locator('mobile-shell nav')).toBeVisible({ timeout: APP_START_MS });
 }
 
-/** Opens the app on a phone, waits for the phone's shell and closes the panel the app opens with. */
+/** Opens the app on a phone that has already been welcomed and starts directly at the table. */
 export async function waitMobileReady(page: Page): Promise<void> {
   await waitMobileShell(page);
-  const startupPanel = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
-  await startupPanel.getByTestId('panel-close').tap({ timeout: APP_START_MS });
-  await expect(startupPanel).toHaveCount(0);
+  await expect(page.getByTestId('ui-panel')).toHaveCount(0);
 }
 
 /**
