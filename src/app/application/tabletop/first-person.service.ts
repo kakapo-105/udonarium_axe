@@ -1,11 +1,13 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { type DoorRefusal, DoorService } from '@axe/application/tabletop/door.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
@@ -55,7 +57,7 @@ import { moveNeighbourToward } from '@axe/domain/tabletop/move/move-neighbours';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { boardSurfaceOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
+import { boardSurfaceOf, standsInPlay, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { SceneVisionSource } from '@axe/domain/tabletop/vision-scene';
@@ -93,8 +95,10 @@ export class FirstPersonService {
   private readonly tabletop = inject(TabletopService);
   private readonly vision = inject(VisionService);
   private readonly moveRange = inject(MoveRangeService);
+  private readonly warden = inject(MoveWardenService);
   private readonly movePlan = inject(MovePlannerService);
   private readonly pieceStep = inject(PieceStepService);
+  private readonly history = inject(TableHistoryService);
   private readonly replay = inject(ReplayStateService);
   private readonly raisedGround = inject(StandingGroundService);
   private readonly links = inject(PieceLinksService);
@@ -427,21 +431,46 @@ export class FirstPersonService {
    */
   readonly seats = computed<FirstPersonSeat[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
+    const kept = new Map<string, Signal<FirstPersonSeat | null>>();
+    const seats: FirstPersonSeat[] = [];
+    for (const character of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
+      const identifier = character.identifier;
+      const seat = kept.get(identifier) ?? this.seatOfPiece.get(identifier) ?? computed(() => this.seatOf(identifier));
+      kept.set(identifier, seat);
+      const taken = seat();
+      if (taken) seats.push(taken);
+    }
+    this.seatOfPiece = kept;
+    return seats;
+  });
+
+  /**
+   * Each piece's seat as `seats` last worked it out, so a piece moving works out its own again and
+   * leaves the rest as they were.
+   */
+  private seatOfPiece = new Map<string, Signal<FirstPersonSeat | null>>();
+
+  /** The parties this seat plays, by identifier, followed as the seat and the parties change. */
+  private readonly myParties = computed<ReadonlySet<string>>(() => {
+    this.objectChange.trackMyCursor();
+    return new Set(this.playedParties(PeerCursor.myCursor?.userId ?? ''));
+  });
+
+  /** The seat a piece gives this reader, named as they are shown it, or null where it gives none. */
+  private seatOf(identifier: string): FirstPersonSeat | null {
     this.objectChange.trackMyCursor();
     this.table();
-    const characters = this.objectStore.getObjects<GameCharacter>(GameCharacter);
-    for (const character of characters) this.objectChange.versionOf(character.identifier)();
-    const userId = PeerCursor.myCursor?.userId ?? '';
-    return firstPersonSeats(
-      characters,
+    this.objectChange.versionOf(identifier)();
+    const piece = this.objectStore.get<GameCharacter>(identifier);
+    if (!(piece instanceof GameCharacter)) return null;
+    const [seat] = firstPersonSeats(
+      [piece],
       (character) => this.rolePermission.canTakeUp(character),
       (character) => this.canLookOutOf(character),
-      new Set(this.playedParties(userId))
-    ).map((seat) => {
-      const piece = this.objectStore.get<GameCharacter>(seat.identifier);
-      return piece ? { ...seat, name: this.names.shown(piece) } : seat;
-    });
-  });
+      this.myParties()
+    );
+    return seat ? { ...seat, name: this.names.shown(piece) } : null;
+  }
 
   /** Whether a user is named among the players of the party the piece is in. */
   private plays(piece: GameCharacter, userId: string): boolean {
@@ -507,12 +536,9 @@ export class FirstPersonService {
    * opened or shut (`DoorService.refusalOf`), or null where one was.
    */
   toggleDoorAhead(): DoorRefusal | null {
-    const piece = this.piece();
     const table = this.table();
-    const grid = this.grid();
-    if (!piece || !table || !grid || !this.canWalk()) return 'unreachable';
-    const probes = this.doorProbes(piece, table, grid);
-    for (const probe of probes) {
+    if (!table || !this.canWalk()) return 'unreachable';
+    for (const probe of this.handPoints()) {
       for (const terrain of table.terrains) {
         if (surfaceOf(terrain) !== 'floor' || !this.doors.reaches(terrain)) continue;
         const box = terrainBoxOf(terrain, table.gridSize);
@@ -539,7 +565,7 @@ export class FirstPersonService {
     this.objectChange.versionOf(identifier)();
     const piece = this.objectStore.get<GameCharacter>(identifier);
     if (!(piece instanceof GameCharacter)) return null;
-    if (!piece.isVisibleOnTable || surfaceOf(piece) !== 'floor') return null;
+    if (!piece.isVisibleOnTable || !standsInPlay(piece)) return null;
     if (table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return null;
     if (table.gridType !== GridType.NONE) {
       const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
@@ -571,7 +597,19 @@ export class FirstPersonService {
     return cell >= 0 ? cellCenterOf(grid, cell) : null;
   }
 
-  private doorProbes(piece: GameCharacter, table: GameTable, grid: CellGrid): CellPoint[] {
+  /**
+   * The points of the board the hand of the piece looked out of reaches for, nearest the way it faces
+   * first: just ahead of it, then where it stands. On a board without cells, half a cell ahead and a
+   * cell ahead come before where it stands. None before there is a piece to look out of.
+   */
+  readonly handPoints = computed<readonly CellPoint[]>(() => {
+    const piece = this.piece();
+    const table = this.table();
+    const grid = this.grid();
+    return piece && table && grid ? this.handPointsOf(piece, table, grid) : [];
+  });
+
+  private handPointsOf(piece: GameCharacter, table: GameTable, grid: CellGrid): CellPoint[] {
     const lattice = this.lattice();
     const standing = this.standingPoint(piece, table, grid);
     if (!standing) return [];
@@ -598,7 +636,7 @@ export class FirstPersonService {
     if (rules.piecesShareCells) return [];
     const others: CellPoint[] = [];
     for (const other of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
-      if (other.identifier === piece.identifier || !other.isVisibleOnTable || surfaceOf(other) !== 'floor') continue;
+      if (other.identifier === piece.identifier || !other.isVisibleOnTable || !standsInPlay(other)) continue;
       if (!this.vision.isTokenVisible(other)) continue;
       others.push(pieceCentreOf(other, table.gridSize));
     }
@@ -626,19 +664,32 @@ export class FirstPersonService {
         raised: this.raisedGround.surface(),
       };
       if (!freeStepClear(from, to, ground)) return this.blocked();
-      await this.pieceStep.stepToPoint(piece, table, to, true);
-      return this.stepped(piece);
+      return this.walkOnto(piece, () => this.pieceStep.stepToPoint(piece, table, to, true));
     }
     const from = pieceCellOf(grid, piece, table.gridSize);
     const to = moveNeighbourToward(grid, from, direction);
     if (to < 0 || !this.moveRange.canStepTo(piece, to)) return this.blocked();
-    await this.pieceStep.step(piece, table, grid, to, true);
-    return this.stepped(piece);
+    const way = [from, to].map((cell) => cellCenterOf(grid, cell));
+    return this.walkOnto(
+      piece,
+      () => this.warden.current?.walk(piece, way) ?? this.pieceStep.step(piece, table, grid, to, true)
+    );
   }
 
-  /** Brings what goes where the piece goes along to where it stepped, its parts, riders and those it holds. */
-  private stepped(piece: GameCharacter): true {
-    this.links.carryBound(piece);
+  /**
+   * Takes a step, then brings what goes where the piece goes along to where it stepped, its parts,
+   * riders and those it holds. Each step is taken back as one; one that answers false was not taken.
+   */
+  private async walkOnto(piece: GameCharacter, step: () => Promise<unknown>): Promise<boolean> {
+    const followed = this.history.follow(piece);
+    let went: unknown;
+    try {
+      went = await step();
+      if (went !== false) followed.include(() => this.links.carryBound(piece));
+    } finally {
+      followed.end();
+    }
+    if (went === false) return this.blocked();
     SoundEffect.play(PresetSound.piecePut);
     return true;
   }

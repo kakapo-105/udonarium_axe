@@ -1,12 +1,12 @@
-import { DOCUMENT } from '@angular/common';
-import { afterEveryRender, DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
+import { afterEveryRender, contentChild, DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { stageBalloonRoom } from '@axe/domain/chat/portrait-stage';
-import { vnBalloonReachOf } from '@axe/domain/visual-novel/vn-balloon-reach';
-import type { VnBubbleShape } from '@axe/domain/visual-novel/vn-emote';
-import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
+import { EMOTION_MARK_RISE_PX } from '@axe/domain/visual-novel/vn-balloon-reach';
+import { vnBalloonSpan } from '@axe/domain/visual-novel/vn-balloon-span';
+import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
+import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
 
-/** How far a balloon keeps in from what stands at the edges of the table's part of the screen, in px. */
+/** How far a balloon keeps in from the edges of the table's part of the screen, in px. */
 const ROOM_GAP_PX = 8;
 
 /** Marks the picture of the portrait standing in a place on the stage, by the place's number. */
@@ -19,6 +19,7 @@ interface BalloonPlace {
   readonly side: string;
   readonly above: string;
   readonly below: string;
+  readonly spread: string;
   readonly roomLeft: string;
   readonly roomRight: string;
   readonly roomBottom: string;
@@ -29,8 +30,7 @@ interface BalloonPlace {
  * Puts a balloon over the portrait standing in its place on the stage at the foot of the table, as
  * novel mode puts one over its speaker (see `styles/visual-novel.css`, `.vn-balloon`): its tail on the
  * middle of the picture, the foot of its box on the head, and the box slid along to stay on the stage
- * and clear of what stands at the edges of the screen beside it, raised over a bar standing at the foot
- * under it and kept under the bars at the top (see `stageBalloonRoom`).
+ * and within the table's part of the screen, over whatever else stands there (see `stageBalloonRoom`).
  *
  * Measured from the picture as it is drawn after every render, and again as the picture or the stage
  * changes size, as a picture still loading does when it comes.
@@ -39,15 +39,19 @@ interface BalloonPlace {
 export class StageBalloonDirective {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly dock = inject(PanelDockService);
-  private readonly document = inject(DOCUMENT);
   private readonly sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.keepPlace());
   private watched: Element | null = null;
   private written: BalloonPlace | null = null;
+  /** How far the box is slid off its speaker to stay on the stage, in px to the left. */
+  private slid = 0;
 
-  /** The place on the stage the balloon stands over, and its shape. */
-  readonly balloon = input.required<{ readonly pos: number; readonly shape: VnBubbleShape }>({
-    alias: 'appStageBalloon',
-  });
+  /** How the balloon is drawn round its box, which is what it reaches out of it by. */
+  private readonly outline = contentChild(BalloonOutlineComponent, { descendants: true });
+  /** The mark over the box's corner, if the line carries one: the ！？ rises further than the rest. */
+  private readonly mark = contentChild(EmotionMarkComponent, { descendants: true });
+
+  /** The place on the stage the balloon stands over. */
+  readonly balloon = input.required<{ readonly pos: number }>({ alias: 'appStageBalloon' });
   /** The stage's band the portraits stand in, at the stage's foot. */
   readonly area = input.required<HTMLElement>({ alias: 'appStageBalloonArea' });
 
@@ -62,30 +66,33 @@ export class StageBalloonDirective {
 
   private placeNow(): BalloonPlace | null {
     const area = this.area();
-    const { pos, shape } = this.balloon();
+    const { pos } = this.balloon();
     const portrait = area.querySelector(`[${STAGE_PORTRAIT_ATTRIBUTE}="${pos}"]`);
     this.watch(area, portrait);
     if (!portrait) return null;
     const stage = area.getBoundingClientRect();
     const picture = portrait.getBoundingClientRect();
-    const reach = vnBalloonReachOf(shape);
+    const { side, above, below } = this.outline()?.reach() ?? { side: 0, above: 0, below: 0 };
+    const reach = { side, above: Math.max(this.mark()?.rise() ?? EMOTION_MARK_RISE_PX, above), below };
+    const centre = picture.left + picture.width / 2;
+    const width = this.element.offsetWidth + 2 * side;
     const room = stageBalloonRoom({
       stage,
       range: this.dock.tableRange(),
-      boxes: screenEdgeBoxes(this.document, true),
-      centre: picture.left + picture.width / 2,
       head: picture.top,
-      width: this.element.offsetWidth + 2 * reach.side,
-      height: this.element.offsetHeight,
       reach,
       gap: ROOM_GAP_PX,
     });
+    const speaker = centre - stage.left;
+    const span = vnBalloonSpan(speaker, width, room);
+    this.slid = speaker - (span.left + span.right) / 2;
     return {
-      speakerX: `${picture.left + picture.width / 2 - stage.left}px`,
+      speakerX: `${speaker}px`,
       foot: `${room.foot}px`,
       side: `${reach.side}px`,
       above: `${reach.above}px`,
       below: `${reach.below}px`,
+      spread: `${this.outline()?.fullReach() ?? 0}px`,
       roomLeft: `${room.left}px`,
       roomRight: `${room.right}px`,
       roomBottom: `${room.bottom}px`,
@@ -105,6 +112,7 @@ export class StageBalloonDirective {
   private write(place: BalloonPlace | null): void {
     const style = this.element.style;
     style.visibility = place ? '' : 'hidden';
+    this.outline()?.pointAt(this.slid);
     const written = this.written;
     if (
       !place ||
@@ -119,6 +127,7 @@ export class StageBalloonDirective {
     style.setProperty('--vn-balloon-reach-side', place.side);
     style.setProperty('--vn-balloon-reach-above', place.above);
     style.setProperty('--vn-balloon-reach-below', place.below);
+    style.setProperty('--vn-balloon-spread', place.spread);
     style.setProperty('--vn-room-left', place.roomLeft);
     style.setProperty('--vn-room-right', place.roomRight);
     style.setProperty('--vn-room-bottom', place.roomBottom);

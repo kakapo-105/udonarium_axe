@@ -33,6 +33,7 @@ const PROVIDED_BY_EACH_USER: Record<string, string> = {
 const MADE_ONCE: Record<string, string> = {
   'application/file/asset-removal.service.ts': 'asks before pictures and sounds are taken out of the room',
   'application/file/start-room.service.ts': 'asks before the start room is brought in',
+  'application/tabletop/history/table-history-engine.ts': 'reads only whether a dialog is up',
   'application/turn/turn-order.service.ts': 'asks before a round goes on with pieces yet to act',
   'application/ui/reload-notice.service.ts': 'asks before the page is loaded again',
   'features/agent-tools/agent-file-tools.service.ts': 'asks before a room an AI asked for is loaded',
@@ -50,6 +51,10 @@ const MADE_ONCE: Record<string, string> = {
   'features/menu/menu-command.service.ts': 'asks before what the menu does to the whole room',
   'features/room-settings/browser-data-wipe.service.ts': "asks before the browser's own data is wiped",
   'features/room-settings/room-settings-access.service.ts': 'fits the table to the size of the screen',
+  'features/tabletop/board-switch/switch-choice.service.ts':
+    "puts a switch's question to the presser, whose answer goes only to what the switch does",
+  'features/tabletop/board-switch/switch-handout.service.ts':
+    "shows a switch's note to the presser, which holds nothing a window shows",
   'features/tabletop/create-menu/create-object-menu.service.ts': 'asks what to make, about nothing made yet',
   'features/tabletop/floor-picture/floor-picture-picker.service.ts':
     'asks about the laid picture it changes, going as the picture does, and about nothing for a new one',

@@ -7,6 +7,7 @@ import { GameObjectInventoryService } from '@axe/application/inventory/game-obje
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ProtocolMarksService } from '@axe/application/sync/protocol-marks.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnHooksService } from '@axe/application/turn/turn-hooks.service';
@@ -14,6 +15,8 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { sameList } from '@axe/core/util/same-list';
+import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { ExpiredBuffEntry, formatExpiredBuffs } from '@axe/domain/character/buff-expiry';
 import { BuffSnapshotEntry } from '@axe/domain/character/buff-manager';
 import { BuffTiming, BuffTurnActor } from '@axe/domain/character/buff-timing';
@@ -54,6 +57,7 @@ import {
   TurnTable,
 } from '@axe/domain/tabletop/turn-machine';
 import { FactionPhaseMode, TurnOrderMode } from '@axe/domain/tabletop/turn-order-mode';
+import { comingTurns, QueuedTurn } from '@axe/domain/tabletop/turn-queue';
 import { buildTurnRoster, mayHoldTurn, mayInterruptTurn, TurnRoster } from '@axe/domain/tabletop/turn-roster';
 import { describeSide, normalizeFactionOrder, SideGroup, sideOfPiece } from '@axe/domain/tabletop/turn-side';
 import { readTurnHolding, TurnHolding, TurnPhase, TurnState, writeTurnHolding } from '@axe/domain/tabletop/turn-state';
@@ -101,6 +105,7 @@ export class TurnOrderService {
   private readonly names = inject(PieceNameService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly hooks = inject(TurnHooksService);
+  private readonly history = inject(TableHistoryService);
   private readonly t = inject(TRANSLATE_FN);
   /** Made here so this seat's mark of the turns it runs is said before any round is pressed. */
   private readonly protocolMarks = inject(ProtocolMarksService);
@@ -284,6 +289,26 @@ export class TurnOrderService {
     };
   });
 
+  /** Whether the round is being gone round, from its first beginning until the turn order is stopped. */
+  readonly isRunning = computed(() => this.progress().phase !== 'idle');
+
+  /**
+   * The turns from the one being taken on, everybody the round goes round once (see `comingTurns`), worked
+   * out again as the round is written or as who it goes round, or how, changes. Nothing before the first
+   * round.
+   */
+  readonly coming = computed<readonly QueuedTurn[]>(
+    () => {
+      this.progress();
+      if (!this.isRunning()) return [];
+      this.inventory.inventoryVersion();
+      this.objectChange.versionOf('Config')();
+      this.objectChange.collectionOf('party')();
+      return comingTurns(this.snapshot(), this.turnTable());
+    },
+    { equal: (a, b) => sameList(a, b, (x, y) => x.identifier === y.identifier && x.round === y.round) }
+  );
+
   /**
    * Whether the piece may wait to step in later: a round is under way, the round reaches it, and it
    * has neither had its turn, begun to wait already, nor had its turn stepped into, which it takes
@@ -344,12 +369,32 @@ export class TurnOrderService {
     return this.roster().companions;
   }
 
+  /** The parts listed right after their body, which act in its turn, under the body (see `TurnRoster.partsAlong`). */
+  partsAlongByBody(): ReadonlyMap<string, readonly GameCharacter[]> {
+    return this.roster().partsAlong;
+  }
+
+  /** The companions not listed as parts along their body, under the one whose turn they take theirs in. */
+  aboardByCarrier(): ReadonlyMap<string, readonly GameCharacter[]> {
+    return this.roster().aboard;
+  }
+
+  /**
+   * Whether somebody else in the room who may take turns runs a version that lists no part in the
+   * round, so that every body's parts act in its turn, whatever it has them take. Follows the seats
+   * coming and going.
+   */
+  readonly partTurnsHeldBack = computed(() =>
+    this.protocolMarks.seatsWithout('partTurnProtocol').some((cursor) => canRoleEdit(cursor.role))
+  );
+
   private roster(includeHidden = false): TurnRoster<GameCharacter> {
     const mode = this.turnOrderMode;
     return buildTurnRoster(this.allCharacters(), {
       mode,
       sideOrder: mode === 'faction' ? this.sideOrder() : [],
       includeHidden,
+      ownPartTurns: !this.partTurnsHeldBack(),
     });
   }
 
@@ -403,22 +448,26 @@ export class TurnOrderService {
     };
   }
 
-  /** Everyone on the table, whether or not they take a turn. */
+  /**
+   * Everyone out to be played with on the table, whether or not they take a turn. One waiting on a bench
+   * is not among them, and takes its place in the round again as it comes back into the scene.
+   */
   private allCharacters(): GameCharacter[] {
     return this.inventory.tableInventory.tabletopObjects.filter(
-      (object): object is GameCharacter => object instanceof GameCharacter
+      (object): object is GameCharacter => object instanceof GameCharacter && object.isOutInPlay
     );
   }
 
   /**
    * Everyone whose buffs the round counts down: whoever is on the table and whoever is kept in an
    * inventory, since a piece speaking from a palette carries buffs wherever it is kept. Only a
-   * piece in the graveyard is out of the round.
+   * piece in the graveyard is out of the round, and one put away while the room is on an adventure, whose
+   * rounds are none of its own.
    */
   private buffCarriers(): GameCharacter[] {
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((character) => character.location.name !== 'graveyard');
+      .filter(({ location }) => location.name !== 'graveyard' && location.name !== AWAY_LOCATION);
   }
 
   /**
@@ -460,10 +509,11 @@ export class TurnOrderService {
    *
    * Once nobody is waiting the round ends. With buff countdown on, buffs run out at each turn's
    * start and end and at the round's end. Each step is announced in the first chat tab, and each is
-   * recorded so it can be undone. Does nothing for a reader who may not take turns.
+   * recorded so it can be undone. Does nothing for a reader who may not take turns, but for a switch
+   * the master set up, which does it for whoever pressed it, `trusted`.
    */
-  next(): void {
-    if (!this.canTakeTurns) return;
+  next(options: { readonly trusted?: boolean } = {}): void {
+    if (!this.canTakeTurns && !options.trusted) return;
     this.press(roundNext);
   }
 
@@ -485,7 +535,7 @@ export class TurnOrderService {
    * while no turn is being taken, or for a piece that has had its turn already.
    */
   closeTurnsInPassing(identifiers: readonly string[]): void {
-    roundCloseInPassing(this.snapshot(), this.turnTable(), identifiers, this.live);
+    this.history.quietly(() => roundCloseInPassing(this.snapshot(), this.turnTable(), identifiers, this.live));
   }
 
   /**
@@ -515,10 +565,11 @@ export class TurnOrderService {
    * A round pressed on while pieces are still waiting takes their turn away without ever
    * showing it happening, so the ones being left behind are named and the press has to be
    * made a second time. Asked not to ask, as by an AI that has weighed the waiting pieces itself
-   * and has nobody at the screen to answer, it moves the round on at once.
+   * and has nobody at the screen to answer, it moves the round on at once. A switch the master set up
+   * does so for whoever pressed it, `trusted`.
    */
-  async advanceRound(options: { readonly ask?: boolean } = {}): Promise<void> {
-    if (!this.canTakeTurns) return;
+  async advanceRound(options: { readonly ask?: boolean; readonly trusted?: boolean } = {}): Promise<void> {
+    if (!this.canTakeTurns && !options.trusted) return;
     if (options.ask !== false && !(await this.mayLeaveTheseBehind())) return;
     this.press(roundAdvance);
   }
@@ -549,12 +600,14 @@ export class TurnOrderService {
     const steps = parseTurnHistory(this.turnState.history);
     if (steps.length < 1) return;
 
-    while (steps.length > 0) {
-      const step = steps.pop();
-      if (!step) break;
-      this.applyStep(step);
-      if (step.round < startedAt) break;
-    }
+    this.history.quietly(() => {
+      while (steps.length > 0) {
+        const step = steps.pop();
+        if (!step) break;
+        this.applyStep(step);
+        if (step.round < startedAt) break;
+      }
+    });
     this.turnState.history = stringifyTurnHistory(steps);
     this.chat.sendSystemNotice(
       'round',
@@ -575,7 +628,7 @@ export class TurnOrderService {
     const last = steps.pop();
     if (!last) return;
 
-    this.applyStep(last);
+    this.history.quietly(() => this.applyStep(last));
     this.turnState.history = stringifyTurnHistory(steps);
     this.chat.sendSystemNotice('round', encodeI18nMessage('feature.turnOrder.undoAnnounce'));
   }
@@ -583,10 +636,11 @@ export class TurnOrderService {
   /**
    * Takes the round back to before the first, announced in chat and recorded so it can be undone.
    *
-   * Does nothing for a reader who may not take turns.
+   * Does nothing for a reader who may not take turns, but for a fight the room plays by itself, which
+   * ends it for whoever runs it, `trusted`.
    */
-  reset(): void {
-    if (!this.canTakeTurns) return;
+  reset(options: { readonly trusted?: boolean } = {}): void {
+    if (!this.canTakeTurns && !options.trusted) return;
     this.press(roundReset);
   }
 
@@ -603,11 +657,14 @@ export class TurnOrderService {
   /**
    * Carries a press of the round out from where it stands, as one step of the record. Ground that
    * carries a piece off carries it once the press is done, so ground under a rider, its mount and its
-   * parts all goes off where they stood before any of them is carried.
+   * parts all goes off where they stood before any of them is carried. What it did to the pieces is
+   * taken back with the round ({@link prev}), not with what was done to the table.
    */
   private press(work: (state: TurnSnapshot, table: TurnTable, live: TurnLive) => TurnOutcome | null): void {
     this.opening = null;
-    this.triggerFire.carryingAfter(() => this.step(() => work(this.snapshot(), this.turnTable(), this.live) !== null));
+    this.history.quietly(() =>
+      this.triggerFire.carryingAfter(() => this.step(() => work(this.snapshot(), this.turnTable(), this.live) !== null))
+    );
   }
 
   /**

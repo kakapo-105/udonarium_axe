@@ -49,7 +49,8 @@ export class ObjectStore {
    * object that takes itself out again in onStoreAdded, as a holder of loaded data does, is not
    * sent, as nobody else, a room server included, has a use for it. Made here under the name of one
    * deleted, it goes past that one's version, as a seat that was away may still hold it and would
-   * otherwise win with it.
+   * otherwise win with it. One sent is told as changed here at once, as a change made here is
+   * (`GameObject.onUpdate`).
    */
   add(object: GameObject, shouldBroadcast: boolean = true, beforeLifecycle?: () => void): GameObject | null {
     if (this.get(object.identifier) != null) return null;
@@ -70,9 +71,13 @@ export class ObjectStore {
       this.aliasNameMap.set(object.aliasName, objectsMap);
     }
     objectsMap.set(object.identifier, object);
+    if (shouldBroadcast) GameObject.watcher?.added(object);
     beforeLifecycle?.();
     object.onStoreAdded();
-    if (shouldBroadcast && this.get(object.identifier) === object) this.update(object.toContext());
+    if (shouldBroadcast && this.get(object.identifier) === object) {
+      this.update(object.toContext());
+      GameObject.onUpdate?.(object);
+    }
     objectAdded$.emit({ identifier: object.identifier, aliasName: object.aliasName });
     return object;
   }
@@ -102,6 +107,7 @@ export class ObjectStore {
   delete(arg: GameObject | string, shouldBroadcast: boolean = true): GameObject | null {
     const identifier = typeof arg === 'string' ? arg : arg.identifier;
     const object = typeof arg === 'string' ? this.get(arg) : arg;
+    if (object != null && shouldBroadcast) GameObject.watcher?.beforeDelete(object);
     this.markForDelete(identifier);
     if (object != null) this.rememberVersion(identifier, object.majorVersion);
     if (object == null || this.remove(object) === null) return null;

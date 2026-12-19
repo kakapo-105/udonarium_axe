@@ -49,6 +49,9 @@ import { Config } from '@axe/domain/peer/config';
 import { CONFIG_RULE_ANSWERS } from '@axe/domain/peer/config-rule-answers';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { Room } from '@axe/domain/peer/room';
+import { BoardScene } from '@axe/domain/scene/board-scene';
+import { piecesByKey, sceneCastOf } from '@axe/domain/scene/scene-cast';
+import { castPlaceOf, isMastersBench } from '@axe/domain/tabletop/cast-place/cast-place';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -67,7 +70,11 @@ import {
   TOP_DOWN_ADVICE_ATTRIBUTE,
   topDownAdviceOf,
 } from '@axe/domain/tabletop/top-down-look';
+import { wallLookOf } from '@axe/domain/tabletop/wall-look';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
+import { PLAIN_VOICE, readBoundVoice, writeBoundVoice } from '@axe/domain/voice/voice-effect';
+import { savedAttributes } from '@axe/testing/saved-attributes';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
 
@@ -296,11 +303,6 @@ describe('save and load round trip', () => {
   });
 
   describe('a card shown in a hand', () => {
-    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
-    function attributesOf(written: Record<string, string>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
-    }
-
     it('is saved face up in the hand it is held in, as an older version saves any card', () => {
       const card = Card.create('切り札', 'front.webp', 'back.webp');
       card.toHand('me', 1, true);
@@ -314,9 +316,9 @@ describe('save and load round trip', () => {
 
     it('reads back shown where it was saved shown, and face down where it was saved before there was showing', () => {
       const shown = Card.create('切り札', 'front.webp', 'back.webp');
-      shown.parseAttributes(attributesOf({ state: '0', owner: '', 'location.name': handLocationOf('other') }));
+      shown.parseAttributes(savedAttributes({ state: '0', owner: '', 'location.name': handLocationOf('other') }));
       const held = Card.create('伏せ札', 'front.webp', 'back.webp');
-      held.parseAttributes(attributesOf({ state: '1', owner: '', 'location.name': handLocationOf('other') }));
+      held.parseAttributes(savedAttributes({ state: '1', owner: '', 'location.name': handLocationOf('other') }));
 
       expect([shown.isInAnyHand, shown.isFront, shown.isVisible]).toEqual([true, true, true]);
       expect([held.isInAnyHand, held.isFront, held.isVisible]).toEqual([true, false, false]);
@@ -331,11 +333,6 @@ describe('save and load round trip', () => {
       for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
       store.clearDeleteHistory();
     });
-
-    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
-    function attributesOf(written: Record<string, string | number>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value: `${value}` })) as unknown as NamedNodeMap;
-    }
 
     function holding(identifier: string): GameCharacter {
       const piece = new GameCharacter(identifier);
@@ -400,7 +397,7 @@ describe('save and load round trip', () => {
       const copy = new GameCharacter();
       const fresh = copy.identifier;
 
-      copy.parseAttributes(attributesOf(original.toAttributes()));
+      copy.parseAttributes(savedAttributes(original.toAttributes()));
       copy.initialize();
 
       expect([copy.identifier, copy.holdsHand]).toEqual([fresh, false]);
@@ -442,6 +439,166 @@ describe('save and load round trip', () => {
       piece.apply({ ...context, syncData: { ...context.syncData, attributes: withoutMark } });
 
       expect(piece.holdsHand).toBe(false);
+    });
+  });
+
+  describe('a place for characters and the scenes that name them', () => {
+    afterEach(() => {
+      for (const scene of BoardScene.all()) scene.destroy();
+      for (const table of store.getObjects<GameTable>(GameTable)) table.destroy();
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    function loadRoom(inner: string): void {
+      const reloadCheck = new ReloadCheck('ReloadCheck');
+      reloadCheck.initialize();
+      reloadCheck.reloadCheckStart(false);
+      serializer.parseXml(`<room>${inner}</room>`);
+    }
+
+    function saved(): string {
+      return new Room().innerXml();
+    }
+
+    function goblin(x: number, key: string): GameCharacter {
+      const piece = GameCharacter.create('ゴブリン', 1, '');
+      piece.location = { name: 'table', x, y: 0 };
+      piece.sceneKey = key;
+      return piece;
+    }
+
+    function tableWithBench(): { table: GameTable; bench: WhiteBoard } {
+      const table = new GameTable();
+      table.name = '村';
+      table.initialize();
+      const bench = WhiteBoard.create('控え', 12, 1, 1);
+      bench.place = 'bench';
+      bench.benchSeenBy = 'gm';
+      bench.benchRows = '2';
+      table.appendChild(bench);
+      return { table, bench };
+    }
+
+    it('brings a piece on a board back still standing on it, the room read in twice alike', () => {
+      const { bench } = tableWithBench();
+      goblin(0, 'a').location = { name: 'table', x: 50, y: 0, surface: bench.identifier };
+
+      for (let read = 0; read < 2; read++) {
+        loadRoom(saved());
+
+        const [back] = store.getObjects<WhiteBoard>(WhiteBoard);
+        const [piece] = store.getObjects<GameCharacter>(GameCharacter);
+        expect(back.identifier).toBe(bench.identifier);
+        expect([back.place, back.benchSeenBy, back.benchRows]).toEqual(['bench', 'gm', '2']);
+        expect(piece.location.surface).toBe(back.identifier);
+      }
+    });
+
+    it('brings a piece waiting on a bench back waiting on it, and one out of sight there still out of sight', () => {
+      const { bench } = tableWithBench();
+      goblin(0, 'a').location = { name: 'table', x: 50, y: 800, bench: bench.identifier };
+      goblin(0, 'b').location = { name: 'concealed', x: 100, y: 800, bench: bench.identifier };
+
+      loadRoom(saved());
+
+      const named = piecesByKey(store.getObjects<GameCharacter>(GameCharacter));
+      expect(named.get('a')!.location).toEqual({ name: 'table', x: 50, y: 800, bench: bench.identifier });
+      expect(named.get('b')!.location).toEqual({ name: 'concealed', x: 100, y: 800, bench: bench.identifier });
+    });
+
+    it('reads a piece saved before there were benches as waiting on none', () => {
+      goblin(50, 'a');
+      const older = saved();
+      expect(older).not.toContain('bench');
+
+      loadRoom(older);
+
+      expect(store.getObjects<GameCharacter>(GameCharacter)[0].location).toEqual({ name: 'table', x: 50, y: 0 });
+    });
+
+    it('names three goblins of one name apart after the room is read back', () => {
+      goblin(0, 'first');
+      goblin(50, 'second');
+      goblin(100, 'third');
+      const scene = new BoardScene('raid');
+      scene.castMembers = '[{"k":"first","x":4,"y":4},{"k":"third","x":6,"y":4}]';
+      scene.castKeeps = 'true';
+      scene.initialize();
+
+      loadRoom(saved());
+
+      const named = piecesByKey(store.getObjects<GameCharacter>(GameCharacter));
+      const [back] = BoardScene.all();
+      expect(back.castKeeps).toBe('true');
+      expect(sceneCastOf(back.castMembers)!.map(({ key }) => named.get(key)!.location.x)).toEqual([0, 100]);
+      expect(named.get('second')!.location.x).toBe(50);
+    });
+
+    it('has a copy of a piece go by no mark, and a copy of a board by an identifier of its own', () => {
+      const original = goblin(0, 'mark');
+      const { bench } = tableWithBench();
+      const pieceCopy = new GameCharacter();
+      const boardCopy = new WhiteBoard();
+
+      pieceCopy.parseAttributes(savedAttributes(original.toAttributes()));
+      boardCopy.parseAttributes(savedAttributes(bench.toAttributes()));
+
+      expect([pieceCopy.sceneKey, original.sceneKey]).toEqual(['', 'mark']);
+      expect(boardCopy.identifier).not.toBe(bench.identifier);
+      expect(castPlaceOf(boardCopy)).toBe('bench');
+    });
+
+    it('keeps the mark of a piece brought back after it was taken away, for the scenes to find it by again', () => {
+      const gone = goblin(0, 'mark');
+      const attributes = gone.toAttributes();
+      gone.destroy();
+      const back = new GameCharacter();
+
+      back.parseAttributes(savedAttributes(attributes));
+
+      expect(back.sceneKey).toBe('mark');
+    });
+
+    it('reads a room saved before there were such places as boards like any other, pieces no scene names and scenes that move nobody', () => {
+      loadRoom(
+        '<game-table name="村"><white-board isLock="false" rotate="0" pitch="90"></white-board></game-table>' +
+          '<character isNpc="true"></character><board-scene identifier="day" name="昼"></board-scene>'
+      );
+
+      const [board] = store.getObjects<WhiteBoard>(WhiteBoard);
+      const [piece] = store.getObjects<GameCharacter>(GameCharacter);
+      const [scene] = BoardScene.all();
+      expect([castPlaceOf(board), board.pitch]).toEqual([null, 90]);
+      expect(piece.sceneKey).toBe('');
+      expect(sceneCastOf(scene.castMembers)).toBeNull();
+    });
+
+    it('keeps what a later version wrote of a scene, a board and a piece, for a version that knows nothing of it to write back', () => {
+      loadRoom(
+        '<game-table name="村"><white-board laterField="kept"></white-board></game-table>' +
+          '<character laterField="kept"></character><board-scene identifier="day" laterField="kept"></board-scene>'
+      );
+
+      const written = saved();
+
+      for (const kind of ['white-board', 'character', 'board-scene']) {
+        expect(written).toMatch(new RegExp(`<${kind} [^>]*laterField="kept"`));
+      }
+    });
+
+    it('reads the fields an older seat sends without them as saying nothing', () => {
+      const { bench } = tableWithBench();
+      const context = bench.toContext();
+      const {
+        place: _place,
+        benchSeenBy: _seenBy,
+        ...older
+      } = context.syncData['attributes'] as Record<string, unknown>;
+
+      bench.apply({ ...context, syncData: { ...context.syncData, attributes: older } });
+
+      expect([castPlaceOf(bench), isMastersBench(bench)]).toEqual([null, false]);
     });
   });
 
@@ -501,16 +658,6 @@ describe('save and load round trip', () => {
       expect(xml).toContain('isGrid="true"');
     });
 
-    /**
-     * The attributes of a saved element, as the reader is handed them.
-     *
-     * Built by hand rather than off an element: happy-dom folds the case of an attribute name
-     * away, xml document or not, and every name a room is saved under has case in it.
-     */
-    function attributesOf(written: Record<string, string>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
-    }
-
     it('says a sheer face in the saved room, and nothing of one that is not', () => {
       const plain = Terrain.create('丘', 1, 1, 1, '', '');
       const cliff = Terrain.create('崖', 1, 1, 1, '', '');
@@ -523,7 +670,7 @@ describe('save and load round trip', () => {
     it('leaves a room saved before there were sheer faces with none of them', () => {
       const terrain = Terrain.create('崖', 1, 1, 1, '', '');
 
-      terrain.parseAttributes(attributesOf({ name: '崖', mode: '3' }));
+      terrain.parseAttributes(savedAttributes({ name: '崖', mode: '3' }));
 
       expect(terrain.blocksClimb).toBe(false);
     });
@@ -531,13 +678,30 @@ describe('save and load round trip', () => {
     it('reads a sheer face back as something told apart from the word for it', () => {
       const terrain = Terrain.create('崖', 1, 1, 1, '', '');
 
-      terrain.parseAttributes(attributesOf({ blocksClimb: 'true' }));
+      terrain.parseAttributes(savedAttributes({ blocksClimb: 'true' }));
 
       expect(terrain.blocksClimb).toBe(true);
 
-      terrain.parseAttributes(attributesOf({ blocksClimb: 'false' }));
+      terrain.parseAttributes(savedAttributes({ blocksClimb: 'false' }));
 
       expect(terrain.blocksClimb).toBe(false);
+    });
+
+    it('keeps the look a wall wears, and leaves a wall saved without one, or with one unheard of, plain', () => {
+      const wall = Terrain.create('壁', 1, 1, 2, 'w', 'f');
+      expect(serializer.toXml(wall)).toContain('wallLook=""');
+      wall.wallLook = 'arch';
+      expect(serializer.toXml(wall)).toContain('wallLook="arch"');
+
+      const lookRead = (saved: Record<string, string>) => {
+        const read = Terrain.create('壁', 1, 1, 2, 'w', 'f');
+        read.parseAttributes(savedAttributes(saved));
+        return wallLookOf(read.wallLook);
+      };
+      expect(lookRead({ wallLook: 'arch' })).toBe('arch');
+      expect(lookRead({ wallLook: '' })).toBe('');
+      expect(lookRead({ name: '壁', mode: '3' })).toBe('');
+      expect(lookRead({ wallLook: 'lattice' })).toBe('');
     });
 
     describe('the lock on a door', () => {
@@ -553,7 +717,7 @@ describe('save and load round trip', () => {
         expect(serializer.toXml(locked)).toContain('doorLocked="1"');
 
         const read = door();
-        read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: '1' }));
+        read.parseAttributes(savedAttributes({ doorStyle: 'swing', doorLocked: '1' }));
 
         expect(read.isDoorLocked).toBe(true);
       });
@@ -561,7 +725,7 @@ describe('save and load round trip', () => {
       it('reads a door saved before doors had locks as unlocked, a locked door’s name and all', () => {
         const read = door();
 
-        read.parseAttributes(attributesOf({ name: '扉（施錠）', doorStyle: 'swing', isDoorOpen: 'false' }));
+        read.parseAttributes(savedAttributes({ name: '扉（施錠）', doorStyle: 'swing', isDoorOpen: 'false' }));
 
         expect(read.isDoorLocked).toBe(false);
       });
@@ -582,7 +746,7 @@ describe('save and load round trip', () => {
       it('reads an empty lock as unlocked', () => {
         const read = door();
 
-        read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: '' }));
+        read.parseAttributes(savedAttributes({ doorStyle: 'swing', doorLocked: '' }));
 
         expect(read.isDoorLocked).toBe(false);
       });
@@ -590,7 +754,7 @@ describe('save and load round trip', () => {
       it('reads a lock written in a way it does not know as unlocked, saved or sent by a peer of another version', () => {
         for (const written of ['true', 'locked', '2', ' 1']) {
           const read = door();
-          read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: written }));
+          read.parseAttributes(savedAttributes({ doorStyle: 'swing', doorLocked: written }));
           expect(read.isDoorLocked).toBe(false);
         }
 
@@ -724,11 +888,6 @@ describe('save and load round trip', () => {
   });
 
   describe('a picture laid on the floor', () => {
-    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
-    function attributesOf(written: Record<string, string>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
-    }
-
     function laid(): FloorPicture {
       const picture = FloorPicture.create('地下牢', 'map-picture', 6, 3);
       picture.location = { name: 'table', x: 150, y: 250 };
@@ -766,7 +925,7 @@ describe('save and load round trip', () => {
     it('reads its turn, its order and its lock back', () => {
       const read = FloorPicture.create('地下牢', 'map-picture', 6, 3);
 
-      read.parseAttributes(attributesOf({ rotate: '30', zindex: '4', isLock: 'true', 'location.name': 'table' }));
+      read.parseAttributes(savedAttributes({ rotate: '30', zindex: '4', isLock: 'true', 'location.name': 'table' }));
 
       expect([read.rotate, read.zindex, read.isLock]).toEqual([30, 4, true]);
     });
@@ -1273,6 +1432,72 @@ describe('save and load round trip', () => {
 
       expect(piece.rotate).toBe(90);
       expect(piece.pictureEffects).toBe(BURNING);
+    });
+  });
+
+  describe('the voice bound to a piece in the voice call', () => {
+    const GIANT_ECHO = 'p-9 b3 r0 nnone shall e40 d250';
+
+    afterEach(() => {
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    function bare(identifier: string): GameCharacter {
+      const piece = new GameCharacter(identifier);
+      piece.initialize();
+      return piece;
+    }
+
+    const sentAttributes = (piece: GameCharacter) =>
+      piece.toContext().syncData['attributes'] as Record<string, unknown>;
+
+    it('writes the field empty for a piece with no voice bound, saved or sent, as stealth is written', () => {
+      const piece = bare('voice-bare');
+
+      expect(sentAttributes(piece)).toMatchObject({ voiceEffect: '' });
+      expect(serializer.toXml(piece)).toContain('voiceEffect=""');
+      expect(readBoundVoice(piece.voiceEffect)).toBeNull();
+    });
+
+    it('goes through a save and a load, the voice as it is bound by its name', () => {
+      const piece = bare('voice-giant');
+      piece.voiceEffect = GIANT_ECHO;
+      const plain = bare('voice-plain');
+      plain.voiceEffect = writeBoundVoice(PLAIN_VOICE);
+
+      const read = serializer.parseXml(`<character voiceEffect="${GIANT_ECHO}"></character>`) as GameCharacter;
+      const readPlain = serializer.parseXml('<character voiceEffect="plain"></character>') as GameCharacter;
+
+      expect(serializer.toXml(piece)).toContain(`voiceEffect="${GIANT_ECHO}"`);
+      expect(serializer.toXml(plain)).toContain('voiceEffect="plain"');
+      expect(readBoundVoice(read.voiceEffect)).toMatchObject({ pitch: -9, body: 3, space: 'hall', echo: 40 });
+      expect(readBoundVoice(readPlain.voiceEffect)).toEqual(PLAIN_VOICE);
+    });
+
+    it('reads a piece saved before there were voices as having none bound, and writes it back empty', () => {
+      const old = serializer.parseXml('<character isNpc="true"></character>') as GameCharacter;
+
+      expect(old.voiceEffect).toBe('');
+      expect(readBoundVoice(old.voiceEffect)).toBeNull();
+      expect(serializer.toXml(old)).toContain('voiceEffect=""');
+    });
+
+    it('reads a piece from a peer of an older version, sent without the field, as having none bound', () => {
+      const piece = bare('voice-sent');
+      piece.voiceEffect = 'robot';
+      const { voiceEffect: _left, ...without } = sentAttributes(piece);
+
+      piece.apply({ ...piece.toContext(), syncData: { ...piece.toContext().syncData, attributes: without } });
+
+      expect(readBoundVoice(piece.voiceEffect)).toBeNull();
+    });
+
+    it('reads what a later version writes as far as this one knows it', () => {
+      const read = serializer.parseXml('<character voiceEffect="p4 x9 nphone"></character>') as GameCharacter;
+
+      expect(serializer.toXml(read)).toContain('voiceEffect="p4 x9 nphone"');
+      expect(readBoundVoice(read.voiceEffect)).toMatchObject({ pitch: 4, band: 'phone', robot: 0 });
     });
   });
 
@@ -2049,16 +2274,6 @@ describe('save and load round trip', () => {
       vi.restoreAllMocks();
       ImageStorage.instance.images.forEach((image) => ImageStorage.instance.delete(image.identifier));
     });
-
-    /**
-     * The attributes of a saved element, as the reader is handed them.
-     *
-     * Built by hand: happy-dom folds the case of attribute names and refuses dotted ones, and the
-     * legacy map is saved as one dotted attribute per cell.
-     */
-    function savedAttributes(written: Record<string, string>): NamedNodeMap {
-      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
-    }
 
     function savedLegacyContent(name: string, width: number, height: number): string {
       return [

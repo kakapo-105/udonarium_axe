@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { BattleLaunchLoaderService } from '@axe/application/battle/battle-launch-loader.service';
 import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { PictureEffectService } from '@axe/application/character/picture-effect.service';
@@ -16,8 +17,8 @@ import { PointerCoordinate, PointerDeviceService } from '@axe/application/input/
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
-import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { BOARD_SWITCH_MENU } from '@axe/application/tabletop/board-switch-menu';
+import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { EngagementZoneService, ZoneMenuModel } from '@axe/application/tabletop/engagement-zone.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
@@ -34,6 +35,8 @@ import { SharedFocusService } from '@axe/application/tabletop/shared-focus.servi
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { ViewGatherService } from '@axe/application/tabletop/view-gather.service';
+import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { buildCastMenu } from '@axe/application/ui/cast-context-menu';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { buildOverlapContextMenu } from '@axe/application/ui/overlap-context-menu';
@@ -54,6 +57,9 @@ import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { ASKED_ROLES } from '@axe/domain/tabletop/model-asked-roles';
 import { multiAngleFontScaleFactor } from '@axe/domain/tabletop/multi-angle-font-scale';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
+import { readPartTurns } from '@axe/domain/tabletop/ride/ride-rules';
+import { benchIdOf } from '@axe/domain/tabletop/table-surface';
+import { buildAdventureContextMenu } from '@axe/features/character/game-character/adventure-context-menu';
 import { buildConditionContextMenu } from '@axe/features/character/game-character/condition-context-menu';
 import {
   buildGameCharacterContextMenuModel,
@@ -82,7 +88,6 @@ import {
 } from '@axe/features/character/game-character/zone-context-menu';
 import { GameCharacterBuffViewComponent } from '@axe/features/character/game-character-buff-view/game-character-buff-view.component';
 import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
-import { buildConcealMenu } from '@axe/features/disclosure/concealment-context-menu';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 
@@ -102,8 +107,6 @@ const MOST_MODEL_MOTIONS = 24;
 export class GameCharacterMenuService {
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly cardHands = inject(CardHandsService);
-  private readonly boardSwitches = inject(BoardSwitchService);
-  private readonly concealment = inject(ConcealmentService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly characterDice = inject(CharacterDiceService);
   private readonly panelService = inject(PanelService);
@@ -115,6 +118,7 @@ export class GameCharacterMenuService {
   private readonly tabletopService = inject(TabletopService);
   private readonly tabletopOverlap = inject(TabletopOverlapService);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly snackbar = inject(SnackbarService);
   private readonly names = inject(PieceNameService);
   private readonly rangeShapeInvoke = inject(RangeShapeInvokeService);
@@ -124,6 +128,7 @@ export class GameCharacterMenuService {
   private readonly sharedFocus = inject(SharedFocusService);
   private readonly thirdPerson = inject(ThirdPersonService);
   private readonly viewGather = inject(ViewGatherService);
+  private readonly adventure = inject(AdventureRunService);
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly effectCast = inject(EffectCastService);
   private readonly effectTargeting = inject(EffectTargetingService);
@@ -134,7 +139,9 @@ export class GameCharacterMenuService {
   private readonly ruler = inject(RulerService);
   private readonly engagementZones = inject(EngagementZoneService);
   private readonly ride = inject(RideService);
+  private readonly castPlaces = inject(CastPlaceService);
   private readonly parts = inject(PiecePartsService);
+  private readonly turnOrder = inject(TurnOrderService);
   private readonly stealth = inject(StealthService);
   private readonly pictureEffects = inject(PictureEffectService);
   private readonly pictureEffectPanel = inject(PictureEffectPanelOpenerService);
@@ -206,7 +213,7 @@ export class GameCharacterMenuService {
     const table = this.tabletopService.currentTable;
     const surfaceEntries = [
       ...buildSurfaceSwitchContextMenu(char, table, this.translateFn),
-      ...buildConcealMenu(this.boardSwitches.canEdit(), () => this.concealment.conceal(char), this.translateFn),
+      ...this.switchMenus.entriesFor(char),
     ];
     const menu = buildGameCharacterContextMenuModel(
       char,
@@ -235,7 +242,7 @@ export class GameCharacterMenuService {
           ? (shown) => this.resourceSliders.setAll(char, shown)
           : undefined,
         onPlanMove: this.mayPlanMove(char) ? () => void this.movePlan.begin(char) : undefined,
-        onToggleTarget: () => this.pieceTarget.toggle(char),
+        onToggleTarget: this.aimOf(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
         onShowEveryone: this.rolePermission.isGameMaster() ? () => void this.sharedFocus.showPiece(char) : undefined,
         onViewFirstPerson:
@@ -364,7 +371,7 @@ export class GameCharacterMenuService {
       {
         onShowDetail: () => this.showDetail(char),
         onShowMemo: () => this.showMemo(char),
-        onToggleTarget: () => this.pieceTarget.toggle(char),
+        onToggleTarget: this.aimOf(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
         onViewFirstPerson: this.firstPerson.canLookOutOf(char)
           ? () => this.firstPerson.enterSeat(char.identifier)
@@ -377,7 +384,8 @@ export class GameCharacterMenuService {
         onMeasureFrom: this.rolePermission.canEditTabletop() ? () => this.ruler.startFrom(char) : undefined,
       },
       this.translateFn,
-      overlapEntries
+      overlapEntries,
+      this.switchMenus.entriesFor(char)
     );
   }
 
@@ -386,11 +394,17 @@ export class GameCharacterMenuService {
     return buildUnviewableCharacterContextMenuModel(
       char,
       {
-        onToggleTarget: () => this.pieceTarget.toggle(char),
+        onToggleTarget: this.aimOf(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
       },
-      this.translateFn
+      this.translateFn,
+      this.switchMenus.entriesFor(char)
     );
+  }
+
+  /** What aims at a piece or takes the aim off it, or undefined for one waiting on a bench, which takes none. */
+  private aimOf(char: GameCharacter): (() => void) | undefined {
+    return benchIdOf(char) === '' ? () => this.pieceTarget.toggle(char) : undefined;
   }
 
   /** A piece's name as the reader may be told it: one whose name is kept from them goes unnamed. */
@@ -399,16 +413,30 @@ export class GameCharacterMenuService {
   }
 
   /**
-   * The entries of a piece's menu that fights and mounts bring: getting on or off, its fight, its
-   * state and its being a mount, and managing the zones.
+   * The entries of a piece's menu that fights and mounts bring: coming into the scene or going back to a
+   * bench, getting on or off, its fight, its state and its being a mount, and managing the zones.
    */
   private fightMenuOf(char: GameCharacter): FightMenuEntries {
     const zoneModel = this.engagementZones.menuOf(char);
     const rideModel = this.ride.menuOf(char);
     const ride = this.rideMenuOf(char, rideModel);
     return {
-      onAndOff: [...ride.onAndOff, ...this.partMenuOf(char)],
-      fight: this.zoneMenuOf(char, zoneModel),
+      onAndOff: [
+        ...buildCastMenu([char], this.castPlaces, this.translateFn),
+        ...ride.onAndOff,
+        ...this.partMenuOf(char),
+      ],
+      fight: [
+        ...buildAdventureContextMenu(
+          { hand: this.adventure.handOn(char), sneaks: this.adventure.sneaks(char) },
+          {
+            actsByItself: (byItself) => this.adventure.setActsByItself(char, byItself),
+            sneaks: (quietly) => this.adventure.ask(quietly ? 'sneak' : 'walkOpenly', char.sceneKey),
+          },
+          this.translateFn
+        ),
+        ...this.zoneMenuOf(char, zoneModel),
+      ],
       handling: [...this.conditionMenuOf(char, zoneModel, rideModel), ...ride.group],
       manage: this.zoneManageMenuOf(char, zoneModel),
     };
@@ -417,12 +445,18 @@ export class GameCharacterMenuService {
   /** Taking a piece off the body it is a part of, or making it a part of one it stands on. */
   private partMenuOf(char: GameCharacter): ContextMenuAction[] {
     const body = this.parts.bodyOf(char);
+    const hasParts = this.parts.partsOf(char).length > 0;
+    const holder = body ?? (hasParts ? char : null);
+    const setsTurns = holder !== null && this.rolePermission.canHandle(holder);
     return buildPartContextMenu(
       {
         body: body ? this.shownName(body) : null,
         bodies: body ? [] : this.parts.bodiesFor(char).map((one) => ({ id: one.identifier, name: one.name })),
-        hasParts: this.parts.partsOf(char).length > 0,
+        hasParts,
         canEditLook: this.rolePermission.canEditTabletop(),
+        partTurns: setsTurns
+          ? { turns: readPartTurns(holder.partTurns), heldBack: this.turnOrder.partTurnsHeldBack() }
+          : null,
       },
       {
         attach: (bodyId) => {
@@ -431,6 +465,7 @@ export class GameCharacterMenuService {
         },
         detach: this.rolePermission.canEditTabletop() ? () => this.parts.detach(char) : undefined,
         editLook: () => this.showPartLook(body ?? char, body ? char : null),
+        setPartTurns: setsTurns ? (turns) => this.parts.setPartTurns(holder, turns) : undefined,
       },
       this.translateFn
     );

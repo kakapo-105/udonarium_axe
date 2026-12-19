@@ -2,16 +2,20 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Jukebox } from '@axe/domain/media/jukebox';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/chat-line-editor.component';
 import { SceneEditorComponent } from '@axe/features/scene/scene-editor/scene-editor.component';
+import { installVoiceWords } from '@axe/features/voice/voice-words';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TranslocoService } from '@jsverse/transloco';
 
@@ -90,6 +94,25 @@ describe('SceneEditorComponent', () => {
     }
   });
 
+  it('takes the characters out on the board as it is ticked, and lets go of them unticked', async () => {
+    const mira = GameCharacter.create('ミラ', 1, '');
+    try {
+      const root = open();
+      expect(root.querySelector('[data-testid="scene-cast"]')).toBeNull();
+
+      tick(root, 'cast');
+      await redraw();
+      expect(sceneCastOf(scene.castMembers)?.map(({ key }) => key)).toEqual([mira.sceneKey]);
+      expect(root.querySelector('[data-testid="scene-cast"]')).not.toBeNull();
+      scene.castKeeps = 'true';
+
+      tick(root, 'cast', false);
+      expect([scene.castMembers, scene.castKeeps]).toEqual(['', '']);
+    } finally {
+      mira.destroy();
+    }
+  });
+
   it('darkens every screen while the scene changes, where its box is ticked', () => {
     const root = open();
 
@@ -105,6 +128,39 @@ describe('SceneEditorComponent', () => {
     tick(root, 'bgs');
 
     expect([scene.bgm, scene.bgs]).toEqual(['stop', 'stop']);
+  });
+
+  it('has the voices of the call ring in the space the room rings in, or in none, and in the one chosen', async () => {
+    const stopWords = installVoiceWords(TestBed.inject(TranslocoService));
+    try {
+      Config.instance.voiceRoomSpace = 'hall';
+      const root = open();
+      tick(root, 'voiceSpace');
+      await redraw();
+      expect(scene.voiceSpace).toBe('hall');
+      expect(root.querySelector('[data-testid="scene-part-voiceSpace"]')!.textContent).toContain('場の響き');
+
+      const space = root.querySelector<HTMLSelectElement>('[data-testid="scene-voice-space"]')!;
+      expect([...space.options].map((option) => option.textContent?.trim())).toEqual([
+        'なし',
+        '部屋',
+        '広間',
+        '洞窟',
+        '聖堂',
+        '山びこ',
+      ]);
+      space.selectedIndex = 4;
+      space.dispatchEvent(new Event('change'));
+      expect(scene.voiceSpace).toBe('chapel');
+
+      tick(root, 'voiceSpace', false);
+      Config.instance.voiceRoomSpace = 'none';
+      tick(root, 'voiceSpace');
+      expect(scene.voiceSpace).toBe('none');
+    } finally {
+      stopWords();
+      Config.instance.voiceRoomSpace = 'none';
+    }
   });
 
   it('keeps the music ticked as a track or a playlist is chosen to put on, for one to be picked', async () => {

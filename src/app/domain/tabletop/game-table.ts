@@ -2,6 +2,7 @@ import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutInMultiDirectionMode } from '@axe/domain/tabletop/cut-in-multi-direction';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
@@ -69,7 +70,8 @@ export class GameTable extends ObjectNode {
   @SyncVar() foregroundFit: string = '';
   /**
    * What the table shows past its board where the camera looks over it: empty for its background
-   * picture, or `clock` for a sky that turns with the story's clock. Read through `tableSkyKindOf`.
+   * picture, `clock` for a sky that turns with the story's clock, or `dark` for nothing at all. Read through
+   * `tableSkyKindOf`.
    */
   @SyncVar() skyKind: string = '';
   @SyncVar() selected: boolean = false;
@@ -283,7 +285,6 @@ export class GameTable extends ObjectNode {
     return attributes;
   }
 
-  /** Reads the table back from a save, with no view shared whatever the file says. */
   override parseInnerXml(element: Element): void {
     // The fork used the same coordinates and data tree, with different names for the
     // object, its stacking order and its opacity field.
@@ -307,7 +308,8 @@ export class GameTable extends ObjectNode {
     super.parseInnerXml(element);
   }
 
-  override parseAttributes(attributes: NamedNodeMap) {
+  /** Reads the table back from a save, with no view shared whatever the file says. */
+  override parseAttributes(attributes: SavedAttributes) {
     super.parseAttributes(attributes);
     this.attributes[SHARED_VIEW_ATTRIBUTE] = '';
   }

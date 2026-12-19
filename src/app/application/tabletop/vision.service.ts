@@ -1,5 +1,6 @@
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal, untracked } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ShownPictureService } from '@axe/application/character/shown-picture.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -17,7 +18,12 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { partyIdsOwnedBy } from '@axe/domain/party/party-membership';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CONCEALED_LOCATION, knowsOfOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import {
+  CONCEALED_LOCATION,
+  knowsOfOutOfSight,
+  waitsOutOfSight,
+} from '@axe/domain/tabletop/board-switch/concealed-place';
+import { isMastersBench } from '@axe/domain/tabletop/cast-place/cast-place';
 import type { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import {
@@ -49,7 +55,7 @@ import { SegmentIndexes } from '@axe/domain/tabletop/los/segment-index';
 import { groundHeightsOn } from '@axe/domain/tabletop/move/landing-height';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { standsInPlay, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { brightestCleared, CoverLighting, terrainCoverOf, TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
@@ -85,8 +91,10 @@ import {
   characterSceneKey,
   collectLights,
   collectSegments,
+  type PictureUrlOf,
 } from '@axe/domain/tabletop/vision-scene-assembly';
 import { collectBlockingCells } from '@axe/domain/tabletop/vision-scene-standing';
+import type { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 const GEOMETRY_THROTTLE_MS = 40;
 
@@ -213,8 +221,21 @@ export class VisionService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly links = inject(PieceLinksService);
   private readonly names = inject(PieceNameService);
+  private readonly shownPictures = inject(ShownPictureService);
+  /**
+   * The picture each piece shows, as the scene reads it: worked out once each time the piece changes
+   * (see `ShownPictureService`), rather than looked for through every piece's sheet each time the
+   * scene is built, which is each time any piece moves. Read without being followed, so that the scene
+   * is built again for what it is built again for now, and not for every change to every piece.
+   */
+  private readonly pictureUrlOf: PictureUrlOf = (character) => untracked(() => this.shownPictures.urlOf(character));
 
   readonly previewAsUserId = signal<string | null>(null);
+  /**
+   * The party a game master's seat goes about with and sees no more than, by its identifier, as on an
+   * adventure the master goes on too; null while the master sees the whole table.
+   */
+  readonly exploresWith = signal<string | null>(null);
   private readonly geometryEpoch = signal(0);
   private readonly standingEpoch = signal(0);
 
@@ -313,6 +334,8 @@ export class VisionService {
       const my = PeerCursor.myCursor;
       if (my?.isGuest) return guestSeatOf(my.userId, this.playerVisionOwnerIds());
       const userId = my?.userId ?? '';
+      const party = this.exploresWith();
+      if (my?.isGameMaster && party !== null) return { userId, isGameMaster: false, partyIds: [party] };
       return { userId, isGameMaster: my?.isGameMaster ?? false, partyIds: this.partyIdsOf(userId) };
     },
     { equal: sameViewer }
@@ -373,13 +396,16 @@ export class VisionService {
     if (!standing) return null;
     const characters = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     this.sceneKeys.clear();
-    for (const character of characters) this.sceneKeys.set(character.identifier, characterSceneKey(character));
+    for (const character of characters) {
+      this.sceneKeys.set(character.identifier, characterSceneKey(character, this.pictureUrlOf));
+    }
     return assembleScene(
       table,
       characters,
       standing,
       (identifier) => this.objectStore.get<GameCharacter>(identifier),
-      this.raisedGround()
+      this.raisedGround(),
+      this.pictureUrlOf
     );
   }
 
@@ -394,7 +420,7 @@ export class VisionService {
     const built = this.sceneKeys.get(identifier);
     if (built === undefined) return false;
     const character = this.objectStore.get<GameCharacter>(identifier);
-    return character instanceof GameCharacter && characterSceneKey(character) === built;
+    return character instanceof GameCharacter && characterSceneKey(character, this.pictureUrlOf) === built;
   }
 
   readonly cellGrid = computed<CellGrid | null>(() => {
@@ -579,7 +605,7 @@ export class VisionService {
     if (!cells || !scene) return EMPTY_FOUND;
     const found = new Set<string>();
     for (const character of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
-      if (!character.isVisibleOnTable || surfaceOf(character) !== 'floor') continue;
+      if (!character.isVisibleOnTable || !standsInPlay(character)) continue;
       this.objectChange.versionOf(character.identifier)();
       const centre = pieceCentreOf(character, scene.gridSize);
       const cell = cellIndexAt(cells.grid, centre.x, centre.y);
@@ -1041,6 +1067,14 @@ export class VisionService {
   }
 
   /**
+   * Whether a board on the table is shown to this reader: every one, but for a bench only the master sees
+   * (`isMastersBench`), which the master looking at the table as a player would is not shown either.
+   */
+  isBoardShown(board: WhiteBoard): boolean {
+    return !isMastersBench(board) || this.viewer().isGameMaster;
+  }
+
+  /**
    * Whether this reader can see a piece through the dark and the fog.
    *
    * Always for the game master, for a piece of the reader's own or their party's, for a piece off
@@ -1050,17 +1084,19 @@ export class VisionService {
    * body, so it is seen where its body is: a body in stealth hides its parts with it.
    */
   isTokenVisible(character: GameCharacter): boolean {
-    const scene = this.scene();
     const viewer = this.viewer();
+    if (waitsOutOfSight(character)) return viewer.isGameMaster;
     const judged = this.links.seenAs(character);
     return tokenVisibleTo(
       {
-        scene,
+        scene: () => (this.active() ? this.scene() : null),
         viewer,
         found: () => this.foundPieces(),
         fog: () => this.overlayVision(),
-        pointVisible: (x, y, z) =>
-          !scene || this.recall(`tok:${x}:${y}:${z}`, () => isPointVisible(scene, x, y, viewer, z)),
+        pointVisible: (x, y, z) => {
+          const scene = this.scene();
+          return !scene || this.recall(`tok:${x}:${y}:${z}`, () => isPointVisible(scene, x, y, viewer, z));
+        },
       },
       judged
     );

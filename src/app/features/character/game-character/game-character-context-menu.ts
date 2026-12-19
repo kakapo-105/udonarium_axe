@@ -184,15 +184,18 @@ export interface GameCharacterContextMenuModel {
 
 /**
  * The menu of a piece the reader may not view, as one kept to the game master: only what aims at it,
- * which says nothing of what it holds, so a player can still take it for a target. As a radial menu,
- * it is the one group of the piece itself, where the full menu puts aiming.
+ * which says nothing of what it holds, so a player can still take it for a target, and the entries
+ * for its switches, which anybody may press. As a radial menu, it is the one group of the piece
+ * itself, where the full menu puts aiming.
  */
 export function buildUnviewableCharacterContextMenuModel(
   char: GameCharacter,
   callbacks: Pick<GameCharacterContextMenuCallbacks, 'onToggleTarget' | 'onClearTargets'>,
-  t: TranslateFn
+  t: TranslateFn,
+  switchEntries: readonly ContextMenuAction[] = []
 ): GameCharacterContextMenuModel {
-  const actions = buildUnviewableCharacterContextMenu(char, callbacks, t);
+  const aiming = buildUnviewableCharacterContextMenu(char, callbacks, t);
+  const actions = switchEntries.length > 0 ? [...aiming, ContextMenuSeparator, ...switchEntries] : aiming;
   return {
     actions,
     radialGroups: [{ name: t('feature.character.contextMenu.radialObject'), icon: 'settings', actions }],
@@ -205,11 +208,11 @@ export function buildUnviewableCharacterContextMenu(
   callbacks: Pick<GameCharacterContextMenuCallbacks, 'onToggleTarget' | 'onClearTargets'>,
   t: TranslateFn
 ): ContextMenuAction[] {
+  const aim = callbacks.onToggleTarget;
   return [
-    {
-      name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'),
-      action: () => callbacks.onToggleTarget?.(),
-    },
+    ...(aim
+      ? [{ name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'), action: () => aim() }]
+      : []),
     ...(callbacks.onClearTargets
       ? [{ name: t('feature.character.contextMenu.clearTargets'), action: () => callbacks.onClearTargets?.() }]
       : []),

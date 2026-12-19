@@ -523,6 +523,39 @@ describe('Config', () => {
     });
   });
 
+  describe('whether balloons take the shape their words are said in', () => {
+    function attributesOf(context: ObjectContext): Record<string, unknown> {
+      return context.syncData['attributes'] as Record<string, unknown>;
+    }
+
+    afterEach(() => {
+      Config.instance.balloonsFollowWords = true;
+    });
+
+    it('has them do so in a room saved before the switch, and in one holding a value it does not know', () => {
+      Config.instance.balloonsFollowWords = false;
+      const older = Config.instance.toContext();
+      delete attributesOf(older)['_balloonShapes'];
+      older.majorVersion += 1;
+      Config.instance.apply(older);
+      expect(Config.instance.balloonsFollowWords).toBe(true);
+
+      const newer = Config.instance.toContext();
+      attributesOf(newer)['_balloonShapes'] = 'from-a-newer-version';
+      newer.majorVersion += 1;
+      Config.instance.apply(newer);
+      expect(Config.instance.balloonsFollowWords).toBe(true);
+    });
+
+    it('passes the room turning it off on with the rest of the config, and nothing for a room that left it', () => {
+      expect(attributesOf(Config.instance.toContext())['_balloonShapes']).toBe('');
+      Config.instance.balloonsFollowWords = false;
+
+      expect(attributesOf(Config.instance.toContext())['_balloonShapes']).toBe('off');
+      expect(Config.instance.balloonsFollowWords).toBe(false);
+    });
+  });
+
   describe('the sounds of a turn beginning', () => {
     function attributesOf(context: ObjectContext): Record<string, unknown> {
       return context.syncData['attributes'] as Record<string, unknown>;
@@ -991,6 +1024,26 @@ describe('Config', () => {
 
       expect(Config.instance.minigameLook).toBe('festival');
       expect(Config.instance.minigameItemStakes).toBe(false);
+    });
+  });
+
+  describe('the space the voice call rings in', () => {
+    it('rings in no space until the game master chooses one', () => {
+      expect(Config.instance.voiceRoomSpace).toBe('none');
+    });
+
+    it('keeps the space chosen, and writes none as empty, the same as a room that never chose', () => {
+      Config.instance.voiceRoomSpace = 'chapel';
+      expect(Config.instance.voiceRoomSpace).toBe('chapel');
+      expect(Config.instance.getAttribute('_voiceSpace')).toBe('chapel');
+
+      Config.instance.voiceRoomSpace = 'none';
+      expect(Config.instance.getAttribute('_voiceSpace')).toBe('');
+    });
+
+    it('reads a space it does not know, as a later version may write, as none', () => {
+      Config.instance.setAttribute('_voiceSpace', 'stadium');
+      expect(Config.instance.voiceRoomSpace).toBe('none');
     });
   });
 

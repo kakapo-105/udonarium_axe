@@ -1,7 +1,9 @@
 import { ImageFile } from '@axe/core/storage/image-file';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
+import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { DataElement } from '@axe/domain/data/data-element';
-import { BoardSwitch, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
+import { BoardSwitch, switchesOf, switchOf, switchPressedOn } from '@axe/domain/tabletop/board-switch/board-switch';
+import { SwitchFace, WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
 import { appendPieceDataElements } from '@axe/domain/tabletop/piece-data-elements';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import {
@@ -144,11 +146,9 @@ export class Terrain extends TabletopObject {
     this.isDoorOpen = open && style !== DoorStyle.NONE;
   }
 
-  override parseAttributes(attributes: NamedNodeMap): void {
+  override parseAttributes(attributes: SavedAttributes): void {
     super.parseAttributes(attributes);
-    const written = Array.from(attributes);
-    const legacy = written.find((attribute) => attribute.name === 'isDoorLocked');
-    if (legacy?.value === 'true' && !written.some((attribute) => attribute.name === 'doorLocked')) {
+    if (attributes.getAttribute('isDoorLocked') === 'true' && attributes.getAttribute('doorLocked') === null) {
       this.isDoorLocked = true;
     }
   }
@@ -156,6 +156,27 @@ export class Terrain extends TabletopObject {
   /** What pressing the block does, where the master has made it a switch. */
   get boardSwitch(): BoardSwitch | null {
     return switchOf(this);
+  }
+
+  /** Whether any switch hangs under the block, on the whole of it or on a face, put away or not. */
+  get hasSwitch(): boolean {
+    return switchesOf(this).length > 0;
+  }
+
+  /**
+   * Whether a press on the block presses a switch: one not put away hangs under it, on the whole of
+   * it or on a face, and the block is locked in place. An unlocked block is taken up by a press.
+   */
+  get isPressable(): boolean {
+    return this.isLocked && switchesOf(this).some((held) => !held.retired);
+  }
+
+  /**
+   * The switch a press on one face of the block presses (`switchPressedOn`): the one on that face,
+   * else the one on the whole block, where the block is locked in place.
+   */
+  pressedSwitchOn(face: SwitchFace = WHOLE_SWITCH_FACE): BoardSwitch | null {
+    return this.isLocked ? switchPressedOn(this, face) : null;
   }
 
   /**
@@ -202,6 +223,12 @@ export class Terrain extends TabletopObject {
   @SyncVar() modelMotions: string = '';
   /** What its model does with the shapes it can be blended towards, as `writeModelFace` writes it; empty for the model's own. */
   @SyncVar() modelFace: string = '';
+  /**
+   * Which look of its model's kit the block wears, where its model is a wall made of parts, as one of
+   * `WALL_LOOKS`: a grate, a fallen wall, a wide arch. Empty for the plain wall, and for every block of
+   * a room saved before there were any. Read it through `wallLookOf`.
+   */
+  @SyncVar() wallLook: string = '';
   /**
    * `'1'` where the map editor's brush for 3D objects laid the block, which a scene painting such
    * objects alone answers for; empty for every other block, a generated field's trees among them.

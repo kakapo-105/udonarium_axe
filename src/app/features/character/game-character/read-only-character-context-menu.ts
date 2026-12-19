@@ -13,8 +13,8 @@ export interface ReadOnlyCharacterContextMenuCallbacks {
   readonly onShowDetail: () => void;
   /** Opens the memo kept with the piece, to be read. Left out where it is not offered. */
   readonly onShowMemo?: () => void;
-  /** Aims at the piece, or stops aiming at it. */
-  readonly onToggleTarget: () => void;
+  /** Aims at the piece, or stops aiming at it. Left out where it takes no aim. */
+  readonly onToggleTarget?: () => void;
   /** Stops aiming at everything. Left out where nothing is aimed at. */
   readonly onClearTargets?: () => void;
   /** Looks out of the piece in first person. Left out where it may not be looked out of. */
@@ -31,8 +31,9 @@ export interface ReadOnlyCharacterContextMenuCallbacks {
  * The menu of a piece the reader may look at but not handle, as another player's or the game master's
  * where the room keeps a player to their own pieces: only what reads it or aims from it, its detail and
  * its memo, which opens to be read, aiming at it, looking out of it or from behind it and measuring
- * from it, after what else lies under the pointer. Nothing that writes the piece is offered, nor the
- * palette and remote controller that say lines and change values as it.
+ * from it, after what else lies under the pointer, and last the entries for its switches, which
+ * anybody may press. Nothing that writes the piece is offered, nor the palette and remote controller
+ * that say lines and change values as it.
  *
  * It offers what it knows to read and nothing else, so an entry added to the full menu of a piece is
  * not offered here until it is put here too.
@@ -41,9 +42,10 @@ export function buildReadOnlyCharacterContextMenu(
   char: GameCharacter,
   callbacks: ReadOnlyCharacterContextMenuCallbacks,
   t: TranslateFn,
-  overlapEntries: readonly ContextMenuAction[] = []
+  overlapEntries: readonly ContextMenuAction[] = [],
+  switchEntries: readonly ContextMenuAction[] = []
 ): ContextMenuAction[] {
-  return buildReadOnlyCharacterContextMenuModel(char, callbacks, t, overlapEntries).actions;
+  return buildReadOnlyCharacterContextMenuModel(char, callbacks, t, overlapEntries, switchEntries).actions;
 }
 
 /**
@@ -55,7 +57,8 @@ export function buildReadOnlyCharacterContextMenuModel(
   char: GameCharacter,
   callbacks: ReadOnlyCharacterContextMenuCallbacks,
   t: TranslateFn,
-  overlapEntries: readonly ContextMenuAction[] = []
+  overlapEntries: readonly ContextMenuAction[] = [],
+  switchEntries: readonly ContextMenuAction[] = []
 ): GameCharacterContextMenuModel {
   const entry = (key: string, run: (() => void) | undefined): ContextMenuAction[] =>
     run ? [{ name: t(`feature.character.contextMenu.${key}`), action: () => run() }] : [];
@@ -66,11 +69,11 @@ export function buildReadOnlyCharacterContextMenuModel(
     ...entry('stopFollowing', callbacks.onStopFollowing),
     ...entry('measureFrom', callbacks.onMeasureFrom),
   ];
+  const aim = callbacks.onToggleTarget;
   const aiming: ContextMenuAction[] = [
-    {
-      name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'),
-      action: () => callbacks.onToggleTarget(),
-    },
+    ...(aim
+      ? [{ name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'), action: () => aim() }]
+      : []),
     ...entry('clearTargets', callbacks.onClearTargets),
   ];
   const radialGroups: ContextMenuRadialGroup[] = [
@@ -79,7 +82,7 @@ export function buildReadOnlyCharacterContextMenuModel(
     {
       name: t('feature.character.contextMenu.radialObject'),
       icon: 'settings',
-      actions: [...overlapEntries, ...aiming],
+      actions: [...overlapEntries, ...aiming, ...switchEntries],
     },
   ];
   return {
@@ -89,6 +92,7 @@ export function buildReadOnlyCharacterContextMenuModel(
       ...(sight.length > 0 ? [ContextMenuSeparator, ...sight] : []),
       ContextMenuSeparator,
       ...aiming,
+      ...(switchEntries.length > 0 ? [ContextMenuSeparator, ...switchEntries] : []),
     ],
     radialGroups,
   };

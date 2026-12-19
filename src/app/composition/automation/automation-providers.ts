@@ -24,7 +24,7 @@ export const AUTOMATION_PROVIDERS: Provider[] = [
       const injector = inject(Injector);
       return async (x, y) => {
         const { SwitchPressService } = await import('@axe/features/tabletop/board-switch/switch-press.service');
-        return injector.get(SwitchPressService).pressGroundAt(x, y);
+        return (await injector.get(SwitchPressService).pressGroundAt(x, y))?.outcome ?? null;
       };
     },
   },

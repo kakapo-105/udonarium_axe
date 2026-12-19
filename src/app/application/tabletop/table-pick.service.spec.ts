@@ -1,7 +1,10 @@
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
@@ -24,6 +27,7 @@ import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { FLOOR_PICTURE_PICK_LAYER } from '@axe/domain/tabletop/pick/floor-picture-pick';
+import { LoweredBlock } from '@axe/domain/tabletop/pick/lowered-pick';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { surfaceFrame } from '@axe/domain/tabletop/surface-space';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
@@ -70,6 +74,17 @@ describe('TablePickService', () => {
     return terrain;
   }
 
+  /** Ground standing as high everywhere on the board, in cells, read sample by sample. */
+  function raisedGround(height: number) {
+    return {
+      isFlat: false,
+      sampleAt: vi.fn((_i: number, _j: number) => height),
+      paintAt: () => null,
+      heightAt: () => height,
+      extent: { i0: 0, j0: 0, i1: 40, j1: 40 },
+    } satisfies GroundSurface;
+  }
+
   /** Where the middle of a cell's top is drawn on the page. */
   function onPage(col: number, row: number, z: number): { x: number; y: number } {
     return pageOfTablePoint(camera.sceneMatrix()!, (col + 0.5) * GRID, (row + 0.5) * GRID, z);
@@ -110,6 +125,61 @@ describe('TablePickService', () => {
     expect(service.sightOf('not-a-thing')).toBeNull();
   });
 
+  it('tells which points a block stands between and the eye, and not one a block is round', async () => {
+    const wall = blockAt(5, 5, 4);
+    await settled();
+    const behind = { x: 5.5 * GRID, y: 4.5 * GRID, z: GRID };
+    const before = { x: 5.5 * GRID, y: 6.5 * GRID, z: GRID };
+    const within = { x: 5.5 * GRID, y: 5.5 * GRID, z: GRID };
+
+    expect(service.hiddenByBlocks([behind, before, within])).toEqual([true, false, false]);
+
+    camera.showView({ ...DEFAULT_TABLE_CAMERA_VIEW, rotateX: 0, rotateZ: 0, orthographic: true });
+    expect(service.hiddenByBlocks([behind, before, within])).toEqual([false, false, false]);
+
+    camera.showView(DEFAULT_TABLE_CAMERA_VIEW);
+    vi.spyOn(TestBed.inject(TablePiecesService), 'isBlockShown').mockImplementation((block) => block !== wall);
+    expect(service.hiddenByBlocks([behind])).toEqual([false]);
+  });
+
+  it('tells again what is hidden as a wall is drawn low or stood up again', () => {
+    const lowered = signal<ReadonlyMap<string, LoweredBlock>>(new Map());
+    vi.spyOn(TestBed.inject(JoinedWallsService), 'lowered').mockImplementation(() => lowered());
+    let asked = 0;
+    const hidden = computed(() => {
+      asked++;
+      return service.hiddenByBlocks([{ x: 0, y: 0, z: 0 }]);
+    });
+    hidden();
+
+    lowered.set(new Map());
+    hidden();
+
+    expect(asked).toBe(2);
+  });
+
+  it('has nothing hidden by a block behind the eye, nor before the table has a camera', async () => {
+    camera.showView({ ...DEFAULT_TABLE_CAMERA_VIEW, positionZ: 2400 });
+    const light = { x: 500, y: 500, z: 20 };
+    const page = pageOfTablePoint(camera.sceneMatrix()!, light.x, light.y, light.z);
+    const sight = service.rayAt(page.x, page.y)!;
+    const past = sight.from! - 150;
+    const block = blockAt(0, 0, 1);
+    block.location = {
+      name: 'table',
+      x: sight.origin.x + sight.direction.x * past - GRID / 2,
+      y: sight.origin.y + sight.direction.y * past - GRID / 2,
+    };
+    block.altitude = (sight.origin.z + sight.direction.z * past) / GRID - 0.5;
+    await settled();
+    expect(service.hiddenByBlocks([light])).toEqual([false]);
+    camera.showView({ ...DEFAULT_TABLE_CAMERA_VIEW, positionZ: 2400, orthographic: true });
+    expect(service.rayAt(page.x, page.y)!.from).toBeUndefined();
+
+    camera.forget();
+    expect(service.hiddenByBlocks([light, light])).toEqual([false, false]);
+  });
+
   it('makes the targets of the blocks named alone, as it makes them all', async () => {
     const named = blockAt(2, 3);
     blockAt(5, 5);
@@ -134,6 +204,37 @@ describe('TablePickService', () => {
     expect(service.pickAt(top.x, top.y)?.target.id).toBe(block.identifier);
   });
 
+  it('measures the ground under a block once, however often its target is asked for, while the ground stays as it is', async () => {
+    blockAt(5, 5);
+    await settled();
+    const raised = raisedGround(1);
+    vi.spyOn(TestBed.inject(StandingGroundService), 'surface').mockReturnValue(raised);
+
+    service.targets();
+    expect(raised.sampleAt).toHaveBeenCalled();
+    raised.sampleAt.mockClear();
+    service.targets();
+    service.targets();
+
+    expect(raised.sampleAt).not.toHaveBeenCalled();
+  });
+
+  it('lifts a block as the ground under it is raised, and keeps its target on other ground as high', async () => {
+    const block = blockAt(5, 5);
+    await settled();
+    const surface = vi.spyOn(TestBed.inject(StandingGroundService), 'surface');
+    surface.mockReturnValue(raisedGround(1));
+    const first = service.targets()[0];
+
+    surface.mockReturnValue(raisedGround(1));
+    expect(service.targets()[0]).toBe(first);
+
+    surface.mockReturnValue(raisedGround(3));
+    expect(service.targets()[0]).not.toBe(first);
+    const top = onPage(5, 5, 5 * GRID);
+    expect(service.pickAt(top.x, top.y)?.target.id).toBe(block.identifier);
+  });
+
   it('leaves out a block the fog lies over entirely', async () => {
     const block = blockAt(5, 5);
     await settled();
@@ -142,6 +243,44 @@ describe('TablePickService', () => {
     const top = onPage(5, 5, 2 * GRID);
     expect(service.pickAt(top.x, top.y)).toBeNull();
     expect(block.identifier).toBeTruthy();
+  });
+
+  describe('a block the master put out of sight, drawn faint where it stood', () => {
+    beforeEach(() => {
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+    });
+
+    async function concealed(block: Terrain): Promise<Terrain> {
+      TestBed.inject(ConcealmentService).conceal(block);
+      await settled();
+      return block;
+    }
+
+    it('takes a press of the table alone, and not what anything else asks of the table', async () => {
+      const block = await concealed(blockAt(5, 5));
+      const top = onPage(5, 5, 2 * GRID);
+
+      expect(service.pickAt(top.x, top.y)).toBeNull();
+      expect(service.pressedAt(top.x, top.y)).toBeNull();
+      expect(service.pressedOrFaintAt(top.x, top.y)?.target.id).toBe(block.identifier);
+    });
+
+    it('gives way to a block on the table standing in front of it', async () => {
+      const near = blockAt(5, 6, 6);
+      const far = await concealed(blockAt(5, 5, 1));
+      const hidden = onPage(5, 5, GRID);
+
+      expect(service.faintAt(hidden.x, hidden.y)?.target.id).toBe(far.identifier);
+      expect(service.pressedOrFaintAt(hidden.x, hidden.y)?.target.id).toBe(near.identifier);
+    });
+
+    it('takes no press from a player it is not drawn for', async () => {
+      await concealed(blockAt(5, 5));
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const top = onPage(5, 5, 2 * GRID);
+
+      expect(service.pressedOrFaintAt(top.x, top.y)).toBeNull();
+    });
   });
 
   it('has nothing to say before the table has a camera', () => {
@@ -219,6 +358,16 @@ describe('TablePickService', () => {
       await settled();
       const over = onPage(4, 3, 0);
       expect(service.faceAt(over.x, over.y)).toBe(board.identifier);
+    });
+
+    it.each(['bench', 'stage'])('is the floor under a %s, past the edge of the table too', async (place) => {
+      boardAt(100, 100).place = place;
+      boardAt(100, -400).place = place;
+      await settled();
+      const [over, beyond] = [onPage(4, 3, 0), onPage(4, -7, 0)];
+
+      expect(service.faceAt(over.x, over.y)).toBe('floor');
+      expect(service.faceAt(beyond.x, beyond.y)).toBe('floor');
     });
 
     it('is a wall only once the wall is drawn with a picture', async () => {
@@ -663,6 +812,23 @@ describe('TablePickService', () => {
 
     const onGround = onPage(5, 5, 2 * GRID + 0.25);
     expect(service.pickAt(onGround.x, onGround.y)?.target.id).toBe('range-1');
+  });
+
+  it('lands on no light that went with the wall it hangs on, and on it again as the wall stands', () => {
+    const frame = surfaceFrame('floor', { widthPx: table.width * GRID, depthPx: table.height * GRID, wallHeightPx: 0 });
+    const lying = lyingPicture({ id: 'lamp-1', kind: 'light-source', frame, x: 5 * GRID, y: 5 * GRID }, 0.25, {
+      url: 'blob:lamp',
+      widthPx: 2 * GRID,
+      heightPx: 2 * GRID,
+    });
+    vi.spyOn(TestBed.inject(TablePiecesService), 'sprites').mockReturnValue([lying]);
+    const gone = vi.spyOn(TestBed.inject(JoinedWallsService), 'goneLights').mockReturnValue(new Set(['lamp-1']));
+    const at = onPage(5, 5, 0.25);
+
+    expect(service.pickAt(at.x, at.y)).toBeNull();
+
+    gone.mockReturnValue(new Set());
+    expect(service.pickAt(at.x, at.y)?.target.id).toBe('lamp-1');
   });
 
   it('passes a press through the clear parts of a character’s picture, and lands on it where it is drawn', async () => {

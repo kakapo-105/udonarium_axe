@@ -4,10 +4,12 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
+import type { XmlLoadedEvent } from '@axe/core/event/domain-events';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { generateUuid } from '@axe/core/util/uuid';
@@ -23,6 +25,7 @@ import { Config } from '@axe/domain/peer/config';
 import { limitSubjectOfKind, makingOfKind } from '@axe/domain/peer/limit-subject';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isCarriedAway } from '@axe/domain/tabletop/carried-away';
+import { isMastersBench } from '@axe/domain/tabletop/cast-place/cast-place';
 import { FloorPicture, laidFloorPicturesOf } from '@axe/domain/tabletop/floor-picture';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -40,11 +43,11 @@ import {
   TabletopDisplaySettings,
   usesTabletopModeSettings,
 } from '@axe/domain/tabletop/tabletop-display';
-import { surfaceKeyOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { benchIdOf, locationOnBench, surfaceKeyOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
-import { laysFlat } from '@axe/domain/ui/view-mode';
+import { laysFlat, looksIsometric } from '@axe/domain/ui/view-mode';
 /** What a table carries with it, so that looking at another table brings its own along. */
 const TABLE_CHILD_ALIASES = [
   GameTableMask.aliasName,
@@ -145,6 +148,8 @@ export class TabletopService {
   /** What this seat asked for, which is 'auto' until a reader takes the choice from the table. */
   readonly seatViewMode = this.viewMode.mode;
   readonly mode2d: Signal<boolean> = computed(() => laysFlat(this.seatViewMode(), this.recommendsFlat()));
+  /** Whether this seat looks down on the table corner on, at a tilt that is held and without perspective. */
+  readonly isometric: Signal<boolean> = computed(() => looksIsometric(this.seatViewMode()));
   /**
    * How the flat table is drawn and reached, feature by feature.
    *
@@ -163,9 +168,9 @@ export class TabletopService {
   readonly ccfoliaModeActive = computed(() => this.ccfoliaModeEnabled() && !usesTabletopModeSettings(this.display()));
   /** The CCFOLIA board stays north-up while this seat uses the flat view. */
   readonly ccfoliaFlatView = computed(() => this.ccfoliaModeActive() && this.mode2d());
-  /** Perspective is only ever dropped for a table being looked straight down on. */
+  /** Perspective is dropped for a table looked at isometrically, and for one looked straight down on where the seat asks. */
   readonly orthographicProjection: Signal<boolean> = computed(
-    () => this.mode2d() && this.display().orthographicProjection
+    () => this.isometric() || (this.mode2d() && this.display().orthographicProjection)
   );
   readonly imageBillboard: Signal<boolean> = computed(() => this.currentTableFields().imageBillboard);
   /** How wide one square is meant to measure on the glass. */
@@ -178,10 +183,15 @@ export class TabletopService {
 
   private locationMap: Map<ObjectIdentifier, LocationName> = new Map();
   private surfaceMap: Map<ObjectIdentifier, string> = new Map();
+  /** The bench each piece waits on, and for a board whether only the master sees it. */
+  private benchMap: Map<ObjectIdentifier, string> = new Map();
   private parentMap: Map<ObjectIdentifier, ObjectIdentifier> = new Map();
-  private characterCache = new TabletopCache<GameCharacter>(() =>
-    this.objectStore.getObjects(GameCharacter).filter((obj) => obj.isVisibleOnTable)
-  );
+  private characterCache = new TabletopCache<GameCharacter>(() => {
+    const seesHidden = PeerCursor.isMyselfGameMaster;
+    return this.objectStore
+      .getObjects(GameCharacter)
+      .filter((piece) => (seesHidden ? piece.isSetOut : piece.isVisibleOnTable) && !this.waitsByAnotherTable(piece));
+  });
   private cardCache = new TabletopCache<Card>(() =>
     this.objectStore.getObjects(Card).filter((obj) => obj.isVisibleOnTable)
   );
@@ -200,7 +210,9 @@ export class TabletopService {
   private lightSourceCache = new TabletopCache<LightSource>(() => lightSourcesOn(this.tableSelecter.viewTable));
   private whiteBoardCache = new TabletopCache<WhiteBoard>(() => {
     const viewTable = this.tableSelecter.viewTable;
-    return viewTable ? viewTable.whiteBoards : [];
+    if (!viewTable) return [];
+    const boards = viewTable.whiteBoards;
+    return PeerCursor.isMyselfGameMaster ? boards : boards.filter((board) => !isMastersBench(board));
   });
   private terrainCache = new TabletopCache<Terrain>(() => {
     const viewTable = this.tableSelecter.viewTable;
@@ -224,7 +236,10 @@ export class TabletopService {
     this.objectStore.getObjects(DiceSymbol).filter((obj) => obj.isVisibleOnTable)
   );
 
-  /** The characters out on the table rather than put away. */
+  /**
+   * The characters out on the table rather than put away: those waiting on a bench only where the bench is
+   * of the table in view, and those on one only the master sees only for the master.
+   */
   get characters(): GameCharacter[] {
     return this.characterCache.objects;
   }
@@ -248,7 +263,7 @@ export class TabletopService {
   get lightSources(): LightSource[] {
     return this.lightSourceCache.objects;
   }
-  /** The boards on the table in view. */
+  /** The boards on the table in view; a bench only the master sees is among them only for the master. */
   get whiteBoards(): WhiteBoard[] {
     return this.whiteBoardCache.objects;
   }
@@ -288,19 +303,33 @@ export class TabletopService {
    * Gives a table cells of `size` px across, kept to the bounds a cell may take, and moves what is
    * on it to keep to the same cells, what the master has put out of sight among it. The pieces every
    * table shares, such as characters, are moved only when it is the table in view, as that is the table
-   * they were placed for (see `rescaleTableContents`).
+   * they were placed for (see `rescaleTableContents`); those waiting on a bench are moved with the table the
+   * bench is of.
    */
   changeCellSize(table: GameTable, size: number): void {
     const to = clampCellPx(size);
     const from = Number(table.gridSize);
     if (to === from) return;
-    const shared: TabletopObject[] =
-      table === this.tableSelecter.viewTable
-        ? SHARED_KINDS.flatMap((kind) => this.objectStore.getObjects<TabletopObject>(kind))
-        : [];
+    const inView = table === this.tableSelecter.viewTable;
+    const shared = SHARED_KINDS.flatMap((kind) => this.objectStore.getObjects<TabletopObject>(kind)).filter((thing) => {
+      const waitsBy = this.tableWaitedBy(thing);
+      return waitsBy ? waitsBy === table : inView;
+    });
     rescaleTableContents(table, from, to, shared);
     table.gridSize = to;
   }
+  /** The table whose bench a thing waits on; null for one waiting on none, or on one no longer in the room. */
+  private tableWaitedBy(thing: TabletopObject): GameTable | null {
+    const bench = this.objectStore.get(benchIdOf(thing));
+    return bench instanceof WhiteBoard && bench.parent instanceof GameTable ? bench.parent : null;
+  }
+
+  /** Whether a piece waits on the bench of a table other than the one in view. */
+  private waitsByAnotherTable(piece: GameCharacter): boolean {
+    const table = this.tableWaitedBy(piece);
+    return table !== null && table !== this.tableSelecter.viewTable;
+  }
+
   /** The cursor of every peer in the room, this reader's included. Not cached, unlike the rest. */
   get peerCursors(): PeerCursor[] {
     return this.objectStore.getObjects<PeerCursor>(PeerCursor);
@@ -321,8 +350,9 @@ export class TabletopService {
       this.refreshCache(e.aliasName);
     }, this.destroyRef);
     this.objectChange.objectChanged$.subscribe((event) => {
+      this.followMySeat();
       if (event.identifier === this.currentTable.identifier || event.identifier === this.tableSelecter.identifier) {
-        for (const aliasName of TABLE_CHILD_ALIASES) {
+        for (const aliasName of [...TABLE_CHILD_ALIASES, GameCharacter.aliasName]) {
           this.refreshCache(aliasName);
           this.objectChange.notifyCollectionChanged(aliasName);
         }
@@ -361,31 +391,40 @@ export class TabletopService {
       if (xmlElement.tagName === 'chat-tab') this.takeUpSavedNames(xmlElement);
       if (!this.mayBringIn(xmlElement)) return;
 
-      const gameObject = this.objectSerializer.parseXml(xmlElement);
-
-      if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
-        gameObject.destroy();
-      } else if (gameObject instanceof TabletopObject) {
-        const pick = this.injector.get(TablePickService);
-        const pointer = event.dropPoint
-          ? pick.landingAt(event.dropPoint.x, event.dropPoint.y)
-          : pick.landingAtPointer();
-        const saved = { x: gameObject.location.x, y: gameObject.location.y, z: gameObject.posZ };
-        gameObject.location.x = pointer.x - this.gridSize() / 2;
-        gameObject.location.y = pointer.y - this.gridSize() / 2;
-        gameObject.posZ = pointer.z;
-        claimBroughtInPiece(gameObject, PeerCursor.myCursor?.userId ?? '');
-        if (gameObject instanceof GameCharacter) gameObject.partyIdentifier = '';
-        this.placeToTabletop(gameObject);
-        if (gameObject instanceof GameCharacter && event.along) this.placePartsOf(gameObject, event.along, saved);
-        SoundEffect.play(PresetSound.piecePut);
-      } else if (gameObject instanceof ChatTab) {
-        this.chatTabList.addChatTab(gameObject);
-      }
-
-      this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
-      this.addWhatRoomArchiveLacks();
+      this.injector.get(TableHistoryService).recordApart(() => this.bringIn(xmlElement, event));
     }, this.destroyRef);
+  }
+
+  /**
+   * Makes in the room what a file holds, and lays a thing that goes on the table where it was dropped, or
+   * under the pointer where it was dropped nowhere.
+   */
+  private bringIn(xmlElement: Element, event: XmlLoadedEvent): void {
+    const gameObject = this.objectSerializer.parseXml(xmlElement);
+
+    if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
+      gameObject.destroy();
+    } else if (gameObject instanceof TabletopObject) {
+      const pick = this.injector.get(TablePickService);
+      const pointer = event.dropPoint ? pick.landingAt(event.dropPoint.x, event.dropPoint.y) : pick.landingAtPointer();
+      const saved = { x: gameObject.location.x, y: gameObject.location.y, z: gameObject.posZ };
+      gameObject.location = {
+        ...locationOnBench(gameObject.location, ''),
+        x: pointer.x - this.gridSize() / 2,
+        y: pointer.y - this.gridSize() / 2,
+      };
+      gameObject.posZ = pointer.z;
+      claimBroughtInPiece(gameObject, PeerCursor.myCursor?.userId ?? '');
+      if (gameObject instanceof GameCharacter) gameObject.partyIdentifier = '';
+      this.placeToTabletop(gameObject);
+      if (gameObject instanceof GameCharacter && event.along) this.placePartsOf(gameObject, event.along, saved);
+      SoundEffect.play(PresetSound.piecePut);
+    } else if (gameObject instanceof ChatTab) {
+      this.chatTabList.addChatTab(gameObject);
+    }
+
+    this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
+    this.addWhatRoomArchiveLacks();
   }
 
   /**
@@ -467,6 +506,24 @@ export class TabletopService {
     this.objectStore.announceComingBack(names);
   }
 
+  private readonly hiddenKinds = [GameCharacter.aliasName, WhiteBoard.aliasName];
+  private sawHidden = PeerCursor.isMyselfGameMaster;
+
+  /**
+   * Reads again what only the master has on the table as this seat comes to be the master's or leaves it.
+   * Asked as changes are told, never as a thing is added: one may be made in the middle of a computation,
+   * where nothing may be told.
+   */
+  private followMySeat(): void {
+    const seesHidden = PeerCursor.isMyselfGameMaster;
+    if (seesHidden === this.sawHidden) return;
+    this.sawHidden = seesHidden;
+    for (const aliasName of this.hiddenKinds) {
+      this.refreshCache(aliasName);
+      this.objectChange.notifyCollectionChanged(aliasName);
+    }
+  }
+
   private findCache(aliasName: string): TabletopCache<TabletopObject> | null {
     switch (aliasName) {
       case GameCharacter.aliasName:
@@ -534,6 +591,7 @@ export class TabletopService {
     return (
       this.locationMap.get(object.identifier) !== object.location.name ||
       this.surfaceMap.get(object.identifier) !== surfaceKeyOf(object) ||
+      this.benchMap.get(object.identifier) !== benchMarkOf(object) ||
       this.parentMap.get(object.identifier) !== object.parentId
     );
   }
@@ -541,12 +599,14 @@ export class TabletopService {
   private updateMap(object: TabletopObject) {
     this.locationMap.set(object.identifier, object.location.name);
     this.surfaceMap.set(object.identifier, surfaceKeyOf(object));
+    this.benchMap.set(object.identifier, benchMarkOf(object));
     this.parentMap.set(object.identifier, object.parentId);
   }
 
   private clearMap() {
     this.locationMap.clear();
     this.surfaceMap.clear();
+    this.benchMap.clear();
     this.parentMap.clear();
   }
 
@@ -574,6 +634,11 @@ export class TabletopService {
         break;
     }
   }
+}
+
+/** What of a thing moves it on or off the table in view for waiting on a bench, or for being one. */
+function benchMarkOf(object: TabletopObject): string {
+  return object instanceof WhiteBoard ? (isMastersBench(object) ? 'master' : '') : benchIdOf(object);
 }
 
 class TabletopCache<T extends TabletopObject> {

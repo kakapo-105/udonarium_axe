@@ -1,8 +1,10 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -21,7 +23,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { FirstPersonSeat } from '@axe/domain/tabletop/first-person/first-person-seats';
 import { defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
-import { MenuCommand, menuCommandOf } from '@axe/domain/ui/menu-command';
+import { isMenuCommandOffered, MenuCommand, menuCommandOf } from '@axe/domain/ui/menu-command';
 import { menuItemsOf, type MenuLayout } from '@axe/domain/ui/menu-layout';
 import { MenuCommandService, MenuGroupView } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -546,6 +548,52 @@ describe('MenuCommandService', () => {
       commands.run(names);
     });
 
+    it('switches the master’s marks over what carries a switch, offered to the master alone, among the display settings', () => {
+      seatAs(PeerRole.GameMaster);
+      const overlay = TestBed.inject(PieceOverlayPreferenceService);
+      const marks = commandOf('switchMarks');
+      const seat = { editsBoard: true, makes: true, calls: false };
+
+      expect(isMenuCommandOffered(marks, { ...seat, role: PeerRole.GameMaster })).toBe(true);
+      expect(isMenuCommandOffered(marks, { ...seat, role: PeerRole.Player })).toBe(false);
+      expect(menuItemsOf(defaultMenuLayout('fab')).map((held) => held.command)).toContain('switchMarks');
+      expect(commands.labelKeyOf(marks)).toBe('app.fab.switchMarksShown');
+      expect(commands.iconOf(marks)).toBe('touch_app');
+
+      commands.run(marks);
+
+      expect(overlay.switchMarks()).toBe(false);
+      expect(commands.litOf(marks)).toBe(false);
+      expect(commands.labelKeyOf(marks)).toBe('app.fab.switchMarksHidden');
+      expect(commands.iconOf(marks)).toBe('do_not_touch');
+      commands.run(marks);
+      localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
+    });
+
+    it('switches whether what is out of sight is drawn faint, offered to the master alone, after the marks among the display settings', () => {
+      seatAs(PeerRole.GameMaster);
+      const overlay = TestBed.inject(PieceOverlayPreferenceService);
+      const faint = commandOf('faintConcealed');
+      const seat = { editsBoard: true, makes: true, calls: false };
+      const display = defaultMenuLayout('fab').nodes.find((node) => node.id === 'display');
+      const listed = menuItemsOf({ nodes: [display!] }).map((held) => held.command);
+
+      expect(isMenuCommandOffered(faint, { ...seat, role: PeerRole.GameMaster })).toBe(true);
+      expect(isMenuCommandOffered(faint, { ...seat, role: PeerRole.Player })).toBe(false);
+      expect(listed.indexOf('faintConcealed')).toBe(listed.indexOf('switchMarks') + 1);
+      expect(commands.labelKeyOf(faint)).toBe('app.fab.faintConcealedShown');
+      expect(commands.iconOf(faint)).toBe('visibility');
+
+      commands.run(faint);
+
+      expect(overlay.faintConcealed()).toBe(false);
+      expect(commands.litOf(faint)).toBe(false);
+      expect(commands.labelKeyOf(faint)).toBe('app.fab.faintConcealedHidden');
+      expect(commands.iconOf(faint)).toBe('visibility_off');
+      commands.run(faint);
+      localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
+    });
+
     it('switches whether the view goes where the game master calls it, for anybody, beside the turn’s, writing it down', () => {
       localStorage.removeItem(STORAGE_KEYS.viewGather);
       seatAs(PeerRole.Guest);
@@ -640,6 +688,51 @@ describe('MenuCommandService', () => {
       vi.spyOn(mobile, 'isActive').mockReturnValue(true);
       expect(commands.isAvailable(commandOf('buttonGuide'))).toBe(false);
       expect(commands.run(commandOf('buttonGuide'))).toBe('unavailable');
+    });
+  });
+
+  describe('the steps back and forward through what was done', () => {
+    const STEPS: MenuLayout = {
+      nodes: [
+        { id: 'undo', command: 'undo' },
+        { id: 'redo', command: 'redo' },
+      ],
+    };
+    const next = { undo: signal<string | null>(null), redo: signal<string | null>(null) };
+    const history = { nextUndo: next.undo, nextRedo: next.redo, undo: vi.fn(), redo: vi.fn() };
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [...TEST_PROVIDERS, { provide: TableHistoryService, useValue: history }],
+      });
+      commands = TestBed.inject(MenuCommandService);
+      seatAs(PeerRole.Player);
+      next.undo.set(null);
+      next.redo.set(null);
+    });
+
+    it('cannot be pressed with nothing to go back to, and say what the next one is about otherwise', () => {
+      const read = () => commands.entriesOf(STEPS).map((entry) => [commands.entryLabel(entry), entry.disabled]);
+      expect(read()).toEqual([
+        ['元に戻す', true],
+        ['やり直す', true],
+      ]);
+
+      next.undo.set('「ゴブリン」の移動');
+      expect(read()).toEqual([
+        ['元に戻す：「ゴブリン」の移動', false],
+        ['やり直す', true],
+      ]);
+    });
+
+    it('go back and forward, offered to whoever plays', () => {
+      expect(commands.run(commandOf('undo'))).toBe('done');
+      expect(commands.run(commandOf('redo'))).toBe('done');
+      expect([history.undo, history.redo].map((step) => step.mock.calls.length)).toEqual([1, 1]);
+
+      seatAs(PeerRole.Guest);
+      expect(commands.run(commandOf('undo'))).toBe('notOffered');
     });
   });
 

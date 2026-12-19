@@ -1,14 +1,20 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   Injector,
+  signal,
+  Type,
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { FightCallService } from '@axe/application/adventure/fight-call.service';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatFontService } from '@axe/application/chat/chat-font.service';
 import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
@@ -90,6 +96,13 @@ import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
+import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon-run-event-handler.service';
+import { ExploreBandComponent } from '@axe/features/dungeon-run/explore-band/explore-band.component';
+import { FightCallComponent } from '@axe/features/dungeon-run/fight-call/fight-call.component';
+import { FightPaceBandComponent } from '@axe/features/dungeon-run/fight-pace-band/fight-pace-band.component';
+import { RollShowComponent } from '@axe/features/dungeon-run/roll-show/roll-show.component';
+import { RunResultComponent } from '@axe/features/dungeon-run/run-result/run-result.component';
+import { TurnHandBandComponent } from '@axe/features/dungeon-run/turn-hand-band/turn-hand-band.component';
 import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-event-handler.service';
 import { FeatureGuideEventHandlerService } from '@axe/features/feature-guide/feature-guide-event-handler.service';
 import { FeatureSearchComponent } from '@axe/features/feature-guide/feature-search/feature-search.component';
@@ -125,11 +138,16 @@ import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/
 import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-staging-banner/replay-staging-banner.component';
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
+import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
+import { SceneAskEventHandlerService } from '@axe/features/scene/scene-ask-event-handler.service';
 import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handler.service';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
+import { SwitchApproachEventHandlerService } from '@axe/features/tabletop/board-switch/switch-approach-event-handler.service';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
+import { SwitchTimerEventHandlerService } from '@axe/features/tabletop/board-switch/switch-timer-event-handler.service';
+import { CastPlaceEventHandlerService } from '@axe/features/tabletop/cast-place/cast-place-event-handler.service';
 import { FogMemoryEventHandlerService } from '@axe/features/tabletop/fog-of-war/fog-memory-event-handler.service';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
 import { GroundBrushBandComponent } from '@axe/features/tabletop/ground-brush-band/ground-brush-band.component';
@@ -158,6 +176,7 @@ import { ConnectionQualityComponent } from '@axe/features/widgets/connection-qua
 import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digital-clock.component';
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
+import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
 import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
@@ -186,6 +205,7 @@ import { version as APP_VERSION } from '@pkg';
     DigitalClockComponent,
     GameClockWidgetComponent,
     CompassComponent,
+    TurnBarComponent,
     VoteWidgetComponent,
     HotbarBarComponent,
     MobileShellComponent,
@@ -214,11 +234,18 @@ import { version as APP_VERSION } from '@pkg';
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
     ChohanTableShowComponent,
+    FightCallComponent,
+    FightPaceBandComponent,
+    ExploreBandComponent,
+    RollShowComponent,
+    RunResultComponent,
+    TurnHandBandComponent,
     SicboTableShowComponent,
     ReloadNoticeDirective,
     AutomationControlComponent,
     VoiceStatusComponent,
     SceneFadeOverlayComponent,
+    NgComponentOutlet,
   ],
 })
 export class AppComponent {
@@ -232,6 +259,8 @@ export class AppComponent {
   protected readonly visualNovel = inject(VisualNovelModeService);
   protected readonly battleCutIn = inject(BattleCutInStateService);
   protected readonly tableShow = inject(MinigameTableShowService);
+  protected readonly fightCall = inject(FightCallService);
+  protected readonly adventure = inject(AdventureRunService);
   /** Whose hand rail is open, which the rail is fetched for only once it first is. */
   protected readonly handRail = inject(HandRailService);
   /** The card carried out of a hand, whose ghost is fetched the first time one is carried. */
@@ -264,6 +293,8 @@ export class AppComponent {
   );
   /** The playing of replays, whose banner for the board is fetched the first time one is played on it. */
   protected readonly replay = inject(ReplayStateService);
+  /** The offer to restore the table kept in this browser, whose banner is fetched only where there is one. */
+  protected readonly restoreOffer = inject(RoomRestoreOfferService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
   protected readonly widgets = inject(WidgetVisibilityService);
@@ -289,6 +320,7 @@ export class AppComponent {
     this.objectChange.trackMyCursor();
     return PeerCursor.myRole === PeerRole.Player && this.widgets.plToolbar();
   });
+  protected readonly turnOrder = inject(TurnOrderService);
   protected readonly viewport = inject(ViewportService);
   protected readonly mobile = inject(MobileLayoutService);
   protected readonly overlayMode = inject(OverlayModeService);
@@ -342,6 +374,13 @@ export class AppComponent {
     return (this.objectStore.get<Vote>('Vote')?.initTimeStamp ?? 0) > 0;
   });
 
+  /**
+   * The voice call's badge at the top right, beside the recording's: none in a build without the
+   * call, and none until its code is fetched in one with it. Code fetched after the screen is gone
+   * starts nothing and tells of nothing.
+   */
+  protected readonly voiceBadge = signal<Type<unknown> | null>(null);
+
   constructor() {
     inject(Title).setTitle(`Udonarium Axe ${APP_VERSION}`);
 
@@ -378,6 +417,10 @@ export class AppComponent {
     inject(TurnFocusEventHandlerService);
     inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
+    inject(SwitchApproachEventHandlerService);
+    inject(CastPlaceEventHandlerService);
+    inject(DungeonRunEventHandlerService);
+    inject(SwitchTimerEventHandlerService);
     inject(TopDownLookEventHandlerService);
     inject(EffectChatEventHandlerService);
     inject(PictureEffectChatEventHandlerService);
@@ -406,16 +449,30 @@ export class AppComponent {
     inject(CcfoliaRoomImportEventHandlerService);
     inject(StampPackDropEventHandlerService);
     inject(FogMemoryEventHandlerService);
+    inject(SceneAskEventHandlerService);
     inject(CutInService);
     inject(AudioAnalysisService);
     inject(SpeechBubbleService);
     inject(ChatFontService);
     inject(GravityService);
     inject(LegacyScratchMaskMigrationService);
-    inject(TurnOrderService);
     inject(SkinService);
 
     this.fileArchiver.onCodeUnavailable = inject(LOAD_FAILURE_NOTICE);
+
+    if (AXE_EXPERIMENTAL_VOICE) {
+      const injector = inject(Injector);
+      const notice = inject(LOAD_FAILURE_NOTICE);
+      const destroyRef = inject(DestroyRef);
+      import('@axe/features/voice/voice-entry').then(
+        ({ startVoiceCall }) => {
+          if (!destroyRef.destroyed) this.voiceBadge.set(startVoiceCall(injector));
+        },
+        () => {
+          if (!destroyRef.destroyed) notice();
+        }
+      );
+    }
 
     const startupLoading = inject(StartupLoadingService);
     afterNextRender(() => {

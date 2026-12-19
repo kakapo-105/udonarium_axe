@@ -4,7 +4,7 @@ import { FLAT_GROUND, groundHeightPxAt, GroundSurface } from '@axe/domain/tablet
 import { rectangleSegments } from '@axe/domain/tabletop/los/segments';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
-import { surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { benchIdOf, standsInPlay, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import {
   eyeHeightPx,
   type SceneLight,
@@ -27,6 +27,15 @@ export {
   type StandingSegments,
   toSceneLight,
 } from '@axe/domain/tabletop/vision-scene-standing';
+
+/**
+ * Where the picture a piece shows is read from, for the scene: what its shadow is cut from, and what
+ * the scene is built again for as it changes.
+ */
+export type PictureUrlOf = (character: GameCharacter) => string;
+
+/** The picture as the piece itself gives it, looked for through its sheet each time it is asked. */
+const OWN_PICTURE: PictureUrlOf = (character) => character.imageFile?.url ?? '';
 
 /** How high the raised ground stands under a point of a thing on the floor, in table pixels. */
 function groundPxAt(
@@ -66,7 +75,7 @@ export function collectLights(
   }
 
   for (const character of characters) {
-    if (!character.isVisibleOnTable || !character.lightEnabled) continue;
+    if (!character.isVisibleOnTable || !character.lightEnabled || benchIdOf(character) !== '') continue;
     const center = pieceCentreOffsetPx(character, gridSize);
     lights.push(
       sceneLightFrom(character.lightSpec, character, center, center, gridSize, dims, ground, character.identifier)
@@ -83,14 +92,18 @@ export function collectLights(
 }
 
 /**
- * The pieces standing on the floor that throw a shadow, each as a square the size of the piece. A
- * piece of no size, drawn as a point, throws none.
+ * The pieces standing on the floor that throw a shadow, each as a square the size of the piece, with
+ * the picture it shows read through `pictureUrlOf`. A piece of no size, drawn as a point, throws none.
  */
-export function collectShadowCasters(characters: readonly GameCharacter[], gridSize: number): ShadowCaster[] {
+export function collectShadowCasters(
+  characters: readonly GameCharacter[],
+  gridSize: number,
+  pictureUrlOf: PictureUrlOf = OWN_PICTURE
+): ShadowCaster[] {
   const casters: ShadowCaster[] = [];
   for (const character of characters) {
     if (!character.isVisibleOnTable || !character.castsShadow) continue;
-    if (surfaceOf(character) !== 'floor') continue;
+    if (!standsInPlay(character)) continue;
     const half = pieceCentreOffsetPx(character, gridSize);
     if (half <= 0) continue;
     const size = half * 2;
@@ -100,7 +113,7 @@ export function collectShadowCasters(characters: readonly GameCharacter[], gridS
       y: character.location.y + half,
       radiusPx: half,
       segments: rectangleSegments(character.location.x, character.location.y, size, size, 0),
-      imageUrl: character.imageFile?.url ?? '',
+      imageUrl: pictureUrlOf(character),
     });
   }
   return casters;
@@ -115,7 +128,7 @@ export function collectVisionSources(
   const sources: SceneVisionSource[] = [];
   for (const character of characters) {
     if (!character.isVisibleOnTable) continue;
-    if (surfaceOf(character) !== 'floor') continue;
+    if (!standsInPlay(character)) continue;
     const center = pieceCentreOffsetPx(character, gridSize);
     const spec = character.visionSpec;
     sources.push({
@@ -142,12 +155,14 @@ export function collectVisionSources(
  *
  * Where it stands and how high, whether it shines, casts a shadow or looks, whose it is,
  * which party it is in and whether it is in stealth, which decides who sees it at all. A change to a piece that leaves this as it was, such as its name or a
- * note on it, leaves the lights, the shadows and the sight on the table as they were.
+ * note on it, leaves the lights, the shadows and the sight on the table as they were. The picture is
+ * read through `pictureUrlOf`, as the scene reads it.
  */
-export function characterSceneKey(character: GameCharacter): string {
+export function characterSceneKey(character: GameCharacter, pictureUrlOf: PictureUrlOf = OWN_PICTURE): string {
   return JSON.stringify([
     character.isVisibleOnTable,
     surfaceOf(character),
+    benchIdOf(character),
     character.location.x,
     character.location.y,
     character.posZ,
@@ -156,7 +171,7 @@ export function characterSceneKey(character: GameCharacter): string {
     character.lightEnabled,
     character.lightSpec,
     character.castsShadow,
-    character.imageFile?.url ?? '',
+    pictureUrlOf(character),
     character.visionType,
     character.visionRange,
     character.visionSpec,
@@ -170,14 +185,15 @@ export function characterSceneKey(character: GameCharacter): string {
 
 /**
  * Puts together everything the vision solver needs for a table: its darkness and fog, the lights,
- * the eyes, and the edges that stop them.
+ * the eyes, and the edges that stop them. The pictures of the pieces are read through `pictureUrlOf`.
  */
 export function assembleScene(
   table: GameTable,
   characters: readonly GameCharacter[],
   standing: StandingSegments,
   characterOf: (identifier: string) => GameCharacter | null,
-  ground: GroundSurface = FLAT_GROUND
+  ground: GroundSurface = FLAT_GROUND,
+  pictureUrlOf: PictureUrlOf = OWN_PICTURE
 ): VisionScene {
   const gridSize = table.gridSize;
   return {
@@ -195,7 +211,7 @@ export function assembleScene(
     visionSources: collectVisionSources(characters, gridSize, ground),
     sightSegments: standing.sight,
     lightSegments: standing.light,
-    shadowCasters: collectShadowCasters(characters, gridSize),
+    shadowCasters: collectShadowCasters(characters, gridSize, pictureUrlOf),
     brightAreas: collectBrightAreas(table, gridSize),
   };
 }

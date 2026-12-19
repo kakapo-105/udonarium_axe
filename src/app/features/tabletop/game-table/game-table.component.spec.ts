@@ -30,9 +30,11 @@ import { Party } from '@axe/domain/party/party';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { GameTable } from '@axe/domain/tabletop/game-table';
+import { standToSee } from '@axe/domain/tabletop/camera/camera-glide';
+import { FilterType, GameTable } from '@axe/domain/tabletop/game-table';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { PLAIN_TOP_DOWN_LOOK } from '@axe/domain/tabletop/top-down-look';
 import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
@@ -116,6 +118,71 @@ describe('GameTableComponent', () => {
     }
   });
 
+  it('leaves the overlay of ground that goes off out until the table in view has some, and puts it in when it does', async () => {
+    const table = new GameTable();
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    fixture.detectChanges();
+    const overlay = () => (fixture.nativeElement as HTMLElement).querySelector('table-trigger-overlay');
+    try {
+      await fixture.whenStable();
+      expect(overlay()).toBeNull();
+
+      const trigger = new TableTrigger();
+      trigger.initialize();
+      table.appendChild(trigger);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(overlay()).not.toBeNull();
+    } finally {
+      table.destroy();
+    }
+  });
+
+  it('leaves how far pieces see out until one says so, and puts it in then', async () => {
+    const overlay = () => (fixture.nativeElement as HTMLElement).querySelector('table-vision-volume-overlay');
+    const piece = GameCharacter.create('見張り', 1, '');
+    piece.setLocation('table');
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(overlay()).toBeNull();
+
+      piece.showVisionRange = true;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(overlay()).not.toBeNull();
+    } finally {
+      piece.destroy();
+    }
+  });
+
+  it('leaves the guide of a piece held off the ground out until one that may be lifted is in hand, and puts it in then', async () => {
+    fixture.detectChanges();
+    const overlay = () => (fixture.nativeElement as HTMLElement).querySelector('table-altitude-guide-overlay');
+    const held = TestBed.inject(HeldPieceService);
+    const piece = { identifier: 'piece', x: 0, y: 0, widthPx: 50, heightPx: 50, altitude: 0, gridSize: 50 };
+    try {
+      held.take({ ...piece, liftable: false });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(overlay()).toBeNull();
+
+      held.take({ ...piece, liftable: true });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(overlay()).not.toBeNull();
+    } finally {
+      held.letGo();
+    }
+  });
+
   it('holds its camera still while the first-person view is up, and lets it go after', () => {
     fixture.detectChanges();
     const piece = GameCharacter.create('コマ', 1, '');
@@ -178,6 +245,24 @@ describe('GameTableComponent', () => {
 
     expect(notice()?.textContent?.trim()).toBeTruthy();
     expect(notice()!.parentElement!.querySelector('[data-testid="table-scene"]')).not.toBeNull();
+  });
+
+  it('lies in the dark past its board where the table is under the ground, its background picture unseen', async () => {
+    const behind = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="table-background"]')!;
+    component.currentTable.backgroundImageIdentifier = ImageStorage.instance.add('hills.png').identifier;
+    component.currentTable.backgroundFilterType = FilterType.WHITE;
+    await fixture.whenStable();
+    expect(component.backgroundImage().url).toContain('hills.png');
+    expect([...behind().classList]).toEqual(expect.arrayContaining(['is-filter', 'white']));
+    expect(behind().classList).not.toContain('bg-black');
+
+    component.currentTable.skyKind = 'dark';
+    await fixture.whenStable();
+
+    expect(component.backgroundImage().url).toBe('');
+    expect(behind().classList).toContain('bg-black');
+    expect(behind().classList).not.toContain('is-filter');
   });
 
   describe('what stands behind the table as a backdrop', () => {
@@ -529,6 +614,43 @@ describe('GameTableComponent', () => {
 
       expect(component.gestureService.tiltLocked).toBe(true);
       expect(component.gestureService.viewRotateX).toBe(0);
+    });
+
+    it('looks from above a corner where this reader asks for it, and is turned and tilted by hand from there', async () => {
+      const choice = TestBed.inject(ViewModePreferenceService);
+      component.currentTable.mode2d = true;
+      choice.choose('isometric');
+      await fixture.whenStable();
+      await nextFrame();
+      expect(TestBed.inject(TableCameraService).view).toMatchObject({ rotateX: 55, rotateZ: 45, orthographic: true });
+      component.gestureService.setTransform(0, 0, 0, -10, 0, 7);
+      component.currentTable.name = '机';
+      await fixture.whenStable();
+      expect(component.gestureService.tableView()).toMatchObject({ rotateX: 45, rotateZ: 52, orthographic: true });
+
+      choice.choose('flat');
+      await fixture.whenStable();
+      expect(component.gestureService.tableView()).toMatchObject({ rotateX: 0, rotateZ: 0, orthographic: false });
+
+      choice.choose('isometric');
+      await fixture.whenStable();
+      choice.choose('perspective');
+      await fixture.whenStable();
+      component.gestureService.setTransform(0, 0, 0, 10, 0, 0);
+      expect(component.gestureService.tableView()).toMatchObject({ rotateX: 65, rotateZ: 45, orthographic: false });
+    });
+
+    it('stands corner on however north is held while the table lies flat', async () => {
+      TestBed.inject(TopDownLookPreferenceService).setOwn({ northUp: true, bare: false, labelsBelow: false });
+      component.currentTable.mode2d = true;
+      await fixture.whenStable();
+      expect(component.gestureService.turnLocked).toBe(true);
+
+      TestBed.inject(ViewModePreferenceService).choose('isometric');
+      await fixture.whenStable();
+      component.gestureService.setTransform(5, 0, 0, 0, 0, 3);
+
+      expect(component.gestureService.viewRotateZ).toBe(48);
     });
 
     it('uses scale-based zoom only while orthographic projection is enabled in 2D mode', async () => {
@@ -1209,6 +1331,27 @@ describe('GameTableComponent', () => {
       const atStart = camera.version();
       vi.advanceTimersByTime(16 * 4);
       expect(camera.version()).toBeGreaterThanOrEqual(atStart + 3);
+      vi.useRealTimers();
+    });
+
+    it('draws as near as was asked for, and keeps its distance where nothing was', () => {
+      vi.useFakeTimers({ toFake: [...FRAME_TIMERS] });
+      fixture.detectChanges();
+      const camera = TestBed.inject(TableCameraService);
+      const signals = TestBed.inject(SelectionSignalService);
+      vi.advanceTimersByTime(50);
+      const before = camera.view!.positionZ;
+
+      signals.focusToCoordinate(100, 100);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(500);
+      expect(camera.view!.positionZ).toBeCloseTo(before, 3);
+
+      const across = 3000;
+      signals.focusToCoordinate(100, 100, 0, across);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(500);
+      expect(camera.view!.positionZ).toBeCloseTo(standToSee(across, camera.layout!), 3);
       vi.useRealTimers();
     });
 

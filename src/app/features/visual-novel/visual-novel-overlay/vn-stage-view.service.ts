@@ -1,5 +1,6 @@
 import { computed, DestroyRef, inject, Injectable } from '@angular/core';
 import { AutomationScreenService } from '@axe/application/automation/automation-screen';
+import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -11,6 +12,7 @@ import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
+import { balloonShapeFor } from '@axe/domain/chat/balloon-shape';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
@@ -28,7 +30,7 @@ import { readableMessageName, readableMessageText } from '@axe/features/visual-n
 import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';
-import { vnBubbleBoxClass, vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
+import { vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
 import { vnEmotionMarkLook, vnPortraitMotionClass } from '@axe/ui/visual-novel/vn-emote-look';
 
 /**
@@ -61,6 +63,7 @@ export class VnStageViewService {
   private readonly settings = inject(VisualNovelSettingsService);
   private readonly chatPrefs = inject(ChatPreferencesService);
   private readonly playback = inject(VisualNovelPlaybackService);
+  private readonly balloonShapes = inject(BalloonShapeService);
   private readonly isCompact = inject(ViewportService).isCompact;
 
   constructor() {
@@ -88,13 +91,23 @@ export class VnStageViewService {
     return readableMessageName(this.currentMessage(), this.t);
   });
 
-  readonly isShoutShape = computed(() => this.currentEmote().shape === 'shout');
+  /** The shape the balloon of the line being read is drawn in: the one picked for it, or the one its words are said in. */
+  readonly balloonShape = computed(() =>
+    balloonShapeFor(this.currentEmote().shape, this.playback.currentFullText(), this.balloonShapes.followsWords())
+  );
 
-  readonly bubbleBoxClass = computed(() => vnBubbleBoxClass(this.currentEmote().shape));
+  /** The class the balloon comes up with. */
+  readonly bubbleEnterClass = computed(() =>
+    vnBubbleEnterClass(this.balloonShape(), this.currentEmote().bubbleAnimation, this.settings.reduceMotion())
+  );
 
-  readonly bubbleEnterClass = computed(() => {
-    const emote = this.currentEmote();
-    return vnBubbleEnterClass(emote.shape, emote.bubbleAnimation, this.settings.reduceMotion());
+  /**
+   * The class the window at the foot of the screen comes up with, which is no balloon: the way the shape
+   * picked for the line by hand does, and plainly for one left to its words.
+   */
+  readonly windowEnterClass = computed(() => {
+    const { shape, bubbleAnimation } = this.currentEmote();
+    return vnBubbleEnterClass(shape === 'auto' ? 'normal' : shape, bubbleAnimation, this.settings.reduceMotion());
   });
 
   readonly bubbleAnimationClass = computed(() =>
@@ -108,13 +121,26 @@ export class VnStageViewService {
    */
   readonly portraitEmoteClass = computed(() => {
     if (this.settings.reduceMotion()) return '';
-    return vnPortraitMotionClass(portraitMotionOf(this.currentEmote().portraitEmote, this.chatPrefs.portraitHop()));
+    const { portraitEmote, emotionMark } = this.currentEmote();
+    return vnPortraitMotionClass(portraitMotionOf(portraitEmote, this.chatPrefs.portraitHop(), emotionMark));
   });
 
   /** The line the speaker's portrait moves for, so the same motion for the next line starts again. */
   readonly portraitMotionCue = computed(() => this.currentMessage()?.identifier ?? null);
 
   readonly emotionMark = computed(() => vnEmotionMarkLook(this.currentEmote().emotionMark));
+
+  /**
+   * The lines that burst out from behind the speaker at the sudden ！？ of the line being read, where the
+   * speaker stands across the stage (% of its width): one for the line, made anew for the next so that
+   * they burst again; none while motion is held still.
+   */
+  readonly focusBurst = computed<readonly { readonly key: string; readonly left: number }[]>(() => {
+    const key = this.currentMessage()?.identifier;
+    if (!key || this.settings.reduceMotion() || this.currentEmote().emotionMark !== 'shock') return [];
+    const speaker = this.stageCharacters().find((chara) => chara.isActive);
+    return [{ key, left: speaker?.left ?? 50 }];
+  });
 
   readonly stageCharacters = computed<VnStageCharacter[]>(() => {
     this.objectChange.fileVersion();
@@ -333,12 +359,7 @@ export class VnStageViewService {
     if (this.speechLayout() !== 'bubble') return null;
     const active = this.activeStageCharacter();
     if (!active) return null;
-    return vnBalloonAnchor(
-      this.settings.balloonPlace(),
-      active.left,
-      this.portraitSize().heightDvh,
-      this.currentEmote().shape
-    );
+    return vnBalloonAnchor(this.settings.balloonPlace(), active.left, this.portraitSize().heightDvh);
   });
 
   readonly bubbleTextSizeClass = computed(() => {

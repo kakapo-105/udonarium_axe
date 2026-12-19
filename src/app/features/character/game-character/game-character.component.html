@@ -18,8 +18,9 @@
     (movable.ondragstart)="onPickUp()"
     (movable.ondragend)="onPutDown()"
     (movable.onend)="onLetGo()"
-    (pointerenter)="hovered.set(true)"
-    (pointerleave)="hovered.set(false)"
+    [attr.data-handles-out]="handlesOut() ? '' : null"
+    (pointerenter)="pointerOver(true)"
+    (pointerleave)="pointerOver(false)"
     (pointerdown)="onPiecePointerDown($event)"
     (pointermove)="onPiecePointerMove($event)"
     (pointerup)="onPiecePointerUp($event)"
@@ -76,7 +77,7 @@
               [style.background]="healGlowFill"
             ></div>
           }
-          @if (!isLock && canTurn() && canHandle()) {
+          @if (!isLock && canTurn() && showsHandles()) {
             <!-- The ring round the pedestal that turns the piece, pressed anywhere on it or by its knob on the
                side the piece faces; the pedestal itself is cut out of it, so a press on it moves the piece. -->
             <div
@@ -87,7 +88,7 @@
               [appTextTooltip]="'feature.character.turnHandle.hint' | transloco: { step: turnSnapStep() }"
             ></div>
             <div
-              class="pointer-events-none absolute z-[-1] opacity-0 transition-opacity group-hover:opacity-85 group-active:opacity-0"
+              class="pointer-events-none absolute z-[-1] opacity-0 transition-opacity group-hover:opacity-85 group-active:opacity-0 in-data-handles-out:opacity-85"
               [class.opacity-100!]="turning() === 'turn' || pressChosen()"
               [ngStyle]="turnRing().ring"
             >
@@ -125,7 +126,7 @@
             @for (knob of turnRing().knobs; track $index) {
               @if (knob.seen) {
                 <div
-                  class="rotate-grab border-ui-accent absolute flex -translate-1/2 cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100!"
+                  class="rotate-grab border-ui-accent absolute flex -translate-1/2 cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100! in-data-handles-out:opacity-85"
                   data-testid="turn-grab"
                   [class.pointer-events-none!]="!handlesPressable()"
                   [attr.data-facing]="knob.facing || null"
@@ -441,7 +442,7 @@
           [src]="imageFile().url | safe: 'resourceUrl'"
           [appHudPlace]="{ owner: id, part: 'picture', place: 'face' }"
         />
-        @if (!isLock && !mode2dEnabled() && canHandle()) {
+        @if (!isLock && !mode2dEnabled() && showsHandles()) {
           <!-- The handle that tips the piece over, beside its picture; held, it shows how far the
                piece leans, and a double click stands it upright again. -->
           <div
@@ -460,7 +461,7 @@
                 [appHudPlace]="{ owner: id, part: 'picture', corner: handle.corner }"
               >
                 <div
-                  class="rotate-grab bg-ui-elevated border-ui-accent text-ui-text pointer-events-auto absolute flex cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100!"
+                  class="rotate-grab bg-ui-elevated border-ui-accent text-ui-text pointer-events-auto absolute flex cursor-grab items-center justify-center rounded-full border-2 border-solid opacity-0 shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-opacity group-hover:opacity-85 group-active:opacity-0 hover:opacity-100! active:cursor-grabbing active:opacity-100! in-data-handles-out:opacity-85"
                   [attr.data-testid]="handle.testId"
                   [class.pointer-events-none!]="!handlesPressable()"
                   [class.opacity-100!]="turning() === 'roll' || pressChosen()"
@@ -541,32 +542,10 @@
           class="flex flex-col items-center gap-[0.3em]"
           [class.animate-hit-shake]="hitFlash() === 'damage' && !defeatReaction()"
         >
-          @if (speechBubble(); as bubble) {
-            @for (shown of [bubble]; track shown.key) {
-              <div
-                data-testid="speech-bubble"
-                aria-hidden="true"
-                class="animate-speech-pop relative mb-[0.7em] flex w-max max-w-[16em] origin-bottom flex-col items-center gap-[0.3em] rounded-[0.8em] border-[0.1em] border-solid border-[#333] bg-white px-[0.7em] py-[0.45em] text-[1.3em] leading-snug text-[#222]"
-                [ngClass]="speechShadow()"
-              >
-                @if (shown.stamp) {
-                  @defer (on immediate) {
-                    <ui-stamp [stampId]="shown.stamp" [size]="hudSpeechStampPx" />
-                  } @error {
-                    <ng-container appReloadNotice />
-                  }
-                }
-                @if (shown.text) {
-                  <span class="text-center wrap-anywhere whitespace-pre-wrap">{{ shown.text }}</span>
-                }
-                <span
-                  class="absolute top-full left-1/2 size-0 -translate-x-1/2 border-x-[0.55em] border-t-[0.7em] border-solid border-x-transparent border-t-[#333]"
-                ></span>
-                <span
-                  class="absolute top-full left-1/2 mt-[-0.14em] size-0 -translate-x-1/2 border-x-[0.42em] border-t-[0.55em] border-solid border-x-transparent border-t-white"
-                ></span>
-              </div>
-            }
+          @defer (when speechBubble()) {
+            <piece-speech [bubble]="speechBubble()" />
+          } @error {
+            <ng-container appReloadNotice />
           }
           @if (isTargeted()) {
             <div data-testid="target-marker">
@@ -633,6 +612,26 @@
                     ></ng-container>
                   </button>
                 </div>
+              </div>
+            }
+            @if (floatingWords().length > 0) {
+              <div class="flex flex-col items-center gap-[0.1em]">
+                @for (said of floatingWords(); track said.key) {
+                  <span
+                    data-testid="piece-word"
+                    class="animate-float-change text-[1.35em] leading-none font-bold whitespace-nowrap [text-shadow:0_0.06em_0_#000,0_-0.06em_0_#000,0.06em_0_0_#000,-0.06em_0_0_#000,0_0.12em_0.18em_rgba(0,0,0,0.65)]"
+                    [ngClass]="
+                      {
+                        plain: 'text-[#f1f4fa]',
+                        good: 'text-[#7cd8ff]',
+                        bad: 'text-[#d79bff]',
+                        strong: 'text-[#ffb13d]',
+                      }[said.tone]
+                    "
+                    [attr.data-tone]="said.tone"
+                    >{{ said.word }}</span
+                  >
+                }
               </div>
             }
             @if (floatingChanges().length > 0) {
@@ -740,7 +739,7 @@
       [style.width.px]="size() * gridSize"
       [style.height.px]="size() * gridSize"
     >
-      <div class="absolute inset-0 backface-hidden" #pedestal data-part="pedestal">
+      <div class="absolute inset-0" #pedestal data-part="pedestal">
         @if (showFacingArrow()) {
           <!-- Pictured with the pedestal, so the canvas lays it on the floor and a picture standing
              in front of it hides it, as it hides a mark painted on the floor. -->
@@ -766,33 +765,33 @@
         @if (!pedestalBare()) {
           @if (!this.gameCharacter()!.hideInventory) {
             <div
-              class="absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#ffcc80] backface-hidden"
+              class="absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#ffcc80]"
               [ngStyle]="pedestalStyleShown()"
             ></div>
           }
           @if (this.gameCharacter()!.hideInventory) {
             <div
-              class="absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#A0E0FF] backface-hidden"
+              class="absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#A0E0FF]"
               [ngStyle]="pedestalStyleHidden()"
             ></div>
           }
           <div
             data-testid="multi-angle-rotating-pedestal"
-            class="absolute box-border size-full rounded-[25px] border-2 border-solid border-[#212121] backface-hidden"
+            class="absolute box-border size-full rounded-[25px] border-2 border-solid border-[#212121]"
             [ngStyle]="pedestalOuterStyle()"
           ></div>
         }
         @if (isTargeted()) {
           <div
             data-testid="target-ring"
-            class="animate-target-ring pointer-events-none absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#ff3b30] filter-[drop-shadow(0_0_5px_rgba(255,59,48,0.95))] backface-hidden"
+            class="animate-target-ring pointer-events-none absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#ff3b30] filter-[drop-shadow(0_0_5px_rgba(255,59,48,0.95))]"
             [ngStyle]="pedestalStyleTargeted()"
           ></div>
         }
         @if (isSharedView()) {
           <div
             data-testid="shared-view-ring"
-            class="pointer-events-none absolute box-border size-full rounded-[25px] border-4 border-solid border-[#ffd54f] filter-[drop-shadow(0_0_6px_rgba(255,213,79,0.95))] backface-hidden"
+            class="pointer-events-none absolute box-border size-full rounded-[25px] border-4 border-solid border-[#ffd54f] filter-[drop-shadow(0_0_6px_rgba(255,213,79,0.95))]"
             [ngStyle]="pedestalStyleSharedView()"
             [title]="'feature.firstPerson.sharedBadge' | transloco"
           ></div>
@@ -919,15 +918,18 @@
 <ng-template #gaugeRowView let-row>
   @let gauge = row.gauge;
   <div
-    class="flex w-[14em] items-center gap-[0.3em] whitespace-nowrap"
+    class="flex items-center gap-[0.3em] whitespace-nowrap"
     data-testid="piece-gauge"
+    [class]="labelledInBrief() ? 'w-[5em]' : 'w-[14em]'"
     [attr.title]="gauge.name"
   >
-    <span
-      class="w-[0.85em] shrink-0 text-center text-[0.9em] leading-none text-white/80 [text-shadow:0_0.1em_0.2em_#000]"
-      [class.w-auto]="pictureOnly()"
-      >{{ pictureOnly() ? gauge.name : gauge.initial }}</span
-    >
+    @if (!labelledInBrief()) {
+      <span
+        class="w-[0.85em] shrink-0 text-center text-[0.9em] leading-none text-white/80 [text-shadow:0_0.1em_0.2em_#000]"
+        [class.w-auto]="pictureOnly()"
+        >{{ pictureOnly() ? gauge.name : gauge.initial }}</span
+      >
+    }
     <span
       class="relative block h-[0.6em] min-w-0 flex-1 overflow-hidden rounded-full bg-black/55 ring-[0.1em] ring-black/40"
     >
@@ -937,9 +939,11 @@
         [ngStyle]="{ width: gauge.ratio * 100 + '%', background: row.kept ? keptStripes : gauge.color }"
       ></span>
     </span>
-    <span class="shrink-0 text-[0.9em] leading-none text-white/85 [text-shadow:0_0.1em_0.2em_#000]">{{
-      row.numbers
-    }}</span>
+    @if (!labelledInBrief()) {
+      <span class="shrink-0 text-[0.9em] leading-none text-white/85 [text-shadow:0_0.1em_0.2em_#000]">{{
+        row.numbers
+      }}</span>
+    }
   </div>
 </ng-template>
 

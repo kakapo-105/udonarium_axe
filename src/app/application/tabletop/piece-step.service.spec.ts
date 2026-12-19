@@ -123,7 +123,7 @@ describe('PieceStepService', () => {
 
     await service.step(piece, table, grid, target, false);
 
-    expect(sprung).toHaveBeenCalledWith(piece, grid, target, false);
+    expect(sprung).toHaveBeenCalledWith(piece, grid, target, false, cellIndexOf(grid, 5, 5));
     expect(standing).toEqual([6 * GRID]);
   });
 
@@ -137,6 +137,20 @@ describe('PieceStepService', () => {
     expect(landed).toBe(2 * GRID);
     expect(seen.some((at) => at.x > 5 * GRID && at.x < 6 * GRID)).toBe(true);
     expect(seen[seen.length - 1]).toEqual({ x: 6 * GRID, z: 2 * GRID });
+  });
+
+  it('walks under an arch, and along the top of it once up there', async () => {
+    const arch = Terrain.create('アーチ', 1, 1, 1, '', '', 'arch');
+    arch.location = { name: 'table', x: 6 * GRID, y: 5 * GRID };
+    arch.altitude = 1.5;
+    table.appendChild(arch);
+    const piece = pieceAt(5, 5);
+    const seen = watch(piece);
+    const under = cellIndexOf(grid, 6, 5);
+
+    expect(await service.step(piece, table, grid, under, true)).toBe(0);
+    expect(seen.every((at) => at.z === 0)).toBe(true);
+    expect(await service.step(piece, table, grid, under, true, 2 * GRID)).toBe(2.5 * GRID);
   });
 
   it('hops from the height the caller says it stands at', async () => {
@@ -158,6 +172,6 @@ describe('PieceStepService', () => {
 
     expect(piece.location.x).toBe(285);
     expect(piece.location.y).toBe(250);
-    expect(sprung).toHaveBeenCalledWith(piece, grid, cellIndexOf(grid, 6, 5), true);
+    expect(sprung).toHaveBeenCalledWith(piece, grid, cellIndexOf(grid, 6, 5), true, cellIndexOf(grid, 5, 5));
   });
 });

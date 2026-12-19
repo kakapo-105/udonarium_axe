@@ -1,3 +1,6 @@
+import { isTableWithheld } from '@axe/domain/peer/withheld-table';
+import { benchIdOf } from '@axe/domain/tabletop/table-surface';
+
 /**
  * Where a piece, a note or a die put out of sight by the master is kept.
  *
@@ -24,6 +27,16 @@ export function isPutOutOfSight(object: {
   return (
     typeof parent === 'object' && parent !== null && 'aliasName' in parent && parent.aliasName === BOARD_STASH_ALIAS
   );
+}
+
+/**
+ * Whether a piece is out of sight for waiting on a bench only the master sees, rather than for having been
+ * put out of sight by hand: the master has it on the table as any other piece, and nobody else has it.
+ */
+export function waitsOutOfSight(piece: {
+  readonly location: { readonly name: string; readonly bench?: string };
+}): boolean {
+  return piece.location.name === CONCEALED_LOCATION && benchIdOf(piece) !== '';
 }
 
 /** Something that may be put out of sight, or held in something that is, read from the names alone. */
@@ -75,4 +88,25 @@ export function knowsOfOutOfSight(object: object, seat: SightSeat): boolean {
 
 function isPlacedThing(thing: unknown): thing is PlacedThing {
   return typeof thing === 'object' && thing !== null;
+}
+
+/** What is held of a thing as it is synced: its value, and its attributes by name. */
+export interface HeldSyncData {
+  readSyncData(): Readonly<Record<string | symbol, unknown>>;
+}
+
+/**
+ * Whether what this seat holds of a thing is only the shell a room server hands a seat it keeps
+ * something out of sight from: where it is kept and nothing of what it is, with no value and the
+ * location the only attribute. Never so where the table held here takes no shape a room server
+ * withholds (`isTableWithheld`), as with SkyWay or for the room's game master. A seat holding no more
+ * cannot copy the thing, and has to bring it back to be handed the whole of it.
+ */
+export function holdsOnlyShell(object: HeldSyncData): boolean {
+  if (!isTableWithheld()) return false;
+  const held = object.readSyncData();
+  const attributes = held['attributes'];
+  const named = typeof attributes === 'object' && attributes !== null ? Object.keys(attributes) : [];
+  const value = held['value'];
+  return (value === undefined || value === null || value === '') && named.every((name) => name === 'location');
 }

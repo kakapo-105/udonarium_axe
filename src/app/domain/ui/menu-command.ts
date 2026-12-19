@@ -83,9 +83,9 @@ export function menuSurfaceTakesGroups(surface: MenuSurface): boolean {
  * things a master has their own of; `boardEditor` is whoever may change the board, which is everyone
  * playing but a player where the room keeps the board to the game master; `maker` is whoever may make
  * things on the table, which is everyone playing but a player where the room offers players nothing to
- * make.
+ * make; `caller` is everyone, watching or not, in a room that carries the voice call.
  */
-export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster' | 'boardEditor' | 'maker';
+export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster' | 'boardEditor' | 'maker' | 'caller';
 
 /**
  * The seat a menu is offered to: the role it holds, and what the room lets it do past what the role
@@ -97,6 +97,8 @@ export interface MenuSeat {
   readonly editsBoard: boolean;
   /** Whether the room lets the seat make anything on the table (`RolePermissionService.canMakeAnything`). */
   readonly makes: boolean;
+  /** Whether the room carries the voice call, which every seat may join (`ServerFeaturesService.carriesVoice`). */
+  readonly calls: boolean;
 }
 
 /** The things switched on and off, each named by what it switches. */
@@ -112,6 +114,8 @@ export const MENU_TOGGLES = [
   'buffs',
   'speechBubbles',
   'pieceActions',
+  'switchMarks',
+  'faintConcealed',
   'toolbarFollowsTurn',
   'viewGather',
   'npcBar',
@@ -130,6 +134,7 @@ export const MENU_TOGGLES = [
   'widgetMiniPlayer',
   'widgetHotbar',
   'widgetPlaceDock',
+  'widgetTurnBar',
 ] as const;
 
 export type MenuToggleName = (typeof MENU_TOGGLES)[number];
@@ -163,6 +168,8 @@ export const MENU_ACTS = [
   'buttonGuide',
   'manual',
   'firstPersonView',
+  'undo',
+  'redo',
 ] as const;
 
 export type MenuActName = (typeof MENU_ACTS)[number];
@@ -231,8 +238,9 @@ export interface MenuCommand {
   dims?: boolean;
   /**
    * Whether pressing it leaves the small menu it sits in open: a switch of how this seat draws, or
-   * of what floats over the table, which is pressed in turn to see each choice it moves through.
-   * Anything that opens something or acts on the room closes the menu behind it.
+   * of what floats over the table, which is pressed in turn to see each choice it moves through, or a
+   * step back or forward through what was done, pressed as many times as there are steps.
+   * Anything else that opens something or acts on the room closes the menu behind it.
    */
   stays?: boolean;
   /**
@@ -356,6 +364,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('aiGm', 'support_agent', 'aiGm', 'feature.aiGm.title', { audience: 'gameMaster', testId: 'fab-ai-gm' }),
   panel('diceTableSetting', 'casino', 'diceTableSetting', 'feature.dice.tableSetting.title'),
   panel('myDice', 'format_paint', 'myDice', 'feature.dice.myDice.title', { audience: 'playing' }),
+  panel('dungeonRun', 'fort', 'dungeonRun', 'feature.dungeonRun.title', { audience: 'playing' }),
   panel('minigames', 'toll', 'minigames', 'feature.minigame.title'),
   panel('chohan', 'toll', 'chohan', 'feature.chohan.title'),
   panel('sicbo', 'toll', 'sicbo', 'feature.sicbo.title'),
@@ -368,6 +377,9 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('scenarioText', 'menu_book', 'scenarioText', 'feature.scenarioText.title', { audience: 'gameMaster' }),
   panel('skin', 'palette', 'skin', 'app.fab.skin', { testId: 'seat-skin' }),
   panel('soundSettings', 'volume_up', 'soundSettings', 'app.fab.soundSettings', { testId: 'seat-sound-settings' }),
+  ...(AXE_EXPERIMENTAL_VOICE
+    ? [panel('voiceCall', 'headset_mic', 'voiceCall', 'voice.title', { testId: 'fab-voice-call', audience: 'caller' })]
+    : []),
   panel('objectList', 'category', 'objectList', 'app.fab.objectList', { audience: 'gameMaster' }),
   panel('partyList', 'group_work', 'partyList', 'feature.gmTools.party.title', { audience: 'gameMaster' }),
   panel('ownedCharacters', 'groups', 'ownedCharacters', 'app.fab.ownedCharacters', { audience: 'playing' }),
@@ -408,6 +420,16 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     testId: 'seat-piece-actions',
     dims: true,
   }),
+  toggle('switchMarks', 'touch_app', 'app.fab.switchMarksShown', {
+    audience: 'gameMaster',
+    testId: 'seat-switch-marks',
+    dims: true,
+  }),
+  toggle('faintConcealed', 'visibility', 'app.fab.faintConcealedShown', {
+    audience: 'gameMaster',
+    testId: 'seat-faint-concealed',
+    dims: true,
+  }),
   toggle('toolbarFollowsTurn', 'swap_horiz', 'app.fab.sceneFollowsOn', {
     audience: 'playing',
     testId: 'seat-toolbar-follows',
@@ -445,6 +467,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'maker',
     testId: 'seat-widget-placeDock',
   }),
+  widget('widgetTurnBar', 'hourglass_top', 'app.fab.turnBar', { testId: 'seat-widget-turnBar' }),
 
   cycle('viewMode', 'view_in_ar', 'app.fab.viewPerspective', { testId: 'seat-view' }),
   cycle('theme', 'brightness_auto', 'common.theme.auto', { testId: 'seat-theme' }),
@@ -483,6 +506,8 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     surfaces: ['fab'],
     tool: true,
   }),
+  act('undo', 'undo', 'feature.history.undo', { audience: 'playing', testId: 'table-undo', stays: true }),
+  act('redo', 'redo', 'feature.history.redo', { audience: 'playing', testId: 'table-redo', stays: true }),
 
   custom('turnIndicator', 'hourglass_top', 'feature.turnOrder.title', { surfaces: TOOLBARS }),
   custom('persona', 'visibility', 'feature.gmTools.persona.title', {
@@ -594,6 +619,8 @@ export function isAudienceOffered(audience: MenuAudience, seat: MenuSeat): boole
       return seat.editsBoard;
     case 'maker':
       return seat.makes;
+    case 'caller':
+      return seat.calls;
   }
 }
 

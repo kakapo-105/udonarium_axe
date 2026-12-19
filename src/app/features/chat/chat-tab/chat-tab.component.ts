@@ -45,6 +45,7 @@ import {
   findDisplayableTopIndex,
   getBoundedScrollPosition,
   MAX_RESTING_RENDERED_ROWS,
+  placeInScrolled,
   restsAtBottom,
   ScrollPosition,
   shouldTrimRenderedRange,
@@ -176,8 +177,10 @@ export class ChatTabComponent {
 
   private topElm: HTMLElement | null = null;
   private bottomElm: HTMLElement | null = null;
-  private topElmBox: DOMRect | null = null;
-  private bottomElmBox: DOMRect | null = null;
+  /** Where the first rendered line stood in the log as the range was last moved; see `placeInScrolled`. */
+  private topElmAt = 0;
+  /** Where the last rendered line stood in the log as the range was last moved; see `placeInScrolled`. */
+  private bottomElmAt = 0;
   private topIndex = 0;
   private bottomIndex = 0;
 
@@ -188,9 +191,6 @@ export class ChatTabComponent {
   get minMessageHeight() {
     return this.chatTab?.chatSimpleDispFlag ? MIN_ROW_PX_SIMPLE : MIN_ROW_PX_NORMAL;
   }
-
-  private preScrollTop = 0;
-  private scrollSpeed = 0;
 
   /**
    * The slice of the tab's messages currently rendered; empty when there is no tab.
@@ -296,8 +296,6 @@ export class ChatTabComponent {
       Math.floor(this.panelService.scrollablePanel.clientHeight / this.minMessageHeight) + 1
     );
     this.bottomIndex = lastIndex;
-    this.preScrollTop = -1;
-    this.scrollSpeed = 0;
     this.topElm = this.bottomElm = null;
     this.adjustIndex();
     this.renderVersion.update((v) => v + 1);
@@ -445,25 +443,27 @@ export class ChatTabComponent {
       setZeroTimeout(() => this.lazyScrollUpdate());
     }
   }
+  /**
+   * Scrolls the lines the reader was looking at back to where they stood before the range drawn
+   * moved, and tells whether the lines drawn now leave a gap above or below what the panel shows.
+   * A line's place is compared within the log (see `placeInScrolled`), so a scroll made since it was
+   * measured, as the window's following of new lines makes, is left as it is. A log standing at its
+   * foot is left there: the browser keeps it there as the lines above are drawn shorter, and the
+   * lines are kept in place for a reader scrolled up the log. The lines are kept out of the browser's
+   * own scroll anchoring (`overflow-anchor: none` on the log), which would move the log a second time.
+   */
   private checkBlank(hasTopElm: boolean, hasBotomElm: boolean) {
     let hasTopBlank = !hasTopElm;
     let hasBotomBlank = !hasBotomElm;
 
     if (!hasTopElm && !hasBotomElm) return { hasTopBlank, hasBotomBlank };
 
-    let elm: HTMLElement | null = null;
-    let prevBox: DOMRect | null = null;
-    if (hasBotomElm) {
-      elm = this.bottomElm;
-      prevBox = this.bottomElmBox;
-    } else if (hasTopElm) {
-      elm = this.topElm;
-      prevBox = this.topElmBox;
-    }
-    const currentBox = elm!.getBoundingClientRect();
-    const diff = (prevBox?.top ?? 0) - currentBox.top - this.scrollSpeed;
-    if ((!hasTopBlank || !hasBotomBlank) && 0.5 ** 2 < diff ** 2) {
-      this.panelService.scrollablePanel!.scrollTop -= diff;
+    const panel = this.panelService.scrollablePanel!;
+    const shift = hasBotomElm
+      ? placeInScrolled(this.bottomElm!, panel) - this.bottomElmAt
+      : placeInScrolled(this.topElm!, panel) - this.topElmAt;
+    if (!this.isRestingAtBottom() && (!hasTopBlank || !hasBotomBlank) && 0.5 ** 2 < shift ** 2) {
+      panel.scrollTop += shift;
     }
 
     const logBox: DOMRect = this.logContainerRef().nativeElement.getBoundingClientRect();
@@ -514,8 +514,6 @@ export class ChatTabComponent {
     const preBottomIndex = this.bottomIndex;
 
     const scrollPosition = this.getScrollPosition();
-    this.scrollSpeed = scrollPosition.top - this.preScrollTop;
-    this.preScrollTop = scrollPosition.top;
 
     const hasTopBlank = scrollPosition.top < messageBoxTop;
     const hasBotomBlank =
@@ -556,15 +554,11 @@ export class ChatTabComponent {
 
     this.topElm = chatMessageElements[0];
     this.bottomElm = chatMessageElements[chatMessageElements.length - 1];
-    this.topElmBox = this.topElm.getBoundingClientRect();
-    this.bottomElmBox = this.bottomElm.getBoundingClientRect();
+    const panel = this.panelService.scrollablePanel!;
+    this.topElmAt = placeInScrolled(this.topElm, panel);
+    this.bottomElmAt = placeInScrolled(this.bottomElm, panel);
 
-    setZeroTimeout(() => {
-      const scrollPosition = this.getScrollPosition();
-      this.scrollSpeed = scrollPosition.top - this.preScrollTop;
-      this.preScrollTop = scrollPosition.top;
-      this.renderVersion.update((v) => v + 1);
-    });
+    setZeroTimeout(() => this.renderVersion.update((v) => v + 1));
   }
 
   /**
@@ -598,8 +592,6 @@ export class ChatTabComponent {
     this.topIndex = index - rows;
     this.bottomIndex = index + rows;
     this.adjustIndex();
-    this.preScrollTop = -1;
-    this.scrollSpeed = 0;
     this.topElm = this.bottomElm = null;
     this.renderVersion.update((v) => v + 1);
   }

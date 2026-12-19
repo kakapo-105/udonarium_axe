@@ -222,6 +222,24 @@ describe('ChatPortraitImageComponent', () => {
         expect(marks()).toEqual([]);
       });
 
+      it('slams the sudden ！？ over the head, starts the speaker and bursts lines behind it, all for a while', async () => {
+        const root = fixture.nativeElement as HTMLElement;
+        await speak({ emotionMark: 'shock' });
+        expect(motionAt(0)?.classList).toContain('animate-vn-jolt');
+        expect(root.querySelector('[data-portrait-pos="0"] [data-testid="emotion-mark-shock"]')).not.toBeNull();
+        expect(root.querySelector('[data-portrait-pos="0"] [data-testid="portrait-focus-lines"]')).not.toBeNull();
+
+        vi.advanceTimersByTime(PORTRAIT_CUE_MS);
+        fixture.detectChanges();
+        expect(root.querySelector('[data-testid="emotion-mark-shock"]')).toBeNull();
+        expect(root.querySelector('[data-testid="portrait-focus-lines"]')).toBeNull();
+      });
+
+      it('bursts no lines for any other mark', async () => {
+        await speak({ emotionMark: 'surprise' });
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="portrait-focus-lines"]')).toBeNull();
+      });
+
       it('keeps still the speaker who falls behind as another steps in front to speak', async () => {
         const other = ImageStorage.instance.add('portrait-band-other.png').identifier;
         try {
@@ -307,6 +325,23 @@ describe('ChatPortraitImageComponent', () => {
       dockAt(null);
       expect(stage.staged()).toBe(false);
       expect(drawnPortraits()).toBe(1);
+    });
+
+    it('keeps its tab off the stage while it floats, though another chat docked shows the tab', () => {
+      const docked = {};
+      stage.stand(docked, { tab: chatTab.identifier, hovered: false });
+      ChatTabList.instance.isKeepPortraitOutWindow = true;
+      fixture.componentRef.setInput('isTilteTop', true);
+      fixture.componentRef.setInput('dispByMouse', true);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(stage.tabs()).toEqual([]);
+      expect(drawnPortraits()).toBe(1);
+
+      fixture.destroy();
+      expect(stage.tabs()).toEqual([chatTab.identifier]);
+      stage.leave(docked);
     });
 
     it('takes the portraits off the stage as the chat goes', () => {
@@ -429,7 +464,12 @@ describe('ChatPortraitImageComponent', () => {
         it('draws the balloon in the shape the line asks for', async () => {
           await speak({ vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, shape: 'shout', bubbleAnimation: 'shake' }) });
           expect(balloons()[0].classList).toContain('animate-vn-shake');
-          expect(balloons()[0].querySelector('.vn-bubble-shout-bg')).not.toBeNull();
+          expect(balloons()[0].querySelector('[data-balloon-shape="shout"]')).not.toBeNull();
+        });
+
+        it('draws the balloon of a line left to its words in the shape they are said in', async () => {
+          await speak({ text: '「やったね♪」' });
+          expect(balloons()[0].querySelector('[data-balloon-shape="melody"]')).not.toBeNull();
         });
 
         it('moves the speaker under its balloon as the line asks, and puts the line’s mark on the balloon', async () => {
@@ -442,6 +482,17 @@ describe('ChatPortraitImageComponent', () => {
           expect(balloons()[0].querySelector('[data-testid="portrait-emotion-mark"]')?.textContent?.trim()).toBe(
             VN_EMOTION_MARK_CHARS.heart
           );
+        });
+
+        it('puts the sudden ！？ on the balloon, starts the speaker under it and bursts lines behind', async () => {
+          await speak({ vnEmote: encodeVnEmote({ ...VN_EMOTE_DEFAULT, emotionMark: 'shock' }) });
+          expect(motionAt(0)?.classList).toContain('animate-vn-jolt');
+          expect(balloons()[0].querySelector('[data-testid="emotion-mark-shock"]')).not.toBeNull();
+          expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+              '[data-portrait-pos="0"] [data-testid="portrait-focus-lines"]'
+            )
+          ).not.toBeNull();
         });
 
         it('takes the balloon away with the portrait the reader puts away', async () => {

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,6 +33,7 @@ import { SamplePiecesPreferenceService } from '@axe/application/ui/sample-pieces
 import { transientSignal } from '@axe/application/ui/transient-signal';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { VoicePreferenceService } from '@axe/application/voice/voice-preference.service';
+import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
@@ -209,12 +210,14 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'peer-menu',
   templateUrl: './peer-menu.component.html',
-  imports: [FormsModule, DatePipe, SafePipe, ServerAccountComponent, TranslocoModule],
+  imports: [FormsModule, DatePipe, NgComponentOutlet, SafePipe, ServerAccountComponent, TranslocoModule],
   providers: [InviteLinkService],
   host: { 'data-panel-sections': '' },
 })
 export class PeerMenuComponent {
   private readonly t = inject(TRANSLATE_FN);
+  /** The voice call's mark beside each name, in a build carrying the call. */
+  protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly tabletopActionService = inject(TabletopActionService);
   private readonly modalService = inject(ModalService);
   private readonly localModePreference = inject(LocalModePreferenceService);

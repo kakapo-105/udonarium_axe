@@ -12,7 +12,8 @@ function group(id: string, icon: string, labelKey: string, commands: readonly st
 /**
  * The drawer as it has always been.
  *
- * Who is here and what is being said come first, then the room, the table's own tools gathered
+ * Who is here and what is being said come first, with the voice call where the build carries one
+ * (a menu passes over a command its build does not hold), then the room, the table's own tools gathered
  * under one entry, what the game is played with, and what is put in front of the table. Saving and
  * loading, the widgets and this screen's display follow, each a small menu of its own, then the AI,
  * and last of all the guide to everything the app can do and the way to have every button say what
@@ -26,6 +27,7 @@ const FAB: MenuLayout = {
   nodes: [
     item('peerMenu'),
     item('chat'),
+    item('voiceCall'),
     item('roomSettings'),
     group('table', 'table_restaurant', 'app.fab.table', [
       'tableSetting',
@@ -41,6 +43,8 @@ const FAB: MenuLayout = {
       'groundBrush',
       'objectList',
       'partyList',
+      'undo',
+      'redo',
     ]),
     group('gameResources', 'backpack', 'app.fab.gameResources', [
       'inventory',
@@ -59,6 +63,7 @@ const FAB: MenuLayout = {
       'releaseOwnership',
       'myDice',
       'minigames',
+      'dungeonRun',
     ]),
     group('media', 'movie', 'app.fab.media', [
       'images',
@@ -84,6 +89,7 @@ const FAB: MenuLayout = {
       'widgetClock',
       'widgetGameClock',
       'widgetCompass',
+      'widgetTurnBar',
       'widgetRecording',
       'widgetConnectionQuality',
       'widgetMiniPlayer',
@@ -99,6 +105,8 @@ const FAB: MenuLayout = {
       'turnFocus',
       'viewGather',
       'pieceActions',
+      'switchMarks',
+      'faintConcealed',
       'toolbarFollowsTurn',
       'renderLite',
       'tableQuality',
@@ -200,6 +208,7 @@ const GM_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
     'tableSetting',
     'mapEditor',
     'dungeonGenerator',
+    'dungeonRun',
     'groundBrush',
     'images',
     'models',

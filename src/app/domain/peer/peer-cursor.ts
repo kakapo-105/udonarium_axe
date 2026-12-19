@@ -114,6 +114,23 @@ export class PeerCursor extends GameObject {
    * that works a door does nothing to it when pressed there.
    */
   @SyncVar() doorLockProtocol = '';
+  /**
+   * `1` once this peer's version goes on adventures (see `DungeonRun`). Empty on a cursor from a version
+   * before that, whose seat sees the pieces of one move and runs none of it.
+   */
+  @SyncVar() adventureProtocol = '';
+  /**
+   * `1` once this peer's version lets a body have its parts each take a turn of their own (see
+   * `readPartTurns`). Empty on a cursor from a version before that, which lists no part in the round,
+   * so while one that may take turns is in the room the parts act in their body's turn.
+   */
+  @SyncVar() partTurnProtocol = '';
+
+  /**
+   * The mark of the piece of an adventure this peer is carrying by hand, which is nowhere until it is put
+   * down; empty otherwise.
+   */
+  @SyncVar() carrying = '';
 
   /**
    * This seat's bet at the chō-han table, as `writeBet` writes it; empty while it has none. Kept here so
@@ -126,6 +143,34 @@ export class PeerCursor extends GameObject {
    * every seat writes only its own.
    */
   @SyncVar() sicboBets = '';
+
+  /**
+   * Where this seat stands in the voice call, as only the seat itself writes it: empty while it is
+   * out of the call, `listen` while it only listens, `on` or `off` with its microphone. Builds made
+   * without the voice call leave it empty and pass on what others write.
+   */
+  @SyncVar() voice = '';
+
+  /**
+   * How the others reach this seat's voice, as the seat itself writes it: its publication in a SkyWay
+   * room, its track on a room server; empty while the seat sends none.
+   */
+  @SyncVar() voiceTrack = '';
+
+  /**
+   * Under which name the room server's transcription of the call writes this seat's lines: `name` for
+   * the seat's own, or the identifier of the character it speaks as.
+   */
+  @SyncVar() voiceSpeakAs = '';
+
+  /**
+   * The character this seat speaks as in the chat while it is in the voice call, whose piece is ringed
+   * on the table as the seat speaks; empty out of the call or speaking as itself.
+   */
+  @SyncVar() voiceCharacter = '';
+
+  /** Whether this seat is keeping the voices of the call in its recording of the session just now. */
+  @SyncVar() voiceRecording = false;
 
   @SyncVar() voteAnswer = -1; // the index of the option chosen in the vote; -2 for an abstention
   @SyncVar() voteId = -1; // the ID of the vote answered

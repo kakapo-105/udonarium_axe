@@ -15,7 +15,6 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { cellCenterOf, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -228,9 +227,7 @@ export class SessionCommandService {
     style: VnMessageKind = 'normal'
   ) {
     // Rolled under the system a person's line would be: the piece's, else the room's default.
-    const gameSystem = await DiceBot.loadGameSystemAsync(
-      character ? this.macro.gameTypeFor(character) : this.macro.gameTypeForSelf()
-    );
+    const gameSystem = await this.macro.gameSystemFor(character);
     // Loading dice code yields to the UI; permissions may have been withdrawn in the meantime.
     guard();
     if (this.store.get(tab.identifier) !== tab || (character && this.store.get(character.identifier) !== character)) {
@@ -265,7 +262,7 @@ export class SessionCommandService {
     targets: readonly GameCharacter[] | undefined,
     guard: () => void
   ) {
-    const gameSystem = await DiceBot.loadGameSystemAsync(this.macro.gameTypeFor(character));
+    const gameSystem = await this.macro.gameSystemFor(character);
     // Loading dice code yields to the UI; permissions may have been withdrawn in the meantime.
     guard();
     if (this.store.get(tab.identifier) !== tab || this.store.get(character.identifier) !== character) {

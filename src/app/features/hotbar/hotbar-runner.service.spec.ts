@@ -33,6 +33,7 @@ import { SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { menuCommandOf } from '@axe/domain/ui/menu-command';
@@ -319,6 +320,19 @@ describe('HotbarRunnerService', () => {
       expect(create).not.toHaveBeenCalled();
     });
 
+    it('leaves a range it laid that the master has put out of sight, and lays another', () => {
+      const hidden = RangeArea.create('射程範囲', 1, 4, 100);
+      hidden.laidByHotbarSlot = hotbarSlotTag(Hotbar.ownerId, CELL, character.identifier);
+      hidden.setLocation(CONCEALED_LOCATION);
+      const laid = RangeArea.create('射程範囲', 1, 4, 100);
+      const create = vi.spyOn(TestBed.inject(TabletopActionService), 'createRangeArea').mockReturnValue(laid);
+
+      expect(run(slotOf('range', 'LINE'), character)).toEqual({ ok: true });
+
+      expect(store.get(hidden.identifier)).toBe(hidden);
+      expect(create).toHaveBeenCalledOnce();
+    });
+
     it('marks what it lays, so another window of the same reader knows it again', () => {
       const range = RangeArea.create('射程範囲', 1, 4, 100);
       vi.spyOn(TestBed.inject(TabletopActionService), 'createRangeArea').mockReturnValue(range);
@@ -538,8 +552,8 @@ describe('HotbarRunnerService', () => {
     });
 
     describe('a scene slot', () => {
-      function sceneSlot(identifier: string, name = '', keepBgm = false): HotbarSlot {
-        return slotOf('scene', '', { kind: 'scene', scene: identifier, sceneName: name, keepBgm });
+      function sceneSlot(identifier: string, name = '', keepBgm = false, keepCast = false): HotbarSlot {
+        return slotOf('scene', '', { kind: 'scene', scene: identifier, sceneName: name, keepBgm, keepCast });
       }
 
       it('puts the scene on for the game master, by name where the identifier came from another room', async () => {
@@ -551,7 +565,7 @@ describe('HotbarRunnerService', () => {
         const apply = vi.spyOn(TestBed.inject(BoardSceneService), 'apply').mockReturnValue(true);
 
         expect(run(sceneSlot('elsewhere', '夜の村', true), null)).toEqual({ ok: true });
-        await vi.waitFor(() => expect(apply).toHaveBeenCalledWith(scene, { bgm: false }));
+        await vi.waitFor(() => expect(apply).toHaveBeenCalledWith(scene, { bgm: false, cast: true }));
       });
 
       it('does nothing for a player, and says so where the scene is gone', () => {
@@ -788,6 +802,20 @@ describe('HotbarRunnerService', () => {
       });
 
       expect([fields()[0].location.x, fields()[0].location.y, fields()[0].posZ]).toEqual([950, 975, 0]);
+    });
+
+    it('leaves one the master has put out of sight, and puts another', () => {
+      fieldPreset();
+      const slot = slotOf('effect', '毒沼', { kind: 'effect', mode: 'field', onSelf: false });
+      const cell = { page: 0, slotIndex: 3 };
+      run(slot, character, cell);
+      const hidden = fields()[0];
+      hidden.setLocation(CONCEALED_LOCATION);
+
+      expect(run(slot, character, cell)).toEqual({ ok: true });
+
+      expect(fields()).toHaveLength(2);
+      expect(fields()).toContain(hidden);
     });
 
     it('takes away only what its own slot put there', () => {

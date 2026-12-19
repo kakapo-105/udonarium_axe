@@ -341,10 +341,28 @@ export async function takeClock(page: Page): Promise<void> {
  */
 export async function holdClock(page: Page): Promise<void> {
   await page.clock.pauseAt(await page.evaluate((ahead) => Date.now() + ahead, HOLD_AHEAD_MS));
+  noteClockHeld(page);
 }
 
 /** How far ahead of where the page's clocks stand they are stopped, in milliseconds. */
 const HOLD_AHEAD_MS = 1000;
+
+/** The pages whose clocks a spec holds, by `holdClock` or a visual spec's freeze. */
+const heldClocks = new WeakSet<Page>();
+
+/**
+ * Notes that the page's clocks are held from now on, for whatever holds them other than `holdClock`.
+ * The page then draws only as the spec runs the clocks on, and the helpers that wait for it to draw
+ * go on at once rather than wait for a frame that never comes.
+ */
+export function noteClockHeld(page: Page): void {
+  heldClocks.add(page);
+}
+
+/** Whether the page's clocks are held, so that it draws only as a spec runs them on. */
+export function clockHeld(page: Page): boolean {
+  return heldClocks.has(page);
+}
 
 /** Runs the held clocks on by one frame: the page draws it, and answers whatever came due in it. */
 export async function stepClock(page: Page): Promise<void> {
@@ -375,6 +393,18 @@ export async function stepClockUntil(
 
 /** How long one frame is, in milliseconds, as the held clocks are stepped. */
 const FRAME_MS = 16;
+
+/**
+ * Has the page open with the music player shown, for a spec about it: the suite's browsers hide it
+ * with the other widgets the specs are not about (see playwright.config.ts). Call before the page is
+ * opened.
+ */
+export async function showMiniPlayer(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}') as object;
+    localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, miniPlayer: true }));
+  });
+}
 
 /** Opens the app afresh and waits for it to be ready, with the camera near the board. */
 export async function waitAppReady(page: Page) {
@@ -460,6 +490,18 @@ export async function pointerOff(page: Page, at: { x: number; y: number } = { x:
 export async function idle(page: Page): Promise<void> {
   await pointerOff(page);
   await whenTableIdle(page);
+}
+
+/**
+ * Waits for the preview of an effect inside the scope to be seen playing what it was given.
+ *
+ * Making its small stage, and readying the graphics card for an effect it has not drawn before,
+ * holds the whole page in a browser that draws in software until the card is ready, the longer the
+ * more browsers run beside it: a press or a measure that follows at once can run out of time
+ * meanwhile, so an effect held ready is let come into sight in the preview before going on.
+ */
+export async function effectPreviewPlays(scope: Locator): Promise<void> {
+  await expect(scope.getByTestId('effect-preview-stage')).toHaveAttribute('data-playing', 'true', { timeout: 30000 });
 }
 
 /** As `idle`, on a table that draws on a canvas, once the canvas draws at all. */
@@ -551,6 +593,29 @@ export async function putConnectionPanelAway(page: Page): Promise<void> {
 export async function becomeGm(page: Page): Promise<void> {
   await takeSeat(page, 'GM');
   await expect(page.locator('gm-toolbar button').first()).toBeVisible({ timeout: 10000 });
+}
+
+/**
+ * Presses a floating tool where it is seen, on its own ground rather than on a control of it, and
+ * lets go there, as somebody brings forward a tool a panel opened later stands over: the tools and
+ * the panels are stacked together, whichever was last pressed or opened in front.
+ */
+export async function bringForward(tool: Locator): Promise<void> {
+  const spot = await tool.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    for (let y = box.top + 2; y < box.bottom; y += 4) {
+      for (let x = box.left + 2; x < box.right; x += 4) {
+        const hit = element.ownerDocument.elementFromPoint(x, y);
+        if (hit && element.contains(hit) && !hit.closest('button, input, select, textarea, a')) return { x, y };
+      }
+    }
+    return null;
+  });
+  expect(spot, 'some of the tool is seen').not.toBeNull();
+  const page = tool.page();
+  await page.mouse.move(spot!.x, spot!.y);
+  await page.mouse.down();
+  await page.mouse.up();
 }
 
 /** Closes every panel, one at a time from the top, and waits for none to be left. */
@@ -646,9 +711,27 @@ export async function waitMobileReady(page: Page): Promise<void> {
 }
 
 /**
- * Opens the FAB drawer and focuses the toggle so it comes forward over floating panels.
+ * Waits for the page to draw what was last asked of it. The app draws on the frame after an input,
+ * so a menu an entry closes stays on the page until then, and a helper that goes by what it sees
+ * would take it as open and reach for a button that is about to go. With the clocks held (see
+ * `clockHeld`) the page draws only as the spec runs them on, so there is no frame to wait for and
+ * nothing closes before the spec runs the clocks, and it goes on at once.
+ */
+async function drawnSoFar(page: Page): Promise<void> {
+  if (clockHeld(page)) return;
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+  );
+}
+
+/**
+ * Opens the hamburger menu of the top-left FAB, clicking only while it is closed. The data-label
+ * items are `pointer-events-none`, so they cannot be chosen until it opens. It goes by the menu as
+ * the page has drawn it after what came before (see `drawnSoFar`), as does every helper that opens a
+ * small menu of it.
  */
 export async function openFabMenu(page: Page) {
+  await drawnSoFar(page);
   const fabBtn = page.getByRole('button', { name: /メニューを(開く|閉じる)/ });
   const expanded = await fabBtn.getAttribute('aria-expanded');
   if (expanded !== 'true') {
@@ -672,6 +755,7 @@ export async function openFirstPersonView(page: Page): Promise<Locator> {
  * pointer from reaching the panels on the left of the screen.
  */
 export async function closeFabMenu(page: Page) {
+  await drawnSoFar(page);
   const fabBtn = page.getByRole('button', { name: /メニューを(開く|閉じる)/ });
   if ((await fabBtn.getAttribute('aria-expanded')) === 'true') {
     await fabBtn.click();
@@ -777,6 +861,7 @@ const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
     '手札',
     '全員の手札',
     'ミニゲーム',
+    'ダンジョン探索',
   ],
   media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
 };
@@ -804,10 +889,11 @@ export function chatTabPill(page: Page, name: string): Locator {
  * Where a right click on the table lands on the bare board, as an offset into the table's layer: the
  * first cell, from two cells in from the board's south-east corner and on west and north, that is on
  * the screen with room below it and to its right for what is made there, that picking finds nothing
- * at, that the page draws nothing over, neither a piece's marks nor a panel, and that lies clear of
- * the ring round any piece's feet, which takes a press as the piece's own though picking finds the
- * piece standing and not its ring lying on the floor. The sample room's pieces stand in the middle
- * of the board, so on its first table this is the open ground south-east of them.
+ * at, nor a thing put out of sight that the master is shown faint there and whose menu a right
+ * click on it opens, that the page draws nothing over, neither a piece's marks nor a panel, and that
+ * lies clear of the ring round any piece's feet, which takes a press as the piece's own though
+ * picking finds the piece standing and not its ring lying on the floor. The sample room's pieces
+ * stand in the middle of the board, so on its first table this is the open ground south-east of them.
  */
 export async function tableMenuSpot(page: Page): Promise<{ x: number; y: number }> {
   await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: APP_START_MS });
@@ -843,7 +929,8 @@ export async function tableMenuSpot(page: Page): Promise<{ x: number; y: number 
               !!front &&
               layer.contains(front) &&
               !front.closest('[data-object-id], ui-panel') &&
-              hooks.pickAt(at.x + dx, at.y + dy) === null
+              hooks.pickAt(at.x + dx, at.y + dy) === null &&
+              hooks.pressedOrFaintAt(at.x + dx, at.y + dy) === null
             );
           })
         );
@@ -923,7 +1010,8 @@ export async function sizeTable(page: Page, width: number, height: number): Prom
 }
 
 /**
- * Right-clicks the table to bring up context-menu.
+ * Right-clicks the table to bring up context-menu. The pointer is taken off the table first (see
+ * `pointerOff`), as the detail of a piece it was left resting on may stand over the point pressed.
  *
  * At start-up PeerMenu and ChatWindow open on their own over the left of the screen, and a click
  * there is taken by a ui-panel; the default, {@link tableMenuSpot}, is a point of the bare board clear
@@ -931,6 +1019,7 @@ export async function sizeTable(page: Page, width: number, height: number): Prom
  * through mousedown, so a real `.click()` is used rather than dispatchEvent.
  */
 export async function openTableContextMenu(page: Page, position?: { x: number; y: number }) {
+  await pointerOff(page);
   const table = page.locator('#app-table-layer');
   await table.click({ button: 'right', position: position ?? (await tableMenuSpot(page)) });
   // context-menu is made with createComponent by ContextMenuService.open() and destroyed by

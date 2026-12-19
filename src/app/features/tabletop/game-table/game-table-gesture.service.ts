@@ -1,5 +1,4 @@
 import { computed, inject, Injectable, linkedSignal } from '@angular/core';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
@@ -14,7 +13,13 @@ import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/se
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { clamp } from '@axe/core/util/clamp';
 import { isElementNode, isHtmlElement, isMouseEvent } from '@axe/core/util/dom-node';
-import { CAMERA_GLIDE_MS, easeOut } from '@axe/domain/tabletop/camera/camera-glide';
+import { CAMERA_GLIDE_MS, easeOut, standToSee } from '@axe/domain/tabletop/camera/camera-glide';
+import {
+  facingAboutMiddle,
+  ISOMETRIC_TILT_DEG,
+  isometricTurnOf,
+  turnedAboutMiddle,
+} from '@axe/domain/tabletop/camera/isometric-view';
 import {
   DEFAULT_TABLE_CAMERA_VIEW,
   tableCameraAttribute,
@@ -74,8 +79,7 @@ export function zoomOutLimitZ(
   const usual = ZOOM_MIN_Z * zoomReachFor(gridSize);
   if (!layout) return usual;
   const across = Math.hypot(layout.boardWidth, layout.boardHeight) * WHOLE_BOARD_MARGIN;
-  const screen = Math.max(1, Math.min(layout.width, layout.height));
-  return Math.min(usual, TABLE_PERSPECTIVE_PX - (TABLE_PERSPECTIVE_PX * across) / screen);
+  return Math.min(usual, standToSee(across, layout));
 }
 
 /**
@@ -125,7 +129,6 @@ export class GameTableGestureService {
   private readonly thirdPerson = inject(ThirdPersonService);
   private readonly switchPresses = inject(SwitchPressService);
   private readonly switchNotices = inject(SwitchNoticeService);
-  private readonly t = inject(TRANSLATE_FN);
 
   /**
    * Whether a left press began on the bare table, for pressing the painted ground under it once the
@@ -168,6 +171,8 @@ export class GameTableGestureService {
   private frame: number | null = null;
   private turned = false;
   private glideFrame: number | null = null;
+  /** Whether the view has been stood the isometric way, and has not been asked for another since. */
+  private isometric = false;
 
   private mouseGesture: TableMouseGesture | null = null;
   private touchGesture: TableTouchGesture | null = null;
@@ -301,6 +306,9 @@ export class GameTableGestureService {
    * to write a transform and tell every piece on the table which way it now faces. The sums
    * are still done here, so anything asking how the view stands is answered at once; the
    * writing and the telling happen together, once, when the frame comes round.
+   *
+   * A view stood the isometric way turns and tilts about what is at the middle of it, as it looks at one place
+   * of a wide board; any other turns and tilts about the middle of the board.
    */
   setTransform(tX: number, tY: number, tZ: number, rX: number, rY: number, rZ: number): void {
     this.stopGlide();
@@ -310,9 +318,13 @@ export class GameTableGestureService {
       if (this.tabletopService.ccfoliaFlatView()) rZ = -this.viewRotateZ;
     }
     if (this.turnLocked) rZ = -this.viewRotateZ;
-    this.viewRotateX += rX;
+    if (this.isometric && (rX !== 0 || rZ !== 0)) {
+      this.face({ rotateX: this.viewRotateX + rX, rotateZ: this.viewRotateZ + rZ }, turnedAboutMiddle);
+    } else {
+      this.viewRotateX += rX;
+      this.viewRotateZ += rZ;
+    }
     this.viewRotateY += rY;
-    this.viewRotateZ += rZ;
     this.viewPositionX += tX;
     this.viewPositionY += tY;
     this.viewPositionZ += tZ;
@@ -402,6 +414,46 @@ export class GameTableGestureService {
   private stopGlide(): void {
     if (this.glideFrame !== null) cancelAnimationFrame(this.glideFrame);
     this.glideFrame = null;
+  }
+
+  /**
+   * Stands the view the isometric way: without perspective, and looking down corner on to the side it is
+   * nearest to facing, with what was at the middle of it still there. That is where it starts from; it turns,
+   * tilts and is brought nearer by hand as any other view is.
+   */
+  lookIsometrically(): void {
+    if (this.isometric) return;
+    this.isometric = true;
+    this.flatMode = false;
+    this.previousRotation = null;
+    this.face({ rotateX: ISOMETRIC_TILT_DEG, rotateZ: isometricTurnOf(this.viewRotateZ), orthographic: true });
+    this.refreshView();
+  }
+
+  /**
+   * Lets go of the isometric way, for a view that then lies flat or has its perspective back. Laid flat, it is
+   * turned north up about what is at the middle of it; otherwise it stays as it stands.
+   */
+  leaveIsometric(flat: boolean): void {
+    if (!this.isometric) return;
+    this.isometric = false;
+    if (flat) this.face({ rotateX: 0, rotateZ: 0 });
+  }
+
+  /** Faces the view otherwise about what is at the middle of it, or where it stands before the table is laid out. */
+  private face<T extends Partial<TableCameraView>>(
+    facing: T,
+    about: (view: TableCameraView, layout: TableLayout, facing: T) => TableCameraView = facingAboutMiddle
+  ): void {
+    const layout = this.tableCamera.layout;
+    const view = this.tableView();
+    const faced = layout ? about(view, layout, facing) : { ...view, ...facing };
+    this.turned ||= faced.rotateX !== view.rotateX || faced.rotateZ !== view.rotateZ;
+    this.viewPositionX = faced.positionX;
+    this.viewPositionY = faced.positionY;
+    this.viewRotateX = faced.rotateX;
+    this.viewRotateZ = faced.rotateZ;
+    this.orthographicProjection = faced.orthographic;
   }
 
   /** Puts the camera at a place outright, facing the way it faces. */
@@ -544,9 +596,9 @@ export class GameTableGestureService {
    */
   private async pressGround(e: MouseEvent): Promise<void> {
     const at = this.tablePick.landingAt(e.pageX, e.pageY);
-    const outcome = await this.switchPresses.pressGroundAt(at.x, at.y);
-    if (!outcome || outcome === 'pressed' || outcome === 'busy') return;
-    this.switchNotices.show(this.t(`feature.boardSwitch.refused.${outcome}`), e.clientX, e.clientY);
+    const answer = await this.switchPresses.pressGroundAt(at.x, at.y);
+    if (!answer || answer.outcome === 'pressed' || answer.outcome === 'busy') return;
+    this.switchNotices.show(this.switchPresses.refusalWords(answer.outcome, answer.target), e.clientX, e.clientY);
   }
 
   /**

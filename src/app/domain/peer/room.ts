@@ -1,3 +1,4 @@
+import { roomReplaced$ } from '@axe/core/event/domain-events';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { getAuthorityPeerId } from '@axe/core/network/peer-context-source';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -5,6 +6,7 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
 import { identifiersIn, InnerXml, ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -26,6 +28,7 @@ import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
+import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -34,6 +37,7 @@ import { LightSource } from '@axe/domain/tabletop/light-source';
 import { clearOwnership, forgetChosenViewers } from '@axe/domain/tabletop/ownership';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { standsOnNoTable } from '@axe/domain/tabletop/table-lights';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
@@ -62,8 +66,8 @@ export class Room extends GameObject implements InnerXml {
   /**
    * Writes everything on the table into the save file: tables, parties, characters, ranges, rulers, lights, notes,
    * card stacks, loose cards, dice, coins, cut-ins, dice tables, effect presets and effect fields, the room's
-   * own sets of stamps with their pictures, the scenes and the scenario texts, and the stamps put on lines
-   * of chat.
+   * own sets of stamps with their pictures, the scenes and the scenario texts, the flags the switches
+   * keep, the adventure the room is on, and the stamps put on lines of chat.
    *
    * Cards inside a stack are written with their stack. Stamps are written only for lines still in the
    * chat, since those on a line that went with its tab answer nothing. What the master has put out of
@@ -79,10 +83,10 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(RangeArea),
       ...ObjectStore.instance.getObjects(TableRuler),
       // Only the lights that stand on no table. A light belongs to the table it is on, which has
-      // written it out already along with its walls; written again here it comes back as a
-      // second light standing in the first one's place. Asked the same way the table asks it,
+      // written it out already along with its walls and its stash; written again here it comes back
+      // as a second light standing in the first one's place. Asked the same way the table asks it,
       // so a light nobody has put on one is still saved.
-      ...ObjectStore.instance.getObjects(LightSource).filter((obj) => !(obj.parent instanceof GameTable)),
+      ...ObjectStore.instance.getObjects(LightSource).filter(standsOnNoTable),
       ...ObjectStore.instance.getObjects(TextNote),
       ...ObjectStore.instance.getObjects(CardStack),
       ...ObjectStore.instance.getObjects(Card).filter((obj) => {
@@ -97,6 +101,8 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(StampPack),
       ...BoardScene.all(),
       ...ScenarioText.all(),
+      ...ObjectStore.instance.getObjects(SwitchFlag),
+      ...ObjectStore.instance.getObjects(DungeonRun),
       ...ObjectStore.instance
         .getObjects(ChatReaction)
         .filter((reaction) => ObjectStore.instance.get(reaction.messageIdentifier) instanceof ChatMessage),
@@ -155,6 +161,8 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(StampPack),
       ...ObjectStore.instance.getObjects(BoardScene),
       ...ObjectStore.instance.getObjects(ScenarioText),
+      ...ObjectStore.instance.getObjects(SwitchFlag),
+      ...ObjectStore.instance.getObjects(DungeonRun),
       ...(bringsReactions ? ObjectStore.instance.getObjects(ChatReaction) : []),
     ];
 
@@ -163,6 +171,7 @@ export class Room extends GameObject implements InnerXml {
       if (!isNetworkIsolated()) {
         markLoadedWithheld(withheld, getAuthorityPeerId() !== null && !PeerCursor.isMyselfGameMaster);
       }
+      roomReplaced$.emit();
       for (const object of objects) {
         object.destroy();
       }

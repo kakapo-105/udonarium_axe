@@ -12,6 +12,7 @@ function names(menu: ContextMenuAction[]): string[] {
 function handlers() {
   return {
     onDraw: vi.fn(),
+    onCastPlace: vi.fn(),
     onDetachAll: vi.fn(),
     onCopy: vi.fn(),
     onSave: vi.fn(),
@@ -101,6 +102,24 @@ describe('buildWhiteBoardContextMenu()', () => {
     expect(spies.onDraw).toHaveBeenCalledWith(board);
   });
 
+  it('offers a place for characters its settings first, and no angle, since it lies flat', () => {
+    const acted = handlers();
+    board.place = 'bench';
+
+    const menu = buildWhiteBoardContextMenu(board, BARE, t, acted);
+
+    expect(names(menu).slice(0, 2)).toEqual(['feature.castPlace.menu.settings', 'feature.whiteBoard.contextMenu.draw']);
+    expect(names(menu)).not.toContain('feature.whiteBoard.contextMenu.pitch');
+    menu[0].action!();
+    expect(acted.onCastPlace).toHaveBeenCalledWith(board);
+  });
+
+  it('offers no settings of a place for characters on a board like any other', () => {
+    expect(names(buildWhiteBoardContextMenu(board, BARE, t, handlers()))).not.toContain(
+      'feature.castPlace.menu.settings'
+    );
+  });
+
   it('offers to save the board on its own', () => {
     const acted = handlers();
 
@@ -130,5 +149,13 @@ describe('buildWhiteBoardContextMenu()', () => {
     } finally {
       ObjectStore.instance.remove(tutorial);
     }
+  });
+
+  it('offers the entries for its switches before saving, set apart by a line', () => {
+    const press: ContextMenuAction = { name: 'press', action: () => undefined };
+    const menu = names(buildWhiteBoardContextMenu(board, { ...BARE, switchEntries: [press] }, t, handlers()));
+
+    const at = menu.indexOf('press');
+    expect(menu.slice(at - 1, at + 3)).toEqual(['', 'press', '', 'feature.whiteBoard.contextMenu.save']);
   });
 });

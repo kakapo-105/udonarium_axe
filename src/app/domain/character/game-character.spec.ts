@@ -1,6 +1,6 @@
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { GameCharacter } from '@axe/domain/character/game-character';
+import { GameCharacter, KOMA_IMAGE_SECTION, PORTRAIT_POSITION_SECTION } from '@axe/domain/character/game-character';
 import { paletteRowsOf, paletteTabsOf } from '@axe/domain/chat/palette-rows';
 import {
   DataElement,
@@ -13,6 +13,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { readPartTurns, writtenPartTurns } from '@axe/domain/tabletop/ride/ride-rules';
 import { LightCategory, LightPreset, VisionType } from '@axe/domain/tabletop/vision-types';
 
 describe('GameCharacter', () => {
@@ -245,6 +246,43 @@ describe('GameCharacter', () => {
     });
   });
 
+  describe('how the parts of it take their turns', () => {
+    const saved = (attributes: string) => `<character${attributes}>
+    <data name="character">
+    <data name="image"><data name="imageIdentifier" type="image"></data></data>
+    <data name="common"></data>
+    <data name="detail"></data>
+    </data>
+    </character>`;
+
+    it('saves each part taking its own turn and reads it back so', () => {
+      const body = GameCharacter.create('竜', 1, '');
+      body.partTurns = writtenPartTurns('own');
+
+      expect(ObjectSerializer.instance.toXml(body)).toMatch(/<character[^>]* partTurns="own"/);
+      const restored = ObjectSerializer.instance.parseXml(saved(' partTurns="own"')) as GameCharacter;
+
+      expect(readPartTurns(restored.partTurns)).toBe('own');
+      body.destroy();
+    });
+
+    it('reads a piece saved before parts took turns of their own as one whose parts act in its turn', () => {
+      const restored = ObjectSerializer.instance.parseXml(saved('')) as GameCharacter;
+
+      expect(restored.partTurns).toBe('');
+      expect(readPartTurns(restored.partTurns)).toBe('together');
+    });
+
+    it('reads an empty or unknown value as parts that act in its turn', () => {
+      expect(
+        readPartTurns((ObjectSerializer.instance.parseXml(saved(' partTurns=""')) as GameCharacter).partTurns)
+      ).toBe('together');
+      expect(
+        readPartTurns((ObjectSerializer.instance.parseXml(saved(' partTurns="each"')) as GameCharacter).partTurns)
+      ).toBe('together');
+    });
+  });
+
   describe('chatBubbleAltitude', () => {
     it('starts at nothing', () => {
       expect(character.chatBubbleAltitude).toBe(0);
@@ -366,6 +404,8 @@ describe('GameCharacter', () => {
   });
 
   describe('detail data hierarchy migration', () => {
+    afterEach(() => vi.restoreAllMocks());
+
     it('reads a field directly under a section into the basic group', () => {
       character.createDataElements();
       const detail = character.detailDataElement!;
@@ -385,6 +425,50 @@ describe('GameCharacter', () => {
       expect(group.children.map((child) => child.name)).toEqual(['A', 'B']);
       expect(fieldA.fieldRole).toBe(DataElementRole.FIELD);
       expect(fieldB.fieldRole).toBe(DataElementRole.FIELD);
+    });
+
+    it('tells of nothing as changed for a sheet already in shape, as every file of a room brought in reads it again', () => {
+      character.createDataElements();
+      character.addExtendData();
+      const told = vi.spyOn(DataElement.prototype, 'update');
+
+      character.addExtendData();
+
+      expect(told).not.toHaveBeenCalled();
+    });
+
+    it('puts the section of the picture on the table right after the portrait position, where more of the sheet follows that', () => {
+      character.createDataElements();
+      const detail = character.detailDataElement!;
+      detail.appendChild(DataElement.create(PORTRAIT_POSITION_SECTION, '', { role: DataElementRole.SECTION }));
+      detail.appendChild(DataElement.create('後の節', '', { role: DataElementRole.SECTION }));
+
+      character.addExtendData();
+
+      const names = detail.children.map((child) => child.name);
+      expect(names.slice(names.indexOf(PORTRAIT_POSITION_SECTION))).toEqual([
+        PORTRAIT_POSITION_SECTION,
+        KOMA_IMAGE_SECTION,
+        '後の節',
+      ]);
+    });
+
+    it('tells of the section it changes as changed, and the detail over it, and none it leaves alone', () => {
+      character.createDataElements();
+      character.addExtendData();
+      const detail = character.detailDataElement!;
+      const kept = detail.children[0];
+      const section = DataElement.create('旧セクション', '', { role: DataElementRole.SECTION });
+      detail.appendChild(section);
+      section.appendChild(DataElement.create('A', '1'));
+      const told = vi.spyOn(DataElement.prototype, 'update');
+
+      character.normalizeDetailDataElementHierarchy();
+
+      const changed = told.mock.contexts as DataElement[];
+      expect(changed).toContain(section);
+      expect(changed).toContain(detail);
+      expect(changed).not.toContain(kept);
     });
 
     it('keeps the order when groups and fields are mixed', () => {

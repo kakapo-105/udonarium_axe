@@ -61,6 +61,11 @@ export interface FeatureEntry {
   readonly shortcut: FeatureShortcut | null;
   /** The tile of the dock of things to place that makes it, by the name the table's create menu gives it. */
   readonly dock: string | null;
+  /**
+   * Where the translations hold its texts: `feature.featureGuide.entry.<id>`, but for a feature a
+   * build may leave out, whose words are its own and come with it, as the voice call's.
+   */
+  readonly words: string;
 }
 
 type EntryOptions = {
@@ -70,10 +75,12 @@ type EntryOptions = {
   way?: boolean;
   shortcut?: readonly [ShortcutScope, string];
   dock?: string;
+  words?: string;
 };
 
 function entry(section: FeatureSection, id: string, icon: string, options: EntryOptions = {}): FeatureEntry {
   const { audience = 'anyone', commands = [], manual = null, way = false, shortcut, dock = null } = options;
+  const words = options.words ?? `feature.featureGuide.entry.${id}`;
   return {
     id,
     section,
@@ -84,6 +91,7 @@ function entry(section: FeatureSection, id: string, icon: string, options: Entry
     hasWay: way,
     shortcut: shortcut ? { scope: shortcut[0], id: shortcut[1] } : null,
     dock,
+    words,
   };
 }
 
@@ -110,6 +118,12 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('basics', 'shortcuts', 'keyboard', { manual: 'shortcuts', way: true }),
   entry('basics', 'objects', 'open_with', { manual: 'objects', way: true }),
+  entry('basics', 'undo', 'undo', {
+    audience: 'playing',
+    commands: ['undo', 'redo'],
+    manual: 'objects#undo',
+    shortcut: ['tabletop', 'undo'],
+  }),
   entry('basics', 'viewpoint', '3d_rotation', { commands: ['viewMode'], manual: 'tabletop', way: true }),
   entry('basics', 'panels', 'tab', { manual: 'tabletop#panel-tabs', way: true }),
   entry('basics', 'panelDock', 'view_sidebar', { manual: 'screen#panel-dock', way: true }),
@@ -179,7 +193,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'buff#状態異常を登録して表から付ける',
   }),
   entry('character', 'turnOrder', 'hourglass_top', {
-    commands: ['turnIndicator', 'turnNext', 'turnPrev', 'turnFocus'],
+    commands: ['turnIndicator', 'turnNext', 'turnPrev', 'turnFocus', 'widgetTurnBar'],
     manual: 'turn-order',
     way: true,
   }),
@@ -221,6 +235,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     dock: 'dice',
   }),
   entry('tableObjects', 'minigames', 'toll', { commands: ['minigames', 'chohan', 'sicbo'], manual: 'minigame' }),
+  entry('tableObjects', 'dungeonRun', 'fort', { audience: 'playing', commands: ['dungeonRun'], manual: 'dungeon-run' }),
   entry('tableObjects', 'notes', 'sticky_note_2', { audience: 'playing', manual: 'notes', way: true, dock: 'note' }),
   entry('tableObjects', 'range', 'radar', {
     audience: 'playing',
@@ -260,6 +275,12 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
     dock: 'whiteBoard',
   }),
+  entry('tableObjects', 'castPlace', 'groups', {
+    audience: 'playing',
+    manual: 'cast-place',
+    way: true,
+    dock: 'castPlace',
+  }),
 
   entry('environment', 'tableSetting', 'layers', { commands: ['tableSetting'], manual: 'table-setting' }),
   entry('environment', 'vision', 'bedtime', {
@@ -278,7 +299,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['widgetGameClock'],
     manual: 'screen#ゲーム内時間',
   }),
-  entry('environment', 'switch', 'toggle_on', { manual: 'switch', way: true }),
+  entry('environment', 'switch', 'toggle_on', {
+    commands: ['switchMarks', 'faintConcealed'],
+    manual: 'switch',
+    way: true,
+  }),
 
   entry('movement', 'moveRange', 'directions_walk', { manual: 'move-range', way: true }),
   entry('movement', 'engagementZone', 'adjust', { manual: 'engagement-zone', way: true }),
@@ -304,6 +329,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('chat', 'bookmarks', 'bookmark_add', { manual: 'chat#しおり', way: true }),
   entry('chat', 'stamps', 'emoji_emotions', { audience: 'playing', manual: 'chat#スタンプを送る', way: true }),
+  entry('chat', 'balloonShapes', 'chat_bubble', { audience: 'playing', manual: 'chat#balloon-shape', way: true }),
   entry('chat', 'streamChat', 'forum', { manual: 'chat#ストリームチャットウィジェット', way: true }),
   entry('chat', 'dicebot', 'calculate', {
     commands: ['diceTableSetting'],
@@ -313,6 +339,17 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('chat', 'chatPalette', 'view_list', { audience: 'playing', manual: 'chat-palette', way: true }),
   entry('chat', 'vote', 'how_to_vote', { audience: 'playing', manual: 'vote', way: true }),
   entry('chat', 'alarm', 'alarm', { audience: 'playing', manual: 'alarm', way: true }),
+  ...(AXE_EXPERIMENTAL_VOICE
+    ? [
+        entry('chat', 'voiceCall', 'headset_mic', {
+          audience: 'caller',
+          commands: ['voiceCall'],
+          manual: 'voice-call',
+          way: true,
+          words: 'voice.guide',
+        }),
+      ]
+    : []),
 
   entry('media', 'images', 'photo_library', { commands: ['images'], manual: 'images' }),
   entry('media', 'jukebox', 'queue_music', { commands: ['jukebox', 'widgetMiniPlayer'], manual: 'jukebox' }),
@@ -407,7 +444,7 @@ export function featureEntriesIn(section: FeatureSection): FeatureEntry[] {
 
 /** The translation key of one of an entry's texts. */
 export function featureTextKey(id: string, text: 'name' | 'summary' | 'way' | 'keywords'): string {
-  return `feature.featureGuide.entry.${id}.${text}`;
+  return `${BY_ID.get(id)?.words ?? `feature.featureGuide.entry.${id}`}.${text}`;
 }
 
 /** The translation key of a section's heading. */

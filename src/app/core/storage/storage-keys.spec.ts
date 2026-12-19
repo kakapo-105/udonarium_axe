@@ -23,6 +23,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       djDeckOpen: 'mini-jukebox-dj-deck',
       dockMemory: 'ui-dock-memory',
       docking: 'ui-docking',
+      dungeonRun: 'axe.dungeon-run',
       effectAutoPlay: 'axe.effect.autoPlay',
       effectLibrarySize: 'axe.effect.librarySize',
       featureGuideSeen: 'ui-feature-guide-seen',
@@ -68,6 +69,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       recentStamps: 'ui-stamp-recent',
       renderLite: 'ui-render-lite',
       replayPreference: 'axe-replay-preference',
+      replayVoiceMix: 'axe.replay-voice-mix',
       roomSnapshotStopped: 'room-snapshot-stopped',
       serverLogin: 'udonarium-axe.server-login',
       sheetFolded: 'ui-sheet-folded',
@@ -94,6 +96,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       viewGather: 'ui-view-gather',
       viewMode: 'ui-view-mode',
       visualNovelSettings: 'vn-settings',
+      voiceCall: 'axe.voice-call',
       widgetLayout: 'ui-widget-layout',
       widgets: 'ui-widgets',
     });

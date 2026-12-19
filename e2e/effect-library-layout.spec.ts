@@ -1,6 +1,14 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closePanels, createCharacter, idle, openPanel, panelAtRest, waitAppReady } from './helpers';
+import {
+  closePanels,
+  createCharacter,
+  effectPreviewPlays,
+  idle,
+  openPanel,
+  panelAtRest,
+  waitAppReady,
+} from './helpers';
 import { idsOf } from './piece-helpers';
 
 /**
@@ -13,6 +21,9 @@ type Box = { x: number; y: number; width: number; height: number };
 
 /** How large the panel opens the first time, and the smallest it may be made. */
 const FIRST_SIZE = { width: 540, height: 720 };
+
+/** Where the list is carried to stand from the left of the screen, clear of the edges it would dock at. */
+const CLEAR_LEFT = 240;
 
 /** The key the size the panel was left at is kept under in the browser. */
 const SIZE_KEY = 'axe.effect.librarySize';
@@ -255,6 +266,7 @@ test.describe('the list of effects', () => {
     const stance = panel.getByTestId('effect-library-stance');
     await expect(stance).toHaveAttribute('data-stance', 'aiming');
     await expect(row).toHaveAttribute('aria-pressed', 'true');
+    await effectPreviewPlays(panel);
     await press(page, piece);
     await expect(panel.getByTestId('effect-library-stance-count')).toHaveText(/^1\//);
     await page.keyboard.press('Enter');
@@ -304,12 +316,12 @@ test.describe('the list of effects', () => {
     await waitAppReady(page);
     const panel = await openEffectLibrary(page);
     const frame = frameOf(page, panel);
-    // It opens in the clear, which may be against the right edge; it is carried off it first, to
-    // have room to be made wider.
+    // It is carried to stand clear of the edges first, neither docked at one nor short of room to be made wider.
     const bar = (await frame.getByTestId('panel-titlebar').first().boundingBox())!;
+    const shift = CLEAR_LEFT - (await frame.boundingBox())!.x;
     await page.mouse.move(bar.x + 40, bar.y + bar.height / 2);
     await page.mouse.down();
-    await page.mouse.move(bar.x + 40 - 300, bar.y + bar.height / 2, { steps: 8 });
+    await page.mouse.move(bar.x + 40 + shift, bar.y + bar.height / 2, { steps: 8 });
     await page.mouse.up();
     await panelAtRest(frame);
     const grip = (await frame.locator('.ui-resize-handler-se').boundingBox())!;
@@ -380,6 +392,7 @@ test.describe('the list of effects', () => {
 
     await row.click();
     await expect(stance).toHaveAttribute('data-stance', 'aiming');
+    await effectPreviewPlays(panel);
     expect(await boxesOf(panel, FIXED)).toEqual(fixed);
     await press(page, first);
     await expect(panel.getByTestId('effect-library-stance-count')).toHaveText(/^1\//);
@@ -420,6 +433,7 @@ test.describe('the list of effects', () => {
       const row = panel.locator('[data-effect-tile]').filter({ hasText: name }).first();
       await row.click();
       await expect(stance).toHaveAttribute('data-stance', 'aiming');
+      await effectPreviewPlays(panel);
       expect(await boxesOf(panel, FIXED)).toEqual(fixed);
       await press(page, target);
       await expect(count).toHaveText(/^[1-9]\d*\//);
@@ -448,6 +462,7 @@ test.describe('the list of effects', () => {
       // An effect held ready with a target, so the box it is held in is measured in use.
       await panel.getByPlaceholder(/名前・系統/).fill('連斬');
       await panel.locator('[data-effect-tile]').filter({ hasText: '連斬' }).first().click();
+      await effectPreviewPlays(panel);
       await press(page, piece);
       await expect(panel.getByTestId('effect-library-fire')).toBeEnabled();
       await panel.getByPlaceholder(/名前・系統/).fill('');

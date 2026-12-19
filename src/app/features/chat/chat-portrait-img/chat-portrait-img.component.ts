@@ -34,12 +34,15 @@ import { showsStagedPortraits, stagedPortraitHeight } from '@axe/domain/chat/por
 import { STAGED_LINE_MS } from '@axe/domain/chat/staged-line';
 import { portraitMotionOf } from '@axe/domain/visual-novel/portrait-motion';
 import { StageBalloonDirective } from '@axe/features/chat/chat-portrait-img/stage-balloon.directive';
+import { balloonInkClass, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
+import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
-import { vnBubbleBoxClass, vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
+import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
+import { vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
 import { type EmotionMarkLook, vnEmotionMarkLook, vnPortraitMotionClass } from '@axe/ui/visual-novel/vn-emote-look';
 
 const PORTRAIT_COUNT = 12;
@@ -67,6 +70,8 @@ export interface SlotCue {
   readonly runMs: number;
   /** The mark drawn over the portrait's head, or null; on the stage it goes on the balloon instead. */
   readonly mark: EmotionMarkLook | null;
+  /** Whether lines burst out from behind the portrait for a moment, as they do at the sudden ！？. */
+  readonly burst: boolean;
 }
 
 @Component({
@@ -78,6 +83,8 @@ export interface SlotCue {
     NgStyle,
     NgTemplateOutlet,
     SafePipe,
+    BalloonOutlineComponent,
+    EmotionMarkComponent,
     EffectPictureComponent,
     StageBalloonDirective,
     StampComponent,
@@ -124,9 +131,15 @@ export class ChatPortraitImageComponent {
 
   constructor() {
     effect(() => {
-      const standing = this.isTilteTop() && this.dockedHere();
-      const portraits = standing ? { tab: this.chatTabidentifier(), hovered: this.dispByMouse() } : null;
-      untracked(() => (portraits ? this.stage.stand(this, portraits) : this.stage.leave(this)));
+      const overHead = this.isTilteTop() && !this.staged();
+      const docked = overHead && this.dockedHere();
+      const tab = this.chatTabidentifier();
+      const hovered = this.dispByMouse();
+      untracked(() => {
+        if (docked) this.stage.stand(this, { tab, hovered });
+        else if (overHead) this.stage.standInWindow(this, tab);
+        else this.stage.leave(this);
+      });
     });
     inject(DestroyRef).onDestroy(() => this.stage.leave(this));
     afterNextRender(() => {
@@ -280,17 +293,24 @@ export class ChatPortraitImageComponent {
         .filter((each) => each.pos === front.pos)
         .at(-1);
       if (!balloon) return cues;
-      const motion = vnPortraitMotionClass(portraitMotionOf(balloon.portraitEmote, hops));
-      return cues.set(front.pos, { motion, key: balloon.key, runMs: STAGED_LINE_MS, mark: null });
+      const motion = vnPortraitMotionClass(portraitMotionOf(balloon.portraitEmote, hops, balloon.emotionMark));
+      return cues.set(front.pos, {
+        motion,
+        key: balloon.key,
+        runMs: STAGED_LINE_MS,
+        mark: null,
+        burst: balloon.emotionMark === 'shock',
+      });
     }
     const cue = this.portraitCues.cuesOf(this.chatTabidentifier()).get(front.pos);
     if (!cue) return cues;
-    const motion = vnPortraitMotionClass(portraitMotionOf(cue.portraitEmote, hops));
+    const motion = vnPortraitMotionClass(portraitMotionOf(cue.portraitEmote, hops, cue.emotionMark));
     return cues.set(front.pos, {
       motion,
       key: cue.key,
       runMs: PORTRAIT_CUE_MS,
       mark: vnEmotionMarkLook(cue.emotionMark),
+      burst: cue.emotionMark === 'shock',
     });
   });
 
@@ -301,8 +321,10 @@ export class ChatPortraitImageComponent {
 
   /** The classes a balloon's box is drawn and comes up with, for its shape. */
   protected balloonBoxClass(balloon: StageBalloon): string {
-    return `${vnBubbleBoxClass(balloon.shape)} ${vnBubbleEnterClass(balloon.shape, balloon.animation, false)}`;
+    return `${balloonInkClass(balloon.shape)} ${vnBubbleEnterClass(balloon.shape, balloon.animation, false)}`;
   }
+
+  protected readonly balloonWordsClass = balloonWordsClass;
 
   /** The class a balloon keeps moving with, as its line asks. */
   protected balloonMotionClass(balloon: StageBalloon): string {

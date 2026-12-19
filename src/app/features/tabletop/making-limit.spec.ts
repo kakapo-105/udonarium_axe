@@ -429,6 +429,7 @@ describe('every way a thing is made on the table, where the room offers players 
             t,
             {
               onDraw: nothing,
+              onCastPlace: nothing,
               onDetachAll: nothing,
               onCopy: (board) => l.table.appendChild(board.clone()),
               onSave: nothing,
@@ -495,7 +496,6 @@ describe('every way a thing is made on the table, where the room offers players 
               bringToFront: nothing,
               sendToBack: nothing,
               copy: () => TestBed.inject(FloorPictureService).copy(l.picture),
-              conceal: null,
             },
             { overlap: [], create: notesOnly.menuAt() },
             t

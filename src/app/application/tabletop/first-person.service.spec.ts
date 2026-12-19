@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { type MoveWarden, MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
@@ -290,6 +292,43 @@ describe('FirstPersonService', () => {
           .map((seat) => seat.identifier)
       ).toEqual([piece.identifier]);
     });
+
+    it('works out again only the piece that changed, leaving the others as they were', () => {
+      const pieces = [pieceAt(2, 2), pieceAt(5, 5), pieceAt(8, 8)];
+      for (const piece of pieces) piece.owner = PeerCursor.myCursor.userId;
+      touch(...pieces.map((piece) => piece.identifier));
+      const before = service().seats();
+      const shown = vi.spyOn(TestBed.inject(PieceNameService), 'shown');
+      onTestFinished(() => {
+        shown.mockRestore();
+      });
+
+      pieces[1].location = { name: 'table', x: 6 * GRID, y: 5 * GRID };
+      touch(pieces[1].identifier);
+      const after = service().seats();
+
+      expect(after.map((seat) => seat.identifier)).toEqual(pieces.map((piece) => piece.identifier));
+      expect(shown.mock.calls.map(([piece]) => piece)).toEqual([pieces[1]]);
+      expect(after[0]).toBe(before[0]);
+      expect(after[2]).toBe(before[2]);
+    });
+
+    it('names a piece as it is renamed, and lets one go as it is taken away', () => {
+      const [kept, renamed, gone] = [pieceAt(2, 2), pieceAt(5, 5), pieceAt(8, 8)];
+      for (const piece of [kept, renamed, gone]) piece.owner = PeerCursor.myCursor.userId;
+      touch(kept.identifier, renamed.identifier, gone.identifier);
+      expect(service().seats()).toHaveLength(3);
+
+      renamed.name = '斥候';
+      touch(renamed.identifier);
+      gone.destroy();
+      TestBed.inject(ObjectChangeService).notifyCollectionChanged(GameCharacter.aliasName);
+
+      expect(service().seats()).toEqual([
+        { identifier: kept.identifier, name: 'コマ' },
+        { identifier: renamed.identifier, name: '斥候' },
+      ]);
+    });
   });
 
   describe('what the eye sees', () => {
@@ -504,6 +543,35 @@ describe('FirstPersonService', () => {
       await service().turn(1);
       touch(piece.identifier);
       expect(service().pose()?.yaw).toBe(180);
+    });
+
+    it('leaves a step to somebody with a say in how pieces get about, and thuds where they allow none', async () => {
+      const sounds = vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+      const walk = vi.fn<MoveWarden['walk']>(() => Promise.resolve(true));
+      const nothing = () => undefined;
+      TestBed.inject(MoveWardenService).current = {
+        lifted: nothing,
+        released: nothing,
+        setDown: nothing,
+        walk,
+        saysHowFar: () => true,
+      };
+      const piece = pieceAt(5, 5, 90);
+      service().enterSeat(piece.identifier);
+
+      expect(await service().walk('forward')).toBe(true);
+      const middles = [5, 6].map((col) => ({ x: (col + 0.5) * GRID, y: 5.5 * GRID }));
+      expect(walk.mock.calls).toEqual([[piece, middles]]);
+      expect(piece.location.x).toBe(5 * GRID);
+      expect(sounds).toHaveBeenLastCalledWith(PresetSound.piecePut);
+
+      walk.mockReturnValue(Promise.resolve(false));
+      expect(await service().walk('forward')).toBe(false);
+      expect(sounds).toHaveBeenLastCalledWith(PresetSound.blockPut);
+
+      walk.mockReturnValue(null);
+      expect(await service().walk('forward')).toBe(true);
+      expect(piece.location.x).toBe(6 * GRID);
     });
 
     it('will not walk into a wall', async () => {

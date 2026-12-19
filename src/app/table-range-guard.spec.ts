@@ -65,6 +65,7 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'ui/components/place-spotlight/place-spotlight.component.ts': 'lights a thing anywhere on the screen',
   'ui/components/shortcut-sheet/shortcut-sheet.component.ts': 'opens a sheet over the screen',
   'ui/directives/text-tooltip.directive.ts': 'keeps a tooltip on the screen',
+  'ui/near-rows/near-rows.ts': 'draws first the rows of a long list the window leaves in sight',
 };
 
 /** The templates that may stand a fixed box by the window, each for the whole window and why. */
@@ -119,6 +120,7 @@ describe('the range of the table across the page', () => {
     expect(standsByWindow(['absolute', 'left-1/2'])).toBe(false);
     expect(standsByWindow(['fixed', 'table-centre-x', 'bottom-28'])).toBe(true);
     expect(standsByWindow(['fixed', 'table-centre-x', 'table-bottom-28'])).toBe(false);
+    expect(standsByWindow(['fixed', 'table-centre-x', 'table-over-band-28'])).toBe(false);
     expect(standsByWindow(['fixed', 'table-centre-x', 'top-1/2'])).toBe(true);
     expect(standsByWindow(['fixed', 'table-centre-x', 'table-centre-y'])).toBe(false);
   });

@@ -3,6 +3,7 @@ import { AgentEventLog } from '@axe/application/agent/agent-event-log.service';
 import { refusalOf } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { CastPlaceMakingService } from '@axe/application/tabletop/cast-place/cast-place-making.service';
 import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -114,6 +115,18 @@ describe('AgentPieceTools', () => {
     expect(views.squareOf(wing)).toEqual({ col: 4, row: 3 });
     await call('remove_piece', { piece: 'Dragon' });
     expect([dragon.location.name, wing.location.name]).toEqual(['common', 'common']);
+  });
+
+  it('takes a piece it moves onto the map off the bench it waited on', async () => {
+    const bench = TestBed.inject(CastPlaceMakingService).makeBench()!;
+    const goblin = pieceAt('ゴブリン', 1, 10);
+    goblin.location = { ...goblin.location, bench: bench.identifier };
+
+    expect(await call('move_piece', { piece: 'ゴブリン', col: 4, row: 3 })).toMatchObject({
+      square: { col: 4, row: 3 },
+      in_scene: true,
+    });
+    expect(goblin.location.bench).toBeUndefined();
   });
 
   it('changes a resource by saying it in chat as the piece, and tells the value before and after', async () => {
