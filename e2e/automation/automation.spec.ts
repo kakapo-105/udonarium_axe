@@ -497,6 +497,7 @@ test('a GM runs exploration on the board: player moves, a door, the fog, a point
   const doorId = await gm.evaluate(() => window.__automationTest.door());
   await gm.evaluate(() => window.__automationTest.fog());
   await gm.evaluate(() => window.__automationTest.snapshot());
+  await gm.getByTestId('automation-scope-move_piece').check();
   await gm.getByTestId('automation-scope-prepare_room').check();
   await gm.getByTestId('automation-scope-send_chat').check();
   // The shared piece is made the player's to move, so the GM watches it.
@@ -509,7 +510,10 @@ test('a GM runs exploration on the board: player moves, a door, the fog, a point
   await player.evaluate((id) => window.__automationTest.move(id, 200, 150), pieceId);
   expect(await waiting).toMatchObject({ ok: true, data: { moves: [{ identifier: pieceId, x: 4, y: 3 }] } });
 
-  expect(await invoke(gm, 'door_set', { identifier: doorId, open: true })).toMatchObject({ ok: true });
+  expect(await invoke(gm, 'door_press', { x: 5, y: 2 })).toMatchObject({
+    ok: true,
+    data: { identifier: doorId, open: true, swung: true },
+  });
   await expect.poll(() => player.evaluate((id) => window.__automationTest.doorOpen(id), doorId)).toBe(true);
 
   expect(await invoke(gm, 'fog_reveal', { x: 5, y: 2, w: 3, h: 3 })).toMatchObject({ ok: true, data: { fog: true } });

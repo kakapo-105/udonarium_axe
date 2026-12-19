@@ -247,6 +247,13 @@ GMの席で、**書くことも許す**のときだけ使えます。
 | `apply_scene`        | シーンを適用します。テーブル・見た目・コマの配置・音・カットイン・時計・開幕の文が切り替わります                                                                                                                                                  |
 | `send_scenario_text` | シナリオテキストを、書いてあるとおりにチャットへ送ります                                                                                                                                                                                          |
 
+### 仕掛けと扉を押すフォークの道具
+
+プレイヤーの席から`switch_press`で仕掛けを、`door_press`で扉をクリックしたときと同じように押せます。この2つの道具では左上のマスを`x: 0, y: 0`と数えます。
+
+仕掛け（`board-switch`）や押せる地面（`table-trigger`）、範囲の環境エフェクト（`table-ambience`）には、一覧と詳細を読む`list_objects`・`get_object`、作成・変更・削除をする`create_object`・`change_object`・`remove_object`を使います。
+天候は`game-table`の`weather`、扉の鍵は`terrain`の`door_locked`で変えます。扉の開閉には`act_on_object`で`open_door`か`close_door`を指定します。
+
 ### 敷き絵を操作するフォークの道具
 
 GMの席から、表示中のテーブルに置いた[敷き絵](/manual/floor-picture)を操作できます。一覧は**読むだけ**でも使えます。

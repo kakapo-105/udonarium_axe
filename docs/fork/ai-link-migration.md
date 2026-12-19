@@ -41,16 +41,19 @@ sw25-ai-gmの使い方と照らし合わせ、5個は上流の道具に置き換
 
 残す5個はBと同じ形でタブに足した。
 
-### B. ブラウザ側の道具として移す（35）
+### B. ブラウザ側の道具として移す（当初35個、v1.91.0で5個を上流に移行）
 
 facadeを呼ぶだけで、Node側の処理がないもの。`application/automation`のサービスはそのまま使い、
 `features/agent-tools`の流儀でハンドラを足し、定義を`AGENT_TOOLS`に連ねる。
 
 `view_get` `switch_press` `door_press` `character_sheet_get` `palette_get` `palette_send` `buff_list` `buff_edit`
 `buff_sweep` `turn_set` `character_update` `piece_disclose` `piece_rename` `piece_lock` `piece_reveal` `piece_conceal`
-`piece_stealth` `chat_check` `game_clock_set` `table_list` `fog_reveal` `terrain_list` `door_set` `light_place`
-`switch_list` `switch_set` `ambience_list` `ambience_set` `range_list` `range_set` `view_focus` `table_view`
+`piece_stealth` `chat_check` `game_clock_set` `table_list` `fog_reveal` `terrain_list` `light_place`
+`range_list` `range_set` `view_focus` `table_view`
 `chat_tab_create` `note_create` `piece_part_set`
+
+v1.91.0で仕掛け（`board-switch`・`table-trigger`）、範囲の環境エフェクト（`table-ambience`）、天候（`game-table`）、扉（`terrain`）を上流の汎用の道具に移した。
+プレイヤーの席から押す`switch_press`と`door_press`は自動テストでも使うので残した。
 
 移行後に追加した`room_mode_set`も、この経路で部屋のココフォリアモードを切り替える。
 

@@ -143,29 +143,6 @@ export class ExplorationCommandService {
     return { unit: 'grid', items: all.slice(0, MAX_TERRAINS), more: all.length > MAX_TERRAINS };
   }
 
-  /** A door on the table in view, or put out of sight there. */
-  door(identifier: string): Terrain {
-    const table = this.table();
-    const terrain = [...table.terrains, ...this.concealment.concealed()].find(
-      (object) => object.identifier === identifier
-    );
-    if (!(terrain instanceof Terrain) || !terrain.isDoor)
-      fail('NOT_FOUND', 'No door on the table in view has that identifier.');
-    return terrain;
-  }
-
-  /**
-   * Opens or shuts a door, and brings one that was put out of sight back first, as when a hidden
-   * door is found. A hidden door the generator made looks like the wall it stands in until opened.
-   * Locking it keeps the players from opening or shutting it on the board; the master still can, here.
-   */
-  setDoor(terrain: Terrain, open: boolean | undefined, locked?: boolean) {
-    const found = this.concealment.isConcealed(terrain) ? this.concealment.reveal(terrain) : false;
-    if (open !== undefined) terrain.isDoorOpen = open;
-    if (locked !== undefined) terrain.isDoorLocked = locked;
-    return { identifier: terrain.identifier, open: terrain.isDoorOpen, locked: terrain.isDoorLocked, found };
-  }
-
   /** Stands a light on the table in view, centred on a cell, shown to everyone whether or not a piece sees it. */
   placeLight(x: number, y: number, kind: LightKind, name: string) {
     const table = this.table();
