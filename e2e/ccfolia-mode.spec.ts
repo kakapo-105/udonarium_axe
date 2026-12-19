@@ -122,7 +122,7 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await openSeatDisplay(page);
   await view.click();
   await openSeatDisplay(page);
-  await expect(view).toHaveAccessibleName('3D 表示（クリックで 2D）');
+  await expect(view).toHaveAccessibleName('3D 表示（クリックでアイソメ）');
   await closeFabMenu(page);
   await expect.poll(async () => (await camera())?.rotateX ?? 0).toBeGreaterThan(0);
   const oblique = (await camera())!;
@@ -130,10 +130,15 @@ test('applies the room mode by role, moves a piece by its transparent image area
   const rotated = (await camera())!;
   expect(rotated.rotateZ).toBeLessThan(oblique.rotateZ);
   await expect(character.locator('[data-part="pedestal"]')).toHaveCount(0);
+  // Back to auto through the isometric and 2D views.
   await openSeatDisplay(page);
   await view.click();
   await openSeatDisplay(page);
   await view.click();
+  await openSeatDisplay(page);
+  await view.click();
+  await openSeatDisplay(page);
+  await expect(view).toHaveAccessibleName('視点: 自動（2D）');
   await closeFabMenu(page);
 
   await expect(character.locator('[data-part="pedestal"]')).toHaveCount(0);

@@ -269,14 +269,17 @@ export class GameTableGestureService {
     this.gridOpacity.set(this.getGridShow() ? 1 : 0);
   }
 
+  private rememberPerspectiveRotation(): void {
+    if (this.flatMode !== false || this.isometric) return;
+    const { rotateX, rotateY, rotateZ } = this.tableView();
+    this.previousRotation = { rotateX, rotateY, rotateZ };
+  }
+
   /** Applies the seat's projection and remembers the table's rotation across flat mode. */
   setViewMode(flat: boolean, orthographic: boolean, straighten: boolean): void {
     const wasFlat = this.flatMode;
     const projectionChanged = this.orthographicProjection !== orthographic;
-    if (flat && wasFlat === false) {
-      const { rotateX, rotateY, rotateZ } = this.tableView();
-      this.previousRotation = { rotateX, rotateY, rotateZ };
-    }
+    if (flat) this.rememberPerspectiveRotation();
 
     this.flatMode = flat;
     this.orthographicProjection = orthographic;
@@ -423,9 +426,9 @@ export class GameTableGestureService {
    */
   lookIsometrically(): void {
     if (this.isometric) return;
+    this.rememberPerspectiveRotation();
     this.isometric = true;
     this.flatMode = false;
-    this.previousRotation = null;
     this.face({ rotateX: ISOMETRIC_TILT_DEG, rotateZ: isometricTurnOf(this.viewRotateZ), orthographic: true });
     this.refreshView();
   }
@@ -437,6 +440,8 @@ export class GameTableGestureService {
   leaveIsometric(flat: boolean): void {
     if (!this.isometric) return;
     this.isometric = false;
+    // The following setViewMode must see the flattened view as already flat.
+    this.flatMode = flat;
     if (flat) this.face({ rotateX: 0, rotateZ: 0 });
   }
 

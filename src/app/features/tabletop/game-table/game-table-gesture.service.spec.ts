@@ -61,6 +61,44 @@ describe('GameTableGestureService', () => {
   });
 
   describe('flat view', () => {
+    // TableViewMode.sync leaves isometric before applying either of the other views.
+    const switchTo = (mode: '3D' | 'isometric' | '2D') => {
+      if (mode === 'isometric') {
+        service.lookIsometrically();
+        return;
+      }
+      const flat = mode === '2D';
+      service.leaveIsometric(flat);
+      service.setViewMode(flat, false, flat);
+    };
+
+    it.each([{ path: ['2D'] }, { path: ['isometric', '2D'] }, { path: ['2D', 'isometric', '2D'] }] as const)(
+      'restores the last perspective rotation after switching through $path',
+      ({ path }) => {
+        switchTo('3D');
+        callSetTransform(-15, 12, 17);
+        for (const mode of path) {
+          switchTo(mode);
+          callSetTransform(-5, 0, 20);
+        }
+        switchTo('3D');
+
+        expect(service.tableView()).toMatchObject({ rotateX: 35, rotateY: 12, rotateZ: 27, orthographic: false });
+      }
+    );
+
+    it('keeps the isometric rotation when switching directly back to 3D', () => {
+      switchTo('3D');
+      callSetTransform(-15, 12, 17);
+      switchTo('isometric');
+      callSetTransform(-5, 0, 20);
+      const isometric = service.tableView();
+
+      switchTo('3D');
+
+      expect(service.tableView()).toEqual({ ...isometric, orthographic: false });
+    });
+
     it('restores the rotation across repeated flat updates and keeps the new position and zoom', async () => {
       service.setViewMode(false, false, false);
       callSetTransform(-15, 12, 17);
