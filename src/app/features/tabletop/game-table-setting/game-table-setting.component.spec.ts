@@ -186,6 +186,65 @@ describe('GameTableSettingComponent', () => {
     });
   });
 
+  describe('the first-person minimap', () => {
+    let table: GameTable;
+
+    beforeEach(async () => {
+      table = new GameTable();
+      table.initialize();
+      component.selectGameTable(table.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      table.destroy();
+    });
+
+    function leaveRadiusAt(value: string): HTMLInputElement {
+      const field: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="table-minimap-radius"]');
+      field.value = value;
+      field.dispatchEvent(new Event('change'));
+      return field;
+    }
+
+    it('writes how far it reaches, kept in range, and keeps the reach where the field is left empty', () => {
+      leaveRadiusAt('10');
+      expect(table.minimapRadius).toBe(10);
+
+      const field = leaveRadiusAt('50');
+      expect(table.minimapRadius).toBe(20);
+      expect(field.value).toBe('20');
+
+      leaveRadiusAt('');
+      expect(table.minimapRadius).toBe(20);
+
+      leaveRadiusAt('0');
+      expect(table.minimapRadius).toBe(0);
+    });
+
+    it('draws doors as wall and no-entry ground as floor once their boxes are ticked', () => {
+      const box = (name: string): HTMLInputElement => fixture.nativeElement.querySelector(`input[name="${name}"]`);
+
+      box('tableMinimapDoorsAsWalls').click();
+      box('tableMinimapNoEntryAsFloor').click();
+
+      expect(table.minimapDoorsAsWalls).toBe(true);
+      expect(table.minimapNoEntryAsFloor).toBe(true);
+    });
+
+    it('shows what is under the floor through its clear parts once that box is ticked, and not before', () => {
+      const box: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="table-sees-under-floor"]');
+      expect(box.checked).toBe(false);
+
+      box.click();
+      expect(table.seesUnderFloor).toBe(true);
+
+      box.click();
+      expect(table.seesUnderFloor).toBe(false);
+    });
+  });
+
   describe('writing the picked table from its fields', () => {
     let table: GameTable;
 
@@ -213,6 +272,24 @@ describe('GameTableSettingComponent', () => {
       enter('table-name', 'テスト卓');
 
       expect(table.name).toBe('テスト卓');
+    });
+
+    it('offers every kind of weather in its group, and lays the one picked with its ground and its wind', async () => {
+      const root: HTMLElement = fixture.nativeElement;
+      const kinds = root.querySelector<HTMLSelectElement>('select[name="tableWeatherKind"]')!;
+      expect(kinds.querySelectorAll('optgroup')).toHaveLength(5);
+      expect(kinds.querySelectorAll('optgroup option')).toHaveLength(30);
+
+      kinds.value = 'petals';
+      kinds.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      enter('tableWeatherGroundPercent', '80');
+      const winds = root.querySelector<HTMLSelectElement>('select[name="tableWeatherWind"]')!;
+      winds.value = winds.options[4].value;
+      winds.dispatchEvent(new Event('change'));
+
+      expect([table.weatherKind, table.weatherGround, table.weatherWind]).toEqual(['petals', 0.8, 180]);
     });
 
     it('sizes the table from its width and height sliders', () => {
@@ -243,6 +320,19 @@ describe('GameTableSettingComponent', () => {
       box.click();
 
       expect(table.gridShow).toBe(true);
+    });
+
+    it('takes the grid off the one wall whose box is cleared, the others keeping it', () => {
+      const box: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="table-wall-grid-east"]');
+
+      box.click();
+
+      expect([table.northWallGrid, table.eastWallGrid, table.southWallGrid, table.westWallGrid]).toEqual([
+        true,
+        false,
+        true,
+        true,
+      ]);
     });
 
     it('offers the colour of the grid in a field for colours', () => {

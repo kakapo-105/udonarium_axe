@@ -7,7 +7,8 @@
 - **モデルの実体** — モデルは1つの`.glb`か`.vrm`（どちらもbinary glTF）のバイト列だけで、識別子はそのSHA-256（`ModelFile`、`core/storage/model-file`）。URLでは持たない。描くときの`HeldModelReader`（`infrastructure/three-kit/held-model-reader`）は手元のバイト（`blob:`と`data:`のURL）だけを読み、モデルの中に外のURLが書いてあっても取りに行かない。DracoとKTX2の展開器は、それを要るモデルが来たときだけアプリの同梱物から読む
 - **配り方** — `ModelStorage`と`ModelSharingSystem`（`core/storage/model-storage`、`core/storage/model-sharing-system`）が、音と同じ方式でモデルを扱う。全部そろったモデルをピアへのカタログに載せ、頼まれたら送り、部屋のサーバーに資産置き場があればそこへ上げ、GMが部屋から削除したモデルは手放す
 - **大きさの上限** — 1つのモデルが描く三角形は20万まで（`MAX_MODEL_TRIANGLES`、`core/storage/gltf-facts`）。1つのファイルで、そのモデルを描く全員の画面を止めないため。ファイルは10MBまで（`MAX_LOADED_MODEL_BYTES`）。読み込むときは`FileArchiver`がJSONだけを読んで三角形を数え、超えたファイルを大きすぎる物として外す。描くときも`HeldModelReader`が同じ数え方で確かめ、超えたモデルは描かない
-- **glbのextras** — 地形をモデルで描くとき、`model-layer`はglTFのシーンのextrasの`fit`で置き方を変える。指定がなければ、形を保ったまま地形の箱に収める。`"stretch"`は箱に合わせて縦・横・高さを別々に伸ばす（扉・塔・見張り塔）。`"facade"`は建物の部品一式で、ノードのextrasの`part`（`wall` / `roof` / `cap`）で壁・屋根・パラペットを見分け、1マス幅の部品を箱いっぱいに繰り返す（町の建物）。`"tile"`は1マス四方・高さ1の部品を箱のマスごとに並べて箱の高さに伸ばし（丸太の柵・石垣）、`"height": "made"`を添えると作った高さのまま立てる（作物）。`"joined"`はマスの中心に立つ`hub`（`part`が`hub`のノード）と、中心から東の辺まで伸びる腕の2部品で、[つながる壁](map-generator.md#つながる壁)になる
+- **glbのextras** — 地形をモデルで描くとき、`model-layer`はglTFのシーンのextrasの`fit`で置き方を変える。指定がなければ、形を保ったまま地形の箱に収める。`"stretch"`は箱に合わせて縦・横・高さを別々に伸ばす（扉・塔・見張り塔）。`"facade"`は建物の部品一式で、1マス幅・1階分の部品を箱のまわりに並べる（町の建物。書き方は次の「建物の部品」）。`"tile"`は1マス四方・高さ1の部品を箱のマスごとに並べて箱の高さに伸ばし（丸太の柵・石垣）、`"height": "made"`を添えると作った高さのまま立てる（作物）。`"joined"`はマスの中心に立つ`hub`（`part`が`hub`のノード）と、中心から東の辺まで伸びる腕の2部品で、[つながる壁](map-generator.md#つながる壁)になる
+- **建物の部品** — `fit`が`"facade"`のglbでは、ノードのextrasの`part`が部品の役割を言う。`wall`（途中の階）・`base`（地面に立つ箱の1階）・`crown`（最上階）・`corner`・`baseCorner`・`crownCorner`（四隅。南東の角に立つ向きで作る）・`roof`・`cap`（屋根の縁）・`roofCorner`・`capCorner`（丸い角の屋根と縁）・`lid`（箱全体に1枚かぶせる屋根）で、無い役割は`wall`か`corner`で代える。同じ役割の違う顔は`look`の番号で分け、`odds`で出やすさ、`"door": true`で各面の真ん中に1つ置く入口、`"runs": "up"`で縦一列に続く顔にする。シーンのextrasの`round`は、丸い角の半径（マス）
 - **排水口** — モデルのノードがextrasに`{ "spout": [x, y, z] }`を持てば、その点を水が落ちる口として読む（同梱の排水管）。口はモデルを作ったときの南（+z）を向くものとし、位置と向きはモデルの置き方と回転に合わせて卓の座標へ直す。`fit`が`facade`・`tile`・`joined`のモデルでは読まない。落ちる水の描き方は[水域と地面](water-ground.md#水域)にある
 - **回る部品** — モデルのノードがextrasに`{ "spin": [x, y, z, 度毎秒], "spinAt": [x, y, z] }`を持てば、そのノードのメッシュは、`spin`の軸の周りを毎秒その角度で回り続ける（同梱の風車の羽根と水車の輪）。`spinAt`は軸の通る点で、省けばノードの原点を通る。どちらもノードを作ったときの座標で書く。角度は描く時刻だけから決め、水と同じ間隔で描き直す（`ModelLayer.advance`が`'slowly'`を返す）。演出を減らす設定では、作ったときの姿勢で止める。回る部品は、モデルの大きさと足元を決める箱に数えない（`standingBoxOf`）ので、本体の外へ張り出してよく、足元より下へ出てもよい。影は落とさない。影は部品が回るたびには描き直さないため。回るのは、まとめて描く地形のモデルだけ。自分の複製を持つモデル（動きを持つモデルと、面を切ったコマのモデル）と、`fit`が`facade`・`tile`・`joined`のモデルでは回らない
 - **流れる水で回る向き** — 流れる水の上に立つ地形には、卓が下のマスの流れ（向きを速さで足し合わせたもの）と水面の高さを渡す（`currentOf`、`domain/tabletop/water/water-current`）。回る部品のうち、水平な軸で回り、いちばん下が水面より下に届くものは、いちばん下が流れと同じ向きに動くように回る（`senseInCurrent`）。軸から届く長さは、同じノードで回るメッシュのうち最も遠い点で測るので、水車の輪と輪の帯は一緒に回る。軸が立っている部品、軸が流れに沿う部品、水面に届かない部品は、作ったときの向きで回る
@@ -17,7 +18,7 @@
 ## 見た目
 
 - **素材の設定** — `modelLook`はモデル全体と素材ごとの見た目を、作られたときと違うものだけJSONで持つ（`domain/tabletop/model-look`）。項目は仕上げ・色合い・絵を使わない・金属感・粗さ・発光の色と強さ（0〜8）・不透明度で、素材ごとには描かない設定もある。素材は名前で、名前のない素材は`#番号`で見分ける。空の値と読めない値は作られたとおりと読む
-- **仕上げ** — 「作られたとおり」は金属感・粗さ・凹凸の絵を残して描き、空を映り込ませる（`infrastructure/table-3d/sky-mirror`）。映り込みは上が明るく水平が暗いので、金属の形が陰で分かる。粗い面ほどぼかす。「つや消し」は光を一様に受け、「アニメ調」は段の付いた陰で描く。卓の画質が「軽」のときは、設定によらず色と絵だけを一様な光で描く（`TABLE_3D_QUALITY`の`modelDetail`）
+- **仕上げ** — 「作られたとおり」は金属感・粗さ・凹凸の絵を残して描き、空を映り込ませる（`infrastructure/table-3d/sky-mirror`）。空の光には、映り込みを付けない`MatteSkyLight`（`infrastructure/three-kit/matte-sky-light`）を使う。three.jsの`HemisphereLight`は自分でも面に映り込むので、そのまま使うと映り込みが二重になり、黒いダイスが灰色に見える。映り込みは上が明るく水平が暗いので、金属の形が陰で分かる。粗い面ほどぼかす。「つや消し」は光を一様に受け、「アニメ調」は段の付いた陰で描く。卓の画質が「軽」のときは、設定によらず色と絵だけを一様な光で描く（`TABLE_3D_QUALITY`の`modelDetail`）
 - **プリセット** — そのまま・アニメ調・鋼・黄金・石像・幽霊・影・氷・光の9つ（`model-look-presets`）。選ぶとモデル全体の設定を置き換え、素材ごとの設定は残す
 - **見た目ごとの素材** — 同じモデルを違う見た目で描くコマがあっても、ファイルは1回だけ読み、形と絵を共有して素材だけを作り分ける（`modelReadKeyOf`）。`PieceModel`は3つの欄を保存した文字列のまま運び、描く側が`piece-model-setup`で読む。初回に読み込むコードに読み取りを入れないため
 
@@ -62,7 +63,7 @@
 ## 同梱のモデル
 
 - **コマのモデル** — `BUNDLED_PIECE_MODELS`（`core/storage/bundled-models`）の9体（archer・dragon・goblin・golem・knight・orc・thief・warrior・wizard）は、各席が自分のページの隣（`assets/models/pieces/`）から読む（`BundledModelsService`、`application/tabletop/bundled-models.service`）。ピアと交換せず、部屋のサーバーにも上げず（`ModelStorage`の`keptHome`）、部屋の保存にも入れない。読んだバイトのSHA-256が識別子と違えば取り込まない。読めなかったモデルは30秒（`BUNDLED_MODEL_RETRY_MS`）たってから読み直す。見本の部屋のコマ（魔法使い・ドラゴンなど）がこれで描かれる（`application/tabletop/tabletop-default-setup`）
-- **地形のモデル** — 自然・家具と扉・村と砦・町のモデル（`assets/models/nature`・`props`・`settlement`・`town`）は、マップエディターとマップ生成が使うときに部屋のモデルへ読み込む（`BundledModelIntakeService`、`application/tabletop/bundled-model-intake.service`）。読み込んだあとは、ほかのモデルと同じく交換し、保存する。`BUNDLED_MAP_MODELS`は名前ごとに、いま同梱しているファイルのハッシュと、前に同梱していたファイルのハッシュを並べて持つ。前に同梱していたファイルを持つ保存済みの部屋でも、そのモデルを同梱物と見分ける（`isBundledMapModel`）
+- **地形のモデル** — 自然・家具と扉・村と砦・町・戦場のモデル（`assets/models/nature`・`props`・`settlement`・`town`・`battlefield`）は、マップエディターとマップ生成が使うときに部屋のモデルへ読み込む（`BundledModelIntakeService`、`application/tabletop/bundled-model-intake.service`）。読み込んだあとは、ほかのモデルと同じく交換し、保存する。`BUNDLED_MAP_MODELS`は名前ごとに、いま同梱しているファイルのハッシュと、前に同梱していたファイルのハッシュを並べて持つ。前に同梱していたファイルを持つ保存済みの部屋でも、そのモデルを同梱物と見分ける（`isBundledMapModel`）
 - **部屋から消せない** — 同梱のモデルは、コマ用も地形用もアプリのもので、部屋から削除できない（`isAppModel`、`application/file/asset-removal.service`）
 - **使う所** — マップ生成は、3Dモデルで置く設定のとき木・岩・家具・建物・村と砦の壁をモデルで描き（[マップ生成](map-generator.md#フィールド)）、マップエディターの[3Dオブジェクト塗り](map-editor.md#機能塗りマップエディター)が同梱の`PLACEABLE_MODELS`（`domain/tabletop/placeable-models`）と部屋のモデルを塗ったマスに並べる
 

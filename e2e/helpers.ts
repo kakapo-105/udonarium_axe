@@ -174,7 +174,7 @@ async function findSpotOnPiece(of: Locator, whole = false): Promise<{ x: number;
 
 /**
  * A point of the page where a press is handed to a piece of any kind drawn by the table, a card, a
- * die, a block of terrain: a point that no panel lies over and that the table's line of sight gives
+ * die, a block of terrain, a white board (known by the surface it holds): a point that no panel lies over and that the table's line of sight gives
  * to it rather than to something in front of it, looked for in the shapes the piece is picked by
  * and, for a block, which is picked by its own faces, all over the table on the screen, at whole
  * pixels, where the browser puts a click. Waits for
@@ -187,7 +187,9 @@ export async function spotOnShape(of: Locator): Promise<{ x: number; y: number }
       async () => {
         spot = await of.evaluate((element) => {
           const table = window.__axeTable;
-          const id = element.getAttribute('data-object-id');
+          const id =
+            element.getAttribute('data-object-id') ??
+            element.querySelector(':scope [data-surface]')?.getAttribute('data-surface');
           if (!table || !id) return null;
           const takesIt = (x: number, y: number) =>
             !!document.elementFromPoint(x, y)?.closest('#app-table-layer') && table.pressedAt(x, y) === id;
@@ -701,6 +703,7 @@ export async function waitMobileShell(page: Page): Promise<void> {
   keepLoadedParts(page);
   await page.goto('/', { timeout: APP_START_MS });
   await expect(page.locator('mobile-shell nav')).toBeVisible({ timeout: APP_START_MS });
+  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: APP_START_MS });
 }
 
 /** Opens the app on a phone, waits for the phone's shell and closes the panel the app opens with. */
@@ -717,7 +720,7 @@ export async function waitMobileReady(page: Page): Promise<void> {
  * `clockHeld`) the page draws only as the spec runs them on, so there is no frame to wait for and
  * nothing closes before the spec runs the clocks, and it goes on at once.
  */
-async function drawnSoFar(page: Page): Promise<void> {
+export async function drawnSoFar(page: Page): Promise<void> {
   if (clockHeld(page)) return;
   await page.evaluate(
     () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
@@ -831,19 +834,45 @@ const TOGGLES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Waits for the panel a locator finds, or the panel it lies in, to have flown in. A panel opens
- * from smaller and see-through, and while the page is busy it can stand at that start for a while
- * before it moves: its box holds for long enough to be taken as still, and a press there lands
- * where the panel no longer is by the time the button is let go.
+ * Waits for the panel a locator finds, or the panel it lies in, to have flown in and to stand where it
+ * stays. A panel opens from smaller and see-through, and while the page is busy it can stand at that
+ * start for a while before it moves: its box holds for long enough to be taken as still, and a press
+ * there lands where the panel no longer is by the time the button is let go. A panel left floating
+ * as another is docked at an edge goes along with the room the floating panels have, a frame after
+ * the docked one has its place, at once and without moving there: the panel is taken to stand where
+ * it stays once its box is the same two frames running. Where the page's clocks are held, no frame
+ * comes by itself, and the frames are run on from here instead (`stepClock`).
  */
 export async function panelAtRest(within: Locator) {
-  await within.evaluate((element) => {
+  const page = within.page();
+  const held = clockHeld(page);
+  await within.evaluate(async (element, held) => {
     const panel = element.closest('[data-testid="ui-panel"]') ?? element;
     const ending = panel
       .getAnimations({ subtree: true })
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
-    return Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
-  });
+    await Promise.all(ending.map((animation) => animation.finished.catch(() => undefined)));
+    if (held) return;
+    let before = '';
+    for (let frame = 0; frame < 60; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const box = panel.getBoundingClientRect();
+      const now = `${box.x},${box.y},${box.width},${box.height}`;
+      if (now === before) return;
+      before = now;
+    }
+  }, held);
+  if (!held) return;
+  let before = '';
+  for (let frame = 0; frame < 60; frame++) {
+    await stepClock(page);
+    const now = await within.evaluate((element) => {
+      const box = (element.closest('[data-testid="ui-panel"]') ?? element).getBoundingClientRect();
+      return `${box.x},${box.y},${box.width},${box.height}`;
+    });
+    if (now === before) return;
+    before = now;
+  }
 }
 
 /**
@@ -1207,7 +1236,9 @@ export async function markTarget(page: Page, identifier: string): Promise<void> 
 
 /**
  * Finds a point of a minigame's scene by the words the pointer shows over it, passing the mouse over a
- * grid of the part of the canvas given, as a share of its width and height, and gives where it is.
+ * grid of the part of the canvas given, as a share of its width and height, and gives where it is. The
+ * point is a whole pixel of the page: a right click tells the page where it is in whole pixels, so a
+ * point between two would be found on one thing and right clicked on the next where they meet.
  */
 export async function pointOnScene(
   page: Page,
@@ -1220,8 +1251,8 @@ export async function pointOnScene(
   const steps = 12;
   for (let row = 0; row <= steps; row++) {
     for (let column = 0; column <= steps; column++) {
-      const x = box.x + box.width * (within.x[0] + ((within.x[1] - within.x[0]) * column) / steps);
-      const y = box.y + box.height * (within.y[0] + ((within.y[1] - within.y[0]) * row) / steps);
+      const x = Math.round(box.x + box.width * (within.x[0] + ((within.x[1] - within.x[0]) * column) / steps));
+      const y = Math.round(box.y + box.height * (within.y[0] + ((within.y[1] - within.y[0]) * row) / steps));
       await page.mouse.move(x, y);
       const shown = await page.evaluate(
         () =>

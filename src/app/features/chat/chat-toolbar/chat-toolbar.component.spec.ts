@@ -25,7 +25,7 @@ describe('ChatToolbarComponent', () => {
   });
 
   function opened(rich: boolean): HTMLElement {
-    const field = { rich, activeMarks: signal(null).asReadonly() } as unknown as ChatTextField;
+    const field = { rich, text: () => '', activeMarks: signal(null).asReadonly() } as unknown as ChatTextField;
     const fixture = TestBed.createComponent(ChatToolbarComponent);
     fixture.componentRef.setInput('field', field);
     fixture.detectChanges();
@@ -69,6 +69,50 @@ describe('ChatToolbarComponent', () => {
 
       expect(box.value).toBe('|漢字《かんじ》');
       expect(document.activeElement).toBe(box);
+    } finally {
+      box.remove();
+    }
+  });
+
+  it('writes the bubble picked at the start of the line in place of any written in it, and takes them all off, keeping the same words picked', () => {
+    const box = document.createElement('textarea');
+    document.body.append(box);
+    try {
+      box.value = 'こん[吹き出し:赤]にちは';
+      box.setSelectionRange(1, 2);
+      const fixture = TestBed.createComponent(ChatToolbarComponent);
+      fixture.componentRef.setInput('field', new TextareaChatField(box));
+      let edited = 0;
+      fixture.componentInstance.edited.subscribe(() => edited++);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const press = (testId: string) => {
+        root.querySelector<HTMLButtonElement>('[data-testid="chat-toolbar-style"]')!.click();
+        fixture.detectChanges();
+        root.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click();
+        fixture.detectChanges();
+      };
+
+      const picked = () => box.value.slice(box.selectionStart, box.selectionEnd);
+
+      press('chat-toolbar-bubble-pink');
+      expect([box.value, picked(), edited]).toEqual(['[吹き出し:桃]こんにちは', 'ん', 1]);
+
+      press('chat-toolbar-bubble-ink-white');
+      expect([box.value, picked(), edited]).toEqual(['[吹き出し:桃/白]こんにちは', 'ん', 2]);
+
+      press('chat-toolbar-bubble-blue');
+      expect([box.value, picked(), edited]).toEqual(['[吹き出し:青/白]こんにちは', 'ん', 3]);
+
+      press('chat-toolbar-bubble-ink-clear');
+      expect([box.value, picked(), edited]).toEqual(['[吹き出し:青]こんにちは', 'ん', 4]);
+
+      press('chat-toolbar-bubble-clear');
+      expect([box.value, picked(), edited]).toEqual(['こんにちは', 'ん', 5]);
+
+      root.querySelector<HTMLButtonElement>('[data-testid="chat-toolbar-style"]')!.click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid^="chat-toolbar-bubble-ink-"]')).toBeNull();
     } finally {
       box.remove();
     }

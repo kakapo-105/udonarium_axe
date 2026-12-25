@@ -106,7 +106,7 @@ describe('buildReplayBoardScene()', () => {
         words: null,
         count: 0,
         openCells: [],
-        tiled: false,
+        tile: null,
         elevation: 0,
         view: 3,
         door: null,
@@ -394,11 +394,24 @@ describe('built from real pieces', () => {
 
       expect(pieceOf(wall)).toMatchObject({
         imageIdentifier: 'cobbles',
-        tiled: true,
+        tile: { wide: 1, high: 1 },
         elevation: 3,
         view: 3,
         door: null,
       });
+    });
+
+    it('reads how many cells a tile of a dungeon wall spans, a wall saved before it could say reading one', () => {
+      const wall = hungOnTable(Terrain.create('wall', 4, 1, 3, 'bricks', 'cobbles'));
+      wall.isTiledTexture = true;
+      wall.tileCellsWide = 2;
+      wall.tileCellsHigh = 3;
+      const plain = hungOnTable(Terrain.create('plain', 1, 1, 1, 'bricks', 'cobbles'));
+      plain.isTiledTexture = true;
+      (plain as unknown as { tileCellsWide: string }).tileCellsWide = '';
+
+      expect(pieceOf(wall).tile).toEqual({ wide: 2, high: 3 });
+      expect(pieceOf(plain).tile).toEqual({ wide: 1, high: 1 });
     });
 
     it('reads a door, how it opens and whether it stands open', () => {
@@ -446,6 +459,21 @@ describe('built from real pieces', () => {
       expect(drawnOn(table)).toEqual([waits.identifier]);
       expect(drawnOn(another)).toEqual([]);
       expect(drawnOn(table, 'concealed')).toEqual([]);
+    });
+
+    it('draws a real piece on a bench another table holds where the bench is set on every table', () => {
+      const waits = onTable(GameCharacter.create('guard', 1, 'img-guard'));
+      const another = keep(new GameTable('board-view-every'));
+      ObjectStore.instance.add(another, false);
+      const bench = keep(WhiteBoard.create('bench', 6, 1, 0.2));
+      bench.place = 'bench';
+      another.appendChild(bench);
+      waits.location = { name: 'table', x: 50, y: 50, bench: bench.identifier };
+      const drawn = () => buildReplayBoardScene(snapshotStore(waits), guest)!.pieces.map((one) => one.identifier);
+
+      expect(drawn()).toEqual([]);
+      bench.standsOnEveryTable = true;
+      expect(drawn()).toEqual([waits.identifier]);
     });
 
     it('leaves a real block of glass off the board a guest sees, and draws it for the game master', () => {

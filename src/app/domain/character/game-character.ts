@@ -2,10 +2,14 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
-import { GameObject } from '@axe/core/sync/game-object';
+import { GameObject, type ObjectContext } from '@axe/core/sync/game-object';
 import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
+import {
+  isReadingRoom,
+  takePersistedIdentifierOut,
+  takeUpPersistedIdentifier,
+} from '@axe/core/sync/persisted-identifier';
 import { clamp } from '@axe/core/util/clamp';
 import { generateUuid } from '@axe/core/util/uuid';
 import { BuffManager } from '@axe/domain/character/buff-manager';
@@ -27,7 +31,7 @@ import {
 import { knowsOfOutOfSight, waitsOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { mySightSeat } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
-import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
+import { inPartOrder, isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 import { moveToBottommost, moveToTopmost } from '@axe/domain/tabletop/tabletop-object-util';
 import {
@@ -87,6 +91,43 @@ function standOnBody(part: GameCharacter, body: GameCharacter): void {
   part.location.y = body.location.y + offset;
 }
 
+/** How far apart two middles may be, in table pixels, for one piece to be taken as standing on another. */
+const STOOD_ON_PX = 1;
+
+/**
+ * Binds the parts and the riders that a room saved before pieces kept their identifiers brings to what
+ * they were saved on. Each names its body or its mount by an identifier nothing goes by any more, but
+ * stands where that stands, middle on middle, in the same place: the piece found there that may be a
+ * body, or that is a mount, is taken for it. Where several might be the body, one neither held on to nor a
+ * mount comes first, as a held piece and a ridden mount stand there too. One that stands on none is left
+ * as it is.
+ */
+export function bindToWhatIsStoodOn(): void {
+  const pieces = ObjectStore.instance.getObjects(GameCharacter);
+  const cellPx = viewedCellPx();
+  const middle = (piece: GameCharacter, along: 'x' | 'y') => piece.location[along] + middleOffsetPx(piece, cellPx);
+  const isPart = (piece: GameCharacter) =>
+    isPartOf({ id: piece.identifier, ridingOn: piece.ridingOn, rideSeat: piece.rideSeat });
+  const bodiesFirst = [...pieces].sort((a, b) => bodyRank(a) - bodyRank(b));
+  for (const piece of pieces) {
+    if (piece.ridingOn === '' || ObjectStore.instance.get(piece.ridingOn)) continue;
+    const under = bodiesFirst.find(
+      (one) =>
+        one !== piece &&
+        (isPart(piece) ? !isPart(one) : one.mountable === '1') &&
+        one.location.name === piece.location.name &&
+        Math.abs(middle(one, 'x') - middle(piece, 'x')) <= STOOD_ON_PX &&
+        Math.abs(middle(one, 'y') - middle(piece, 'y')) <= STOOD_ON_PX
+    );
+    if (under) piece.ridingOn = under.identifier;
+  }
+}
+
+/** How late a piece is taken for the body of a part standing on it, among others standing there. */
+function bodyRank(piece: GameCharacter): number {
+  return (piece.grabbedBy !== '' ? 2 : 0) + (piece.mountable === '1' ? 1 : 0);
+}
+
 /** The name of the sheet section that holds where a character's portrait stands. */
 export const PORTRAIT_POSITION_SECTION = '立ち絵位置';
 /** The name of the sheet section that holds which of a character's pictures its piece shows. */
@@ -141,6 +182,12 @@ export class GameCharacter extends OwnedTabletopObject {
    */
   @SyncVar() handHeld: string = '';
   /**
+   * `1` while the piece takes no aim from anybody, as one kept for notes or for counting resources:
+   * no line aimed at targets reaches it and nothing marks it as aimed at; empty otherwise, as on a
+   * piece saved before there was the setting.
+   */
+  @SyncVar() untargetable: string = '';
+  /**
    * The mark the scenes and an adventure name the piece by, given it as one of them first takes it
    * down; empty before that. It goes with the piece through a save, as its identifier does not, and no
    * copy of the piece has it.
@@ -182,6 +229,8 @@ export class GameCharacter extends OwnedTabletopObject {
    * turn of its own, empty where they act in the body's.
    */
   @SyncVar() partTurns: string = '';
+  /** For a part, its place among the parts of its body as they are listed, the lowest first; 0 where nobody set one. */
+  @SyncVar() partOrder: number = 0;
   /**
    * For a part, where its own picture is laid over its body's, as `partLayerOf` reads it: empty for
    * none. The body is drawn with the picture of each of its parts laid over its own, but a lost one.
@@ -415,13 +464,14 @@ export class GameCharacter extends OwnedTabletopObject {
   private _targeted: boolean = false;
   /**
    * Whether this piece is ticked as a target in the remote controller. Kept in this browser alone
-   * and never synced.
+   * and never synced. A piece that takes no aim (see {@link isUntargetable}) is never one, and is
+   * not made one.
    */
   get targeted(): boolean {
-    return this._targeted;
+    return this._targeted && !this.isUntargetable;
   }
   set targeted(flag: boolean) {
-    this._targeted = flag;
+    this._targeted = flag && !this.isUntargetable;
   }
 
   private _selectedPortraitIndex: number = 0;
@@ -572,12 +622,17 @@ export class GameCharacter extends OwnedTabletopObject {
   partsAlong(): GameCharacter[] {
     if (this.isWrittenAsPart) return [];
     const here = this.location.name;
-    return ObjectStore.instance
-      .getObjects(GameCharacter)
-      .filter(
-        (piece) =>
-          piece !== this && piece.ridingOn === this.identifier && piece.isWrittenAsPart && piece.location.name === here
-      );
+    return inPartOrder(
+      ObjectStore.instance
+        .getObjects(GameCharacter)
+        .filter(
+          (piece) =>
+            piece !== this &&
+            piece.ridingOn === this.identifier &&
+            piece.isWrittenAsPart &&
+            piece.location.name === here
+        )
+    );
   }
 
   /**
@@ -612,28 +667,53 @@ export class GameCharacter extends OwnedTabletopObject {
     return this.handHeld === '1';
   }
 
-  /**
-   * What a save writes of the piece. One holding a hand writes its identifier too, which the cards in
-   * its hand name it by, so that the room read back finds the hand still held by it.
-   */
-  override toAttributes(): Attributes {
-    const attributes = super.toAttributes();
-    return this.holdsHand ? { ...attributes, identifier: this.identifier } : attributes;
+  /** Whether the piece takes no aim from anybody (see {@link untargetable}). */
+  get isUntargetable(): boolean {
+    return this.untargetable === '1';
   }
 
   /**
-   * Reads the piece back from a file. One saved holding a hand takes up the identifier written with
-   * it, as a room read back brings it, unless something here goes by it already or it was taken away
-   * here: then it is a piece of its own, a copy or one brought in again beside itself, and holds no
-   * hand. The identifier of a piece that holds none is not read. Nor does a piece keep the mark scenes
-   * name one by where another here has it, as the one it is a copy of does.
+   * Keeps the piece from every aim, or lets it be aimed at again. Keeping it so takes off the aim this
+   * browser had on it, as one who sets it in another does (see {@link apply}), so letting it be aimed
+   * at again brings no aim back.
+   */
+  setUntargetable(on: boolean): void {
+    if (on) this._targeted = false;
+    this.untargetable = on ? '1' : '';
+  }
+
+  /**
+   * Applies a synced update. One that keeps the piece from every aim takes off the aim this browser
+   * had on it, as {@link setUntargetable} does where it is set.
+   */
+  override apply(context: ObjectContext) {
+    super.apply(context);
+    if (this.isUntargetable) this._targeted = false;
+  }
+
+  /**
+   * What a save writes of the piece, its identifier among it: what is bound to the piece names it by
+   * that, its parts, who rides it, whom it holds on to, the ranges and lights that follow it and the
+   * cards in its hand, and finds it again by that once the room is read back.
+   */
+  override toAttributes(): Attributes {
+    return { ...super.toAttributes(), identifier: this.identifier };
+  }
+
+  /**
+   * Reads the piece back from a file. In a room read back it takes up the identifier written with it.
+   * Brought into a room in play on its own, only one saved holding a hand does, unless something here
+   * goes by it already or it was taken away here: then it is a piece of its own, a copy or one brought
+   * in again beside itself, and holds no hand. Any other brought in so is a piece of its own. Nor does
+   * a piece keep the mark scenes name one by where another here has it, as the one it is a copy of does.
    */
   override parseAttributes(attributes: SavedAttributes): void {
     super.parseAttributes(attributes);
     const persisted = takePersistedIdentifierOut(this.attributes);
     if (this.sceneKey && isSceneKeyTaken(this.sceneKey)) this.attributes['sceneKey'] = '';
-    if (!this.holdsHand) return;
-    if (!takeUpPersistedIdentifier(this, persisted, { whenTaken: 'copy' })) this.attributes['handHeld'] = '';
+    if (!this.holdsHand && !isReadingRoom()) return;
+    const taken = takeUpPersistedIdentifier(this, persisted, { whenTaken: 'copy' });
+    if (!taken && this.holdsHand) this.attributes['handHeld'] = '';
   }
 
   /** Takes the piece out of the room, and its parts that stood where it stood with it. */

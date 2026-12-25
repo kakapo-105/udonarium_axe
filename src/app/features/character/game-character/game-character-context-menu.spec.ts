@@ -15,6 +15,7 @@ import { encodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
+  buildCharacterFaceMenu,
   buildGameCharacterContextMenu,
   buildGameCharacterContextMenuModel,
   buildUnviewableCharacterContextMenu,
@@ -39,6 +40,7 @@ interface MutableChar {
   isNpc: boolean;
   isLock: boolean;
   targeted: boolean;
+  isUntargetable: boolean;
   setLocation: ReturnType<typeof vi.fn>;
   clone: ReturnType<typeof vi.fn>;
 }
@@ -60,6 +62,7 @@ function makeChar(overrides: Partial<MutableChar> = {}): MutableChar {
     isNpc: false,
     isLock: false,
     targeted: false,
+    isUntargetable: false,
     setLocation: vi.fn(),
     clone: vi.fn(() => ({ location: { x: 0, y: 0 }, update: vi.fn() })),
     ...overrides,
@@ -361,6 +364,20 @@ describe('buildGameCharacterContextMenu()', () => {
       expect(names(plain)).toContain('ターゲット');
       plain.find((action) => action.name === 'ターゲット')!.action!();
       expect(onToggleTarget).toHaveBeenCalled();
+    });
+
+    it('lists aiming at a piece kept from every aim as a row that cannot be pressed, telling why', () => {
+      const onToggleTarget = vi.fn();
+      const menu = buildGameCharacterContextMenu(
+        makeChar({ isUntargetable: true }) as unknown as GameCharacter,
+        50,
+        makeService(),
+        { ...callbacks(), onToggleTarget },
+        t
+      );
+
+      const row = menu.find((action) => action.name.startsWith('ターゲット'))!;
+      expect(row).toEqual({ name: 'ターゲット（ターゲットに取られない設定）', enabled: false });
     });
 
     it('offers to stop aiming at everything only while something is aimed at', () => {
@@ -690,6 +707,38 @@ describe('buildGameCharacterContextMenu()', () => {
     expect(names(groupOf(watching, '表示と扱い'))).toContain('☑ 手番をもたない');
   });
 
+  it('ticks keeping the piece from every aim, and turns it over through the menu’s caller', () => {
+    const onSetUntargetable = vi.fn();
+    const taking = buildGameCharacterContextMenu(
+      makeChar() as unknown as GameCharacter,
+      50,
+      makeService(),
+      { ...callbacks(), onSetUntargetable },
+      t
+    );
+    const off = groupOf(taking, '表示と扱い').find((m) => m.name === '☐ ターゲットに取られない')!;
+    off.action!();
+
+    const kept = buildGameCharacterContextMenu(
+      makeChar({ isUntargetable: true }) as unknown as GameCharacter,
+      50,
+      makeService(),
+      { ...callbacks(), onSetUntargetable },
+      t
+    );
+    groupOf(kept, '表示と扱い').find((m) => m.name === '☑ ターゲットに取られない')!.action!();
+
+    expect(onSetUntargetable.mock.calls).toEqual([[true], [false]]);
+    const without = buildGameCharacterContextMenu(
+      makeChar() as unknown as GameCharacter,
+      50,
+      makeService(),
+      callbacks(),
+      t
+    );
+    expect(names(groupOf(without, '表示と扱い'))).not.toContain('☐ ターゲットに取られない');
+  });
+
   it('ticks the item by whether it may speak', () => {
     const talking = buildGameCharacterContextMenu(
       makeChar({ nonTalkFlag: false }) as unknown as GameCharacter,
@@ -963,6 +1012,19 @@ describe('the menu of a piece the reader may not view', () => {
     expect(aimed.map((entry) => entry.name)).toEqual(['✔ ' + t('feature.character.contextMenu.target')]);
   });
 
+  it('lists aiming at one kept from every aim as a row that cannot be pressed, telling why', () => {
+    const char = { targeted: false, isUntargetable: true } as GameCharacter;
+
+    const aiming = buildUnviewableCharacterContextMenu(char, { onToggleTarget: vi.fn() }, t);
+
+    expect(aiming).toEqual([
+      {
+        name: t('feature.character.contextMenu.target') + t('feature.character.contextMenu.targetRefused'),
+        enabled: false,
+      },
+    ]);
+  });
+
   it('offers the entries for its switches after aiming, which anybody may press', () => {
     const char = { targeted: false } as GameCharacter;
     const press = { name: 'スイッチを押す', action: vi.fn() };
@@ -972,5 +1034,58 @@ describe('the menu of a piece the reader may not view', () => {
     expect(model.actions.at(-1)).toBe(press);
     expect(model.actions.at(-2)!.type).toBe(ContextMenuType.SEPARATOR);
     expect(model.radialGroups.flatMap((group) => group.actions)).toContain(press);
+  });
+});
+
+describe('what a piece’s face off the table offers of its menu', () => {
+  const word = (key: string) => t(`feature.character.contextMenu.${key}`);
+  const char = { targeted: false } as GameCharacter;
+  const named = (actions: readonly { name: string }[]) => actions.map((entry) => entry.name);
+
+  it('puts what the piece is in a fight first and what opens it after, each where its callback is given', () => {
+    const done: string[] = [];
+    const does = (what: string) => () => void done.push(what);
+    const state = { name: 'コマの状態', action: does('state') };
+
+    const menu = buildCharacterFaceMenu(
+      char,
+      {
+        onToggleTarget: does('target'),
+        onClearTargets: does('clearTargets'),
+        onShowBuffEdit: does('buff'),
+        onShowBattle: does('battle'),
+        onShowDetail: does('detail'),
+        onShowChatPalette: does('palette'),
+        onShowRemoteController: does('remote'),
+      },
+      t,
+      [state]
+    );
+    for (const entry of menu) entry.action?.();
+
+    expect(named(menu)).toEqual([
+      word('target'),
+      word('clearTargets'),
+      word('editBuff'),
+      word('battle'),
+      'コマの状態',
+      '',
+      word('showDetail'),
+      word('showChatPalette'),
+      word('showRemoteController'),
+    ]);
+    expect(menu[5].type).toBe(ContextMenuType.SEPARATOR);
+    expect(done).toEqual(['target', 'clearTargets', 'buff', 'state', 'detail', 'palette', 'remote']);
+    expect(named(menu[3].subActions ?? [])).toEqual([word('battleEffect')]);
+  });
+
+  it('leaves out what its callback is not given for, and the separator with a group left empty', () => {
+    expect(named(buildCharacterFaceMenu(char, { onToggleTarget: vi.fn(), onShowDetail: vi.fn() }, t))).toEqual([
+      word('target'),
+      '',
+      word('showDetail'),
+    ]);
+    expect(named(buildCharacterFaceMenu(char, { onToggleTarget: vi.fn() }, t))).toEqual([word('target')]);
+    expect(named(buildCharacterFaceMenu(char, { onShowDetail: vi.fn() }, t))).toEqual([word('showDetail')]);
   });
 });

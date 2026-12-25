@@ -3,6 +3,7 @@ import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.serv
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { LineAimService } from '@axe/application/chat/line-aim.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
+import type { SaidTrail } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { buildMacroMessage } from '@axe/domain/chat/character-macro';
@@ -42,6 +43,8 @@ export interface MacroSendOptions {
    * `ChatMessageService.asRulesWords`).
    */
   rulesWords?: boolean;
+  /** The switches that led to the line, where one has it said (see `ChatMessageService.alongTrail`). */
+  trail?: SaidTrail;
   /** A stamp to send under the line. */
   stamp?: OutgoingStamp;
   /** The number the reader picked to fill a `{目標値}` in the line with; absent to fill it with the one found. */
@@ -71,7 +74,8 @@ export class CharacterMacroService {
    *
    * References to the piece's data in the line are filled in, and a line aimed at targets goes to
    * the pieces its marks gather (see `LineAimService.aim`), the pieces given standing in for the
-   * marked ones. Answers null, sending nothing, when there is no tab to speak
+   * marked ones, after the line telling what a draw among them was made from and drew where it draws.
+   * Answers null, sending nothing, when there is no tab to speak
    * into, or where the reader may not say lines as whom it is said as (`ChatMessageService.maySendAs`).
    * A line that opens with a round command, `&T`, is said as the command, which moves the round, and
    * then as the rest (see `TurnChatCommandService.say`); the stamp and what the line answers and
@@ -94,7 +98,8 @@ export class CharacterMacroService {
   /** Says one line as a piece into a tab, as {@link send} tells. */
   private sayLine(character: GameCharacter, line: string, tab: ChatTab, options: MacroSendOptions): ChatMessage | null {
     const aim = this.lineAim.aim(line, character, options.targets);
-    const message = buildMacroMessage(character, line, aim.targets, aim.refusal);
+    const built = buildMacroMessage(character, line, aim.targets, aim.refusal);
+    const message = aim.drawn ? { ...built, text: `${aim.drawn}\n${built.text}` } : built;
     const bubbles = this.resolveBubblesOption(character, options);
 
     return this.chatMessageService.sendMessage(
@@ -158,7 +163,7 @@ export class CharacterMacroService {
    */
   async sendAsSelf(
     line: string,
-    options: Pick<MacroSendOptions, 'tab' | 'gameType' | 'mastersWords'> = {}
+    options: Pick<MacroSendOptions, 'tab' | 'gameType' | 'mastersWords' | 'trail'> = {}
   ): Promise<ChatMessage | null> {
     const tab = this.resolveTab(options.tab);
     const cursor = PeerCursor.myCursor;
@@ -182,7 +187,7 @@ export class CharacterMacroService {
     name: string,
     line: string,
     character: GameCharacter | null,
-    options: Pick<MacroSendOptions, 'tab' | 'gameType' | 'mastersWords'> = {}
+    options: Pick<MacroSendOptions, 'tab' | 'gameType' | 'mastersWords' | 'trail'> = {}
   ): Promise<ChatMessage | null> {
     const tab = this.resolveTab(options.tab);
     if (!tab) return null;
@@ -192,11 +197,13 @@ export class CharacterMacroService {
   }
 
   /**
-   * Sends at once through `send`, marked as a game master's words, and said as what the rules of play
-   * say, where the options say the line is.
+   * Sends at once through `send`, marked as a game master's words, said as what the rules of play say,
+   * and announced as a switch's doing, where the options say the line is.
    */
-  private markedAs<T>(options: Pick<MacroSendOptions, 'mastersWords' | 'rulesWords'>, send: () => T): T {
-    const marked = options.mastersWords ? () => this.chatMessageService.asMastersWords(send) : send;
+  private markedAs<T>(options: Pick<MacroSendOptions, 'mastersWords' | 'rulesWords' | 'trail'>, send: () => T): T {
+    const { trail } = options;
+    const led = trail ? () => this.chatMessageService.alongTrail(trail, send) : send;
+    const marked = options.mastersWords ? () => this.chatMessageService.asMastersWords(led) : led;
     return options.rulesWords ? this.chatMessageService.asRulesWords(marked) : marked();
   }
 

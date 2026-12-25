@@ -130,15 +130,6 @@
   }
 }
 
-/* A standalone item of the rotating menu also lays the hover colour over its backing, as the ordinary menu does. */
-button.rotating-menu-item:hover:not(:disabled) {
-  background: var(--ui-menu-bg);
-  box-shadow:
-    inset 0 0 0 9999px var(--ui-menu-hover),
-    var(--ui-shadow-lg);
-  color: var(--ui-accent);
-}
-
 /* A parent item of the rotating menu takes the same doughnut sector for its drawn shape and its click area. */
 button.radial-menu-sector {
   cursor: pointer;
@@ -273,6 +264,15 @@ body {
    that takes it. */
 @utility table-bottom-* {
   bottom: calc(max(var(--axe-table-bottom, 0px), var(--axe-chat-lift, 0px)) + --spacing(--value(integer)));
+}
+
+/* Keeps a box stood with table-bottom-* below the top of the table's part of the screen: with table-most-28 it is no
+   taller than there is room for over table-bottom-28, but for a little at the top. What it holds has to shrink. */
+@utility table-most-* {
+  max-height: calc(
+    100dvh - var(--axe-table-top, 0px) - max(var(--axe-table-bottom, 0px), var(--axe-chat-lift, 0px)) -
+      --spacing(--value(integer)) - --spacing(2)
+  );
 }
 
 /* The same as table-bottom-*, but a step up from a band of the fight standing at the foot of the table, which says
@@ -518,16 +518,6 @@ body {
 
 .sk-cube-grid .sk-cube9 {
   animation-delay: 0.2s;
-}
-
-@keyframes anime1 {
-  0% {
-    transform: rotateZ(0deg);
-  }
-
-  100% {
-    transform: rotateZ(180deg);
-  }
 }
 
 @keyframes sk-cubeGridScaleDelay {

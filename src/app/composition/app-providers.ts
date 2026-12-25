@@ -1,4 +1,3 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
 import {
   EnvironmentProviders,
   inject,
@@ -18,6 +17,7 @@ import { BEFORE_RELOAD_PROVIDER } from '@axe/composition/before-reload.provider'
 import { BOARD_SWITCH_MENU_PROVIDER } from '@axe/composition/board-switch-menu.provider';
 import { CLASS_SINGLETON_PROVIDERS } from '@axe/composition/class-provider';
 import { OVERLAY_PROVIDERS } from '@axe/composition/overlay-providers';
+import { SELECTION_MENU_GROUPS_PROVIDER } from '@axe/composition/selection-menu-groups.provider';
 import { provideTransloco } from '@jsverse/transloco';
 
 /**
@@ -28,7 +28,6 @@ import { provideTransloco } from '@jsverse/transloco';
  */
 export const APP_PROVIDERS: (Provider | EnvironmentProviders)[] = [
   provideZonelessChangeDetection(),
-  provideHttpClient(withXhr()),
   provideTransloco({ config: transLocoConfig, loader: TranslocoHttpLoader }),
   ...CLASS_SINGLETON_PROVIDERS,
   ...OVERLAY_PROVIDERS,
@@ -36,6 +35,7 @@ export const APP_PROVIDERS: (Provider | EnvironmentProviders)[] = [
   BEFORE_BOARD_MODE_PROVIDER,
   BEFORE_RELOAD_PROVIDER,
   BOARD_SWITCH_MENU_PROVIDER,
+  SELECTION_MENU_GROUPS_PROVIDER,
   PanelService,
 ];
 

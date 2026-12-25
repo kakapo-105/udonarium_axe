@@ -1,6 +1,7 @@
 import { computed, DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureClockService } from '@axe/application/adventure/adventure-clock.service';
+import { AdventureDeedsService } from '@axe/application/adventure/adventure-deeds.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureFoeLookService } from '@axe/application/adventure/adventure-foe-look.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
@@ -15,7 +16,6 @@ import { AdventureWardenService } from '@axe/application/adventure/adventure-war
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
 import { fightSidesOf } from '@axe/application/adventure/fight-sides';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { encodeI18nList } from '@axe/application/i18n/i18n-message';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
@@ -60,6 +60,7 @@ export class AdventureDeskService {
   private readonly store = inject(ObjectStore);
   private readonly boards = inject(AdventureBoardService);
   private readonly clock = inject(AdventureClockService);
+  private readonly deeds = inject(AdventureDeedsService);
   private readonly chat = inject(ChatMessageService);
   private readonly seat = inject(AdventureSeatService);
   private readonly lookout = inject(AdventureLookoutService);
@@ -115,6 +116,10 @@ export class AdventureDeskService {
     effect(() => {
       if (this.seat.runs()) untracked(() => this.stir());
     });
+    effect(() => {
+      const marks = this.carriedMarks();
+      untracked(() => this.warden.holdCarried(marks));
+    });
     this.objectChange.objectChanged$.subscribe((event) => {
       if (LOOKED_FOR.includes(event.aliasName)) this.stir();
     }, destroyRef);
@@ -152,6 +157,19 @@ export class AdventureDeskService {
     if (party.length < 1) return;
     this.shownFloor = floor;
     this.focus.focusAround(party, PARTY_CELLS);
+  }
+
+  /** The marks of the pieces of the adventure the hands linked to the room are carrying, this seat's own among them. */
+  private carriedMarks(): Set<string> {
+    const marks = new Set<string>();
+    if (!this.run()) return marks;
+    this.objectChange.networkVersion();
+    this.objectChange.collectionOf(PeerCursor.aliasName)();
+    for (const cursor of PeerCursor.linkedCursors()) {
+      this.objectChange.versionOf(cursor.identifier)();
+      if (cursor.carrying) marks.add(cursor.carrying);
+    }
+    return marks;
   }
 
   private follow(run: DungeonRun | null): void {
@@ -194,19 +212,21 @@ export class AdventureDeskService {
     this.takeInPlayers(run);
     const board = this.boards.read(run);
     if (board) this.snares.mark(board);
-    if (board && !run.isLost) this.clock.walked(board);
+    if (board && !run.isLost && !this.deeds.isAsked(run)) this.clock.walked(board);
     if (run.isPaused || run.isLost) return;
-    if (readRunFight(run.fight)) {
-      if (this.turns.phase === 'idle') this.openRounds();
+    if (readRunFight(run.fight) || this.deeds.isAsked(run)) {
+      if (this.turns.phase === 'idle' && !this.deeds.isAsked(run)) this.openRounds();
       else void this.turn.play(run);
       return;
     }
     if (!board || this.fights.sendOn(run)) return;
-    const fallen = this.clock.fallen(board);
-    if (fallen.length > 0) this.chat.sendSystemNotice('adventure', encodeI18nList(fallen, '\n'));
+    this.fights.settleFled(run);
+    this.fights.settleWoken(board);
+    this.deeds.do(run, { is: 'fallen' });
+    if (this.deeds.isAsked(run)) return;
     const roused = this.lookout.noticing(board);
     if (roused.length > 0) this.fights.begin(run, roused);
-    else this.snares.look(board);
+    else this.deeds.do(run, { is: 'look' });
   }
 
   /**
@@ -220,7 +240,10 @@ export class AdventureDeskService {
     void this.patrol.round(run);
   }
 
-  /** Begins the rounds of a fight once the room has been told of it and seen who goes first, unless they have begun. */
+  /**
+   * Begins the rounds of a fight once the room has been told of it and seen who goes first, unless they have begun; or
+   * has those who may change places in the order do so first.
+   */
   private openRounds(): void {
     if (this.openingTimer !== null) return;
     this.openingTimer = setTimeout(() => {
@@ -228,7 +251,10 @@ export class AdventureDeskService {
       const watched = run ? this.fights.showOrder(run) : 0;
       this.openingTimer = setTimeout(() => {
         this.openingTimer = null;
-        if (this.runToOpen()) this.fights.startRounds();
+        const run = this.runToOpen();
+        if (!run) return;
+        if (readRunFight(run.fight)?.swaps) void this.turn.play(run);
+        else this.fights.startRounds();
       }, watched);
     }, FIGHT_TOLD_MS);
   }

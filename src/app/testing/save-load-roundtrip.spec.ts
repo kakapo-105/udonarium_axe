@@ -348,7 +348,7 @@ describe('save and load round trip', () => {
       serializer.parseXml(`<room>${inner}</room>`);
     }
 
-    it('writes its identifier with its fields, which a piece holding none leaves out', () => {
+    it('writes its identifier with its fields, as a piece holding none does', () => {
       const held = holding('piece-held');
       const bare = new GameCharacter('piece-bare');
       bare.initialize();
@@ -356,7 +356,7 @@ describe('save and load round trip', () => {
       card.toHand(characterHolderOf(held.identifier));
 
       expect(held.toAttributes()).toMatchObject({ handHeld: '1', identifier: 'piece-held' });
-      expect('identifier' in bare.toAttributes()).toBe(false);
+      expect(bare.toAttributes()['identifier']).toBe('piece-bare');
       expect(serializer.toXml(card)).toContain('location.name="hand:@piece-held"');
     });
 
@@ -401,7 +401,7 @@ describe('save and load round trip', () => {
       copy.initialize();
 
       expect([copy.identifier, copy.holdsHand]).toEqual([fresh, false]);
-      expect('identifier' in copy.toAttributes()).toBe(false);
+      expect(copy.toAttributes()['identifier']).toBe(fresh);
       expect(original.holdsHand).toBe(true);
     });
 
@@ -428,7 +428,7 @@ describe('save and load round trip', () => {
       const stray = serializer.parseXml('<character identifier="piece-stray"></character>') as GameCharacter;
 
       expect([old.holdsHand, stray.holdsHand, stray.identifier === 'piece-stray']).toEqual([false, false, false]);
-      expect('identifier' in stray.toAttributes()).toBe(false);
+      expect(stray.toAttributes()['identifier']).toBe(stray.identifier);
     });
 
     it('reads holding none from an older peer that sends the piece without the mark', () => {
@@ -439,6 +439,49 @@ describe('save and load round trip', () => {
       piece.apply({ ...context, syncData: { ...context.syncData, attributes: withoutMark } });
 
       expect(piece.holdsHand).toBe(false);
+    });
+  });
+
+  describe('a character kept from every aim', () => {
+    it('is still kept so once the room is saved and read back, and one not kept so still is not', () => {
+      const memo = GameCharacter.create('メモ', 1, '');
+      memo.setUntargetable(true);
+      const foe = GameCharacter.create('敵', 1, '');
+      const written = [memo, foe].map((piece) => piece.toAttributes()['untargetable']);
+      expect(written).toEqual(['1', '']);
+
+      const back = written.map(
+        (value) => serializer.parseXml(`<character untargetable="${value}"></character>`) as GameCharacter
+      );
+
+      expect(back.map((piece) => piece.isUntargetable)).toEqual([true, false]);
+    });
+
+    it('reads a piece saved before there was the setting as taking aims', () => {
+      const old = serializer.parseXml('<character isNpc="true"></character>') as GameCharacter;
+
+      expect([old.untargetable, old.isUntargetable]).toEqual(['', false]);
+      old.targeted = true;
+      expect(old.targeted).toBe(true);
+    });
+
+    it('writes the setting empty for a piece never kept so, as one more attribute an older version passes over', () => {
+      const piece = GameCharacter.create('コマ', 1, '');
+
+      expect(piece.toAttributes()['untargetable']).toBe('');
+    });
+
+    it('reads taking aims from an older peer that sends the piece without the setting, or with it empty', () => {
+      const piece = GameCharacter.create('コマ', 1, '');
+      piece.setUntargetable(true);
+      const context = piece.toContext();
+      const { untargetable: _left, ...without } = context.syncData['attributes'] as Record<string, unknown>;
+
+      piece.apply({ ...context, syncData: { ...context.syncData, attributes: without } });
+      expect(piece.isUntargetable).toBe(false);
+
+      piece.apply({ ...context, syncData: { ...context.syncData, attributes: { ...without, untargetable: '' } } });
+      expect(piece.isUntargetable).toBe(false);
     });
   });
 

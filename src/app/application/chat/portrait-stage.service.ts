@@ -1,7 +1,9 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
+import { readsLinesIn } from '@axe/application/chat/readable-message';
 import { SPEECH_BUBBLE_WAIT_MS } from '@axe/application/chat/speech-bubble.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -62,6 +64,7 @@ export class PortraitStageService {
   private readonly objectStore = inject(ObjectStore);
   private readonly clock = inject(ChatClockService);
   private readonly balloonShapes = inject(BalloonShapeService);
+  private readonly read = readsLinesIn(inject(TRANSLATE_FN));
 
   private readonly stood = signal<ReadonlyMap<object, StagedPortraits>>(new Map());
   /** The tab each chat floating on the page shows the portraits of over its own head, by the chat. */
@@ -193,7 +196,7 @@ export class PortraitStageService {
     const tab = this.objectStore.get<ChatTab>(message.tabIdentifier);
     if (!(tab instanceof ChatTab)) return null;
     const rollSource = message.isDicebot ? tab.findRollSource(message) : null;
-    return stagedLineOf(message, rollSource, this.balloonShapes.followsNow());
+    return stagedLineOf(message, rollSource, this.read, this.balloonShapes.followsNow());
   }
 
   private lineKeyOf(message: ChatMessage): string {
@@ -234,7 +237,7 @@ export class PortraitStageService {
     this.write(at, balloon);
   }
 
-  /** Looks again at a shown line that changed: takes its balloon down or shows its new words. */
+  /** Looks again at a shown line that changed: takes its balloon down or shows its new words and look. */
   private recheck(messageIdentifier: string): void {
     for (const [at, shown] of this.shown) {
       if (shown.messageIdentifier !== messageIdentifier) continue;
@@ -251,7 +254,9 @@ export class PortraitStageService {
         line.shape === was.shape &&
         line.animation === was.animation &&
         line.portraitEmote === was.portraitEmote &&
-        line.emotionMark === was.emotionMark;
+        line.emotionMark === was.emotionMark &&
+        line.messBubbleLight === was.messBubbleLight &&
+        line.messBubbleDark === was.messBubbleDark;
       if (same) continue;
       const balloon = {
         ...was,
@@ -261,6 +266,8 @@ export class PortraitStageService {
         animation: line.animation,
         portraitEmote: line.portraitEmote,
         emotionMark: line.emotionMark,
+        messBubbleLight: line.messBubbleLight,
+        messBubbleDark: line.messBubbleDark,
       };
       this.shown.set(at, { ...shown, balloon });
       this.write(at, balloon);

@@ -4,6 +4,7 @@ import { AutomationImage, AutomationImageService } from '@axe/application/automa
 import { AutomationPolicyService } from '@axe/application/automation/automation-policy.service';
 import { SheetReader } from '@axe/application/automation/sheet-reader';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import {
   piecePartReference,
   PiecePartsService,
@@ -96,6 +97,7 @@ export class PieceCommandService {
   private readonly serializer = inject(ObjectSerializer);
   private readonly images = inject(AutomationImageService);
   private readonly policy = inject(AutomationPolicyService);
+  private readonly join = inject(PartJoinService);
   private readonly parts = inject(PiecePartsService);
 
   /** Places bodies and standalone pieces in a row, then centres each part on its body. */
@@ -200,7 +202,7 @@ export class PieceCommandService {
         return character;
       });
       for (const [part, body] of bodies) {
-        if (this.parts.attach(pieces[part], pieces[body])) continue;
+        if (this.parts.canAttach(pieces[part], pieces[body]) && this.join.attach(pieces[part], pieces[body])) continue;
         for (const piece of pieces) if (this.store.get(piece.identifier)) piece.destroy();
         fail('INVALID_ARGUMENT', `Piece ${part + 1} could not be attached to body ${body + 1}.`);
       }
@@ -353,9 +355,9 @@ export class PieceCommandService {
       const previousBody = part.bodyAlong();
       if (previousBody) this.own(previousBody.identifier);
       if (!this.parts.canDetach(part)) fail('INVALID_ARGUMENT', 'This character is not attached as a part.');
-      if (!dryRun) this.parts.detach(part);
+      if (!dryRun) this.join.detach(part);
     } else {
-      const linked = dryRun ? this.parts.canAttach(part, body) : this.parts.attach(part, body);
+      const linked = this.parts.canAttach(part, body) && (dryRun || this.join.attach(part, body));
       if (!linked) {
         fail(
           'INVALID_ARGUMENT',

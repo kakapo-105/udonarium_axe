@@ -182,10 +182,13 @@ test.describe('the table on the room server', () => {
 
     const tableMenu = await openTableContextMenu(gm.page);
     await (await revealMenuEntry(gm.page, tableMenu, 'トランプの山札を作成')).click();
-    await sendMenuEvent(gm.page.locator('card-stack').first());
-    await (await revealMenuEntry(gm.page, gm.page.locator('context-menu'), '全員に配り切る', true)).click();
+    // A deal goes to whoever the GM's page knows to be in the room, which hears of the player after the
+    // player's own page has gone in.
     await openPanel(gm.page, '全員の手札');
     const theirs = gm.page.getByTestId('hand-overview-section').filter({ hasText: 'PLさん' });
+    await expect(theirs).toHaveCount(1, { timeout: 20_000 });
+    await sendMenuEvent(gm.page.locator('card-stack').first());
+    await (await revealMenuEntry(gm.page, gm.page.locator('context-menu'), '全員に配り切る', true)).click();
     await expect.poll(() => theirs.getByTestId('hand-overview-card').count(), { timeout: 15_000 }).toBeGreaterThan(20);
     const held = await theirs.getByTestId('hand-overview-card').count();
     await pl.context.close();
@@ -243,14 +246,15 @@ test.describe('the table on the room server', () => {
     await terrainMenu('固定する');
     await terrainMenu('地形全体にスイッチを設定');
     const editor = gm.page.getByTestId('board-switch-editor');
-    await editor.getByTestId('board-switch-label').fill('召喚の箱');
     await editor.getByTestId('switch-action-add').click();
     await editor.getByTestId('switch-action-add-reveal').click();
     await editor.getByTestId('switch-action-target').selectOption(hidden);
     await editor.getByTestId('switch-action-copy').check();
     await editor.getByTestId('switch-action-copy-count').fill('2');
     await editor.getByTestId('switch-action-copy-count').dispatchEvent('change');
-    await expect(pl.page.locator('[data-switch-host]')).toHaveCount(1, { timeout: 15_000 });
+    await editor.getByTestId('board-switch-label').fill('召喚の箱');
+    await expect(pl.page.getByTestId('terrain-switch-label')).toContainText('召喚の箱', { timeout: 15_000 });
+    await expect(pl.page.locator('[data-switch-host]')).toHaveCount(1);
 
     const host = pl.page.locator('[data-switch-host]');
     await expect(async () => {

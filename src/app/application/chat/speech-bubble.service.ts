@@ -1,6 +1,8 @@
 import { computed, DestroyRef, inject, Injectable, type Signal, signal, type WritableSignal } from '@angular/core';
 import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
+import { readsLinesIn } from '@axe/application/chat/readable-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -30,6 +32,10 @@ export interface SpeechBubble extends SpeechBubbleContent {
   readonly messageIdentifier: string;
   /** The shape it is drawn in, as the line asks or as its words are said. */
   readonly shape: BalloonShape;
+  /** The bubble the line asked for on a light page, empty for the shape's own. */
+  readonly messBubbleLight: string;
+  /** The bubble the line asked for on a dark page, empty for the shape's own. */
+  readonly messBubbleDark: string;
 }
 
 /**
@@ -65,6 +71,7 @@ export class SpeechBubbleService {
   private readonly objectStore = inject(ObjectStore);
   private readonly clock = inject(ChatClockService);
   private readonly balloonShapes = inject(BalloonShapeService);
+  private readonly read = readsLinesIn(inject(TRANSLATE_FN));
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly bubbles = new Map<string, WritableSignal<SpeechBubble | null>>();
@@ -172,7 +179,7 @@ export class SpeechBubbleService {
   }
 
   private shapeOf(message: ChatMessage): BalloonShape {
-    const text = `${message.text ?? ''}`;
+    const text = this.read(`${message.text ?? ''}`);
     const picked = vnEmoteOf(message.vnEmote, text).shape;
     return balloonShapeFor(picked, vnBodyOf(message.vnEmote, text), this.balloonShapes.followsNow());
   }
@@ -185,7 +192,7 @@ export class SpeechBubbleService {
     const message = this.objectStore.get<ChatMessage>(messageIdentifier);
     if (!(message instanceof ChatMessage) || !this.allowsNow()) return;
     const speaker = this.speakerOf(message);
-    const content = speaker ? speechBubbleContentOf(message) : null;
+    const content = speaker ? speechBubbleContentOf(message, this.read) : null;
     if (!speaker || !content) return;
     const left = speechBubbleDurationMs(content) - (this.clock.now() - message.timestamp);
     if (left <= 0) return;
@@ -203,7 +210,9 @@ export class SpeechBubbleService {
     }, left);
     this.shown.set(pieceIdentifier, { messageIdentifier, lineKey: this.lineKeyOf(message), key, timer });
     this.bubbleOf(pieceIdentifier);
-    this.bubbles.get(pieceIdentifier)?.set({ key, messageIdentifier, shape: this.shapeOf(message), ...content });
+    this.bubbles
+      .get(pieceIdentifier)
+      ?.set({ key, messageIdentifier, shape: this.shapeOf(message), ...bubblesOf(message), ...content });
   }
 
   /** Looks again at a shown line that changed: takes its bubble down or shows its new words. */
@@ -212,7 +221,8 @@ export class SpeechBubbleService {
       if (shown.messageIdentifier !== messageIdentifier) continue;
       const message = this.objectStore.get<ChatMessage>(messageIdentifier);
       const speaker = message instanceof ChatMessage ? this.speakerOf(message) : null;
-      const content = message && speaker?.identifier === pieceIdentifier ? speechBubbleContentOf(message) : null;
+      const content =
+        message && speaker?.identifier === pieceIdentifier ? speechBubbleContentOf(message, this.read) : null;
       if (!message || !content) {
         this.takeDown(pieceIdentifier);
         continue;
@@ -220,8 +230,16 @@ export class SpeechBubbleService {
       const bubble = this.bubbles.get(pieceIdentifier);
       const current = bubble?.();
       const shape = this.shapeOf(message);
-      if (current && (current.text !== content.text || current.stamp !== content.stamp || current.shape !== shape)) {
-        bubble?.set({ ...current, ...content, shape });
+      const bubbles = bubblesOf(message);
+      if (
+        current &&
+        (current.text !== content.text ||
+          current.stamp !== content.stamp ||
+          current.shape !== shape ||
+          current.messBubbleLight !== bubbles.messBubbleLight ||
+          current.messBubbleDark !== bubbles.messBubbleDark)
+      ) {
+        bubble?.set({ ...current, ...content, shape, ...bubbles });
       }
     }
   }
@@ -233,4 +251,9 @@ export class SpeechBubbleService {
     this.shown.delete(pieceIdentifier);
     this.bubbles.get(pieceIdentifier)?.set(null);
   }
+}
+
+/** The bubble a line asked for on each shade of page. */
+function bubblesOf(message: ChatMessage): Pick<SpeechBubble, 'messBubbleLight' | 'messBubbleDark'> {
+  return { messBubbleLight: `${message.messBubbleLight ?? ''}`, messBubbleDark: `${message.messBubbleDark ?? ''}` };
 }

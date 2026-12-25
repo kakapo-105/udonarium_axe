@@ -2,8 +2,10 @@ import { SurfaceDims, surfaceFrame, Vec3 } from '@axe/domain/tabletop/surface-sp
 import { isTableWall } from '@axe/domain/tabletop/table-walls';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain, TerrainImageSlot } from '@axe/domain/tabletop/terrain';
+import { terrainTileOf } from '@axe/domain/tabletop/terrain-tile';
 import { SHEET_LIFT_PX } from '@axe/domain/tabletop/world/block-faces';
-import type { TableWorldCap, TableWorldPoint, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
+import type { TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
+import type { TableWorldCap, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
 
 /** A corner of a beam, in its wall's own axes: along the wall, down it, and out from it, each 0 or 1. */
 type BeamCorner = readonly [0 | 1, 0 | 1, 0 | 1];
@@ -118,8 +120,8 @@ export function beamFacesOf(
       };
     };
     const highest = Math.max(corner([0, 0, 0]).z, corner([0, 1, 0]).z, corner([0, 0, 1]).z, corner([0, 1, 1]).z);
-    const tilePx = terrain.isTiledTexture ? gridSize : 0;
-    const look = { tilePx, glass: !terrain.hasFaceImage };
+    const tile = terrainTileOf(terrain, gridSize);
+    const look = { tilePx: tile?.acrossPx ?? 0, glass: !terrain.hasFaceImage };
     const picture = (slot: TerrainImageSlot, fallback: TerrainImageSlot) => {
       const identifier = terrain.faceImageIdentifier(slot) || terrain.faceImageIdentifier(fallback);
       return identifier ? pictureOf(identifier) : '';
@@ -138,7 +140,7 @@ export function beamFacesOf(
       const across = size[face.across];
       const down = size[face.down];
       const uvOf = (s: number, t: number): TableWorldPoint =>
-        tilePx > 0 ? { x: (s * across) / tilePx, y: 1 - (t * down) / tilePx } : { x: s, y: 1 - t };
+        tile ? { x: (s * across) / tile.acrossPx, y: 1 - (t * down) / tile.upPx } : { x: s, y: 1 - t };
       const laid = [
         { at: topLeft, uv: uvOf(0, 0) },
         { at: topRight, uv: uvOf(1, 0) },

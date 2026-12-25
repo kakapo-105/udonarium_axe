@@ -1,7 +1,6 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
-import { hexLayoutOf, isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { cellCentre, type MapGrid } from '@axe/domain/tabletop/map-grid';
+import { hexCellCenter, hexLayoutOf, isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 
 /** How near two cells' middles may lie to a point and still both be what it lies under, in cells. */
 const TIE = 1e-9;
@@ -49,11 +48,35 @@ export function cellOfLayoutPoint(point: LayoutPoint): { x: number; y: number } 
 }
 
 /**
+ * The cells a point of the board lies under, in cells from its top left: the one whose middle lies
+ * nearest, and where the point lies as near the middles of several, all of those, as four round a corner.
+ * Cells past the edge of the board are among them.
+ */
+export function cellsOver(gridType: GridType, x: number, y: number): { x: number; y: number }[] {
+  const near = cellOfLayoutPoint(layoutPointOf(gridType, x, y));
+  const hexes = isHexGrid(gridType) ? hexLayoutOf(1, isFlatTopGrid(gridType)) : null;
+  const farFrom = (column: number, row: number): number => {
+    const middle = hexes
+      ? hexCellCenter(column, row, hexes.colSpacing, hexes.rowSpacing, hexes.isFlatTop)
+      : { x: column + 0.5, y: row + 0.5 };
+    return Math.sqrt((middle.x - x) ** 2 + (middle.y - y) ** 2);
+  };
+  const around: { x: number; y: number; far: number }[] = [];
+  for (let row = near.y - 1; row <= near.y + 1; row++) {
+    for (let column = near.x - 1; column <= near.x + 1; column++) {
+      around.push({ x: column, y: row, far: farFrom(column, row) });
+    }
+  }
+  const nearest = Math.min(...around.map(({ far }) => far));
+  return around.filter(({ far }) => far <= nearest + TIE);
+}
+
+/**
  * How high the ground stands at a point of the board, in cells from its top left, with every cell
  * given a level of its own: the level of the cell whose middle lies nearest the point, and where the
- * point lies as near the middles of several, the highest of theirs. So on squares a sample on the line
- * between two cells stands as high as the higher of them, and ground sunk in some cells slopes down
- * inside those cells alone.
+ * point lies as near the middles of several, the highest of theirs (see {@link cellsOver}). So on
+ * squares a sample on the line between two cells stands as high as the higher of them, and ground sunk
+ * in some cells slopes down inside those cells alone.
  */
 export function levelUnder(
   gridType: GridType,
@@ -61,24 +84,5 @@ export function levelUnder(
   y: number,
   levelAt: (x: number, y: number) => number
 ): number {
-  const grid: MapGrid = { type: gridType, sizePx: 1 };
-  const near = cellOfLayoutPoint(layoutPointOf(gridType, x, y));
-  const distances = new Float64Array(9);
-  let nearest = Number.POSITIVE_INFINITY;
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const centre = cellCentre({ x: near.x + dx, y: near.y + dy }, grid);
-      const distance = Math.hypot(centre.x - x, centre.y - y);
-      distances[(dy + 1) * 3 + dx + 1] = distance;
-      nearest = Math.min(nearest, distance);
-    }
-  }
-  let level = Number.NEGATIVE_INFINITY;
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      if (distances[(dy + 1) * 3 + dx + 1] > nearest + TIE) continue;
-      level = Math.max(level, levelAt(near.x + dx, near.y + dy));
-    }
-  }
-  return level;
+  return Math.max(...cellsOver(gridType, x, y).map((cell) => levelAt(cell.x, cell.y)));
 }

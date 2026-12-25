@@ -94,7 +94,9 @@ Change the speaker's sheet values by name.
   table, \`tc\` every piece on the speaker's side, \`t[name]\` every piece in the party of that name:
   \`ta&祝福/命中+1/3\`, \`tc:HP+3\`, \`2d6 t[前衛]:範囲\`. A line takes one set only.
 - \`t:rand3\` in place of \`t:\` sends the line to 3 of the pieces drawn at random (\`t:rand\` one, \`ta:rand2\` two of the
-  table); \`t:rand3重複\` (or \`dup\`) draws from them all each time, so one piece may be drawn more than once.
+  table); \`t:rand3重複\` (or \`dup\`) draws from them all each time, so one piece may be drawn more than once. The
+  message then opens with a line telling what was drawn from and what was drawn, as \`choice\` tells it:
+  \`(rand2[A,B,C]) ＞ C,A\`.
 - \`{目標値}\` is replaced by the number the speaker is to beat, as the chat box fills it in: a result pinned in the tab
   or the latest rolled at the speaker's piece, or else the latest rolled at nobody or a number the game master gave.
 - \`{対象数}\` is replaced by how many targets the line goes to, the same in every result line of a \`t:\` or
@@ -104,6 +106,13 @@ Change the speaker's sheet values by name.
 - \`《name》\` fires an effect from the speaker at the targets: \`2d6+3 t:HP-10 《爆炎》\`.
 - \`《vs》\` with a damage line shows a battle cut-in of the attack.
 - A last word matching a cut-in's name shows it (if it may be started from chat); \`@name\` plays its sound only.
+
+## The bubble
+- \`[bubble:pink]\` (or \`[吹き出し:桃]\`) anywhere in a line colours the bubble it is shown in: in the log, over its
+  piece on the table, by its portrait and in the novel view. The colour is red, orange, yellow, green, cyan, blue,
+  purple, pink, gray, white or black, or \`#rgb\` / \`#rrggbb\`. It is taken out of the line said; the last one
+  written wins. A second colour after a slash writes the name, the time and the words in it: \`[bubble:#335/white]\`.
+  A line without it, spoken as a piece the seat may edit, takes that piece's chat_bubbles.
 
 ## Portraits and pictures
 - \`@2\` or \`@笑顔\` as the last word picks the portrait the line is spoken with, counted from 1 or by the name given

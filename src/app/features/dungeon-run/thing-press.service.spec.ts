@@ -4,6 +4,7 @@ import { AtHandService, SIGHT_MS } from '@axe/application/adventure/at-hand.serv
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ThingPressService } from '@axe/features/dungeon-run/thing-press.service';
@@ -145,12 +146,22 @@ describe('ThingPressService', () => {
     floor.run.snares = JSON.stringify([trap('t0', [1, 2, 7, 8]), trap('t1', [4]), trap('t2', [5], { known: false })]);
     await vi.advanceTimersByTimeAsync(SIGHT_MS);
     press(2, 1);
-    expect([ask.mock.calls, show.mock.calls]).toEqual([[['disarm', floor.piece('a').sceneKey, 't0']], []]);
+    expect([ask.mock.calls, show.mock.calls]).toEqual([[['disarm', floor.piece('a').sceneKey, 't0/cut']], []]);
     press(4, 0);
     expect([ask.mock.calls.length, show.mock.calls]).toEqual([1, [['近づくと罠を外せます']]]);
     press(5, 0);
     press(3, 0);
     expect([ask.mock.calls.length, show.mock.calls.length, leftToTable.length]).toEqual([1, 1, 2]);
+  });
+
+  it('never brings down a ceiling on purpose', async () => {
+    await about('a.....', '......');
+    const roof = { id: 't0', kind: 'roof', tier: 0, cells: [1], known: true };
+    floor.run.edition = '5.1';
+    floor.run.snares = JSON.stringify([roof]);
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    press(1, 0);
+    expect(ask.mock.calls.every(([, , what]) => what === 't0/cut')).toBe(true);
   });
 
   it('lights a keg foes stand by, but says whom of the party it would catch where it would', async () => {
@@ -182,6 +193,14 @@ describe('ThingPressService', () => {
     expect([ask.mock.calls, leftToTable]).toEqual([[], ['click']]);
   });
 
+  it('leaves to the table a press on filth, which nothing is done about', async () => {
+    await about('a.....');
+    floor.run.snares = JSON.stringify([{ id: 'filth', kind: 'filth', tier: 0, cells: [1], known: true }]);
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    press(1, 0);
+    expect([ask.mock.calls, show.mock.calls, leftToTable]).toEqual([[], [], ['click']]);
+  });
+
   it('leaves to the table a drag, a press on anything else, and one on what is open', async () => {
     await about('$a#.');
     press(0, 0, { movedPx: 40 });
@@ -211,6 +230,60 @@ describe('ThingPressService', () => {
     expect([over(0), over(3), over(4), over(0)]).toEqual(['pointer', '', '', 'pointer']);
     TestBed.resetTestingModule();
     expect(table.style.cursor).toBe('');
+  });
+
+  it('opens a shut door somebody stands by at a press on it, and points it out with a hand as the mouse is over it', async () => {
+    await about('a+..+');
+    const [near, far] = floor.doors;
+    const presses = TestBed.inject(ThingPressService);
+    const over = (across: number) => {
+      sent('pointermove', { ...middle(across, 0), pointerType: 'mouse' });
+      return [presses.pointedDoor(), table.style.cursor];
+    };
+    expect([over(1), over(4)]).toEqual([
+      [near, 'pointer'],
+      [null, ''],
+    ]);
+    over(1);
+    sent('pointermove', { ...middle(1, 0), pointerType: 'mouse', buttons: 1 });
+    expect(presses.pointedDoor()).toBeNull();
+    press(1, 0);
+    expect([near.isDoorOpen, far.isDoorOpen, leftToTable, ask.mock.calls]).toEqual([true, false, [], []]);
+    press(4, 0);
+    expect(leftToTable).toEqual(['click']);
+  });
+
+  it('says a shut door somebody stands by is locked, and of one a lever holds that a lever opens it', async () => {
+    await about('a+..!', '=....');
+    const [locked, barred] = floor.doors;
+    locked.isDoorLocked = true;
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    press(1, 0);
+    press(0, 1);
+    const lever = '鍵がかかっています。この階のどこかにあるレバーで開きます';
+    expect([locked.isDoorOpen, barred.isDoorOpen, show.mock.calls]).toEqual([
+      false,
+      false,
+      [['鍵がかかっていて開かない'], [lever]],
+    ]);
+  });
+
+  it('has a rogue pick the lock of a door it stands by at a press on it, whether or not a lever would open it', async () => {
+    await about('b=a+..!', '.......');
+    const [barred, locked] = floor.doors;
+    locked.isDoorLocked = true;
+    const rogue = floor.piece('a');
+    rogue.rulesKey = writeRulesKey({ edition: '5.2.1', role: 'rogue', level: 1 });
+    await vi.advanceTimersByTimeAsync(SIGHT_MS);
+    press(1, 0);
+    press(3, 0);
+    TestBed.inject(ThingPressService).openDoor(locked);
+    expect(ask.mock.calls).toEqual([
+      ['unlock', rogue.sceneKey, '1'],
+      ['unlock', rogue.sceneKey, '3'],
+      ['unlock', rogue.sceneKey, '3'],
+    ]);
+    expect([barred.isDoorOpen, locked.isDoorOpen, show.mock.calls, leftToTable]).toEqual([false, false, [], []]);
   });
 
   it('frames on the floor what is in reach', async () => {

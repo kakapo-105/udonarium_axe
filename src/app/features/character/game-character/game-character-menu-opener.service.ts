@@ -8,6 +8,7 @@ import {
   PieceQuickActionsPort,
   PieceQuickActionsService,
 } from '@axe/application/tabletop/piece-quick-actions.service';
+import type { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
 import { trackLazyLoad } from '@axe/core/util/lazy-loads';
@@ -107,17 +108,18 @@ export class GameCharacterMenuOpenerService implements PieceQuickActionsPort {
    * What a piece's detail may offer of its menu: nothing to a seat the menu does not open for, only
    * the aiming for a piece the reader may not view, only what reads it for one they may not handle
    * (`RolePermissionService.canHandle`), and otherwise the first things the menu lists, with the menu
-   * itself where the piece is drawn for it to open round. One waiting on a bench is aimed at by nobody.
+   * itself where the piece is drawn for it to open round. One waiting on a bench is aimed at by nobody,
+   * nor one kept from every aim (see `GameCharacter.isUntargetable`).
    */
   offered(char: GameCharacter): readonly PieceQuickAction[] {
     if (!this.rolePermission.canEditTabletop()) return [];
-    const waits = benchIdOf(char) !== '';
-    if (!this.disclosureService.canView(char)) return waits ? [] : ['target'];
+    const takesNoAim = benchIdOf(char) !== '' || char.isUntargetable;
+    if (!this.disclosureService.canView(char)) return takesNoAim ? [] : ['target'];
     const handled = this.rolePermission.canHandle(char);
     return PIECE_QUICK_ACTIONS.filter(
       (action) =>
         (action !== 'menu' || this.hosts.has(char.identifier)) &&
-        (action !== 'target' || !waits) &&
+        (action !== 'target' || !takesNoAim) &&
         (handled || READ_ONLY_QUICK_ACTIONS.includes(action))
     );
   }
@@ -126,6 +128,14 @@ export class GameCharacterMenuOpenerService implements PieceQuickActionsPort {
   run(char: GameCharacter, action: PieceQuickAction, at: PointerCoordinate): void {
     if (!this.offered(char).includes(action)) return;
     this.withMenu((menu) => menu.run(char, action, at));
+  }
+
+  /**
+   * Hands `take` what a character's face off the table offers of its menu for this seat, once the menu
+   * has come (see {@link GameCharacterMenuService.faceEntriesFor}).
+   */
+  withFaceEntries(char: GameCharacter, take: (entries: readonly ContextMenuAction[]) => void): void {
+    this.withMenu((menu) => take(menu.faceEntriesFor(char)));
   }
 
   /** Opens a character's menu at a position, as {@link GameCharacterMenuService.open} does. */

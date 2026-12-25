@@ -4,7 +4,7 @@ import { refusalOf } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { CastPlaceMakingService } from '@axe/application/tabletop/cast-place/cast-place-making.service';
-import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
@@ -101,7 +101,7 @@ describe('AgentPieceTools', () => {
   it('lists attached parts by name, moves them with the body and removes the whole group', async () => {
     const dragon = pieceAt('Dragon', 1, 1);
     const wing = pieceAt('Wing', 1, 1);
-    expect(TestBed.inject(PiecePartsService).attach(wing, dragon)).toBe(true);
+    expect(TestBed.inject(PartJoinService).attach(wing, dragon)).toBe(true);
     const read = TestBed.inject(AgentReadTools).handlers;
     expect(await read['list_pieces']({ name: 'Dragon' }, { signal })).toMatchObject([
       { parts: [{ identifier: wing.identifier, name: 'Wing' }] },

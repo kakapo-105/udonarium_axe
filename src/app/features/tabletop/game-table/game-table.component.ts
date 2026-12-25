@@ -26,7 +26,6 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { AmbienceService } from '@axe/application/tabletop/ambience.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
@@ -52,6 +51,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
+import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -66,7 +66,7 @@ import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
 import { SamplePiecesPreferenceService } from '@axe/application/ui/sample-pieces-preference.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
-import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
+import { DRIVEN_BY_AUTOMATION, StartupLoadingService } from '@axe/application/ui/startup-loading.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
@@ -125,7 +125,6 @@ import { TableGridCanvas } from '@axe/features/tabletop/game-table/table-grid-ca
 import { TableHintBandComponent } from '@axe/features/tabletop/game-table/table-hint-band/table-hint-band.component';
 import { TableMarqueeOverlayComponent } from '@axe/features/tabletop/game-table/table-marquee-overlay/table-marquee-overlay.component';
 import { TableMenu } from '@axe/features/tabletop/game-table/table-menu';
-import { installTableTestHooks } from '@axe/features/tabletop/game-table/table-test-hooks';
 import { TableViewMode } from '@axe/features/tabletop/game-table/table-view-mode';
 import { GameTableMaskComponent } from '@axe/features/tabletop/game-table-mask/game-table-mask.component';
 import { TableInterruptOverlayComponent } from '@axe/features/tabletop/interrupt-prompt/table-interrupt-overlay.component';
@@ -146,12 +145,12 @@ import { TableMoveRangeOverlayComponent } from '@axe/features/tabletop/table-mov
 import { TableTargetOverlayComponent } from '@axe/features/tabletop/table-target-overlay/table-target-overlay.component';
 import { TableTriggerOverlayComponent } from '@axe/features/tabletop/table-trigger-overlay/table-trigger-overlay.component';
 import { TableVisionOverlayComponent } from '@axe/features/tabletop/table-vision-overlay/table-vision-overlay.component';
-import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { TableZoneOverlayComponent } from '@axe/features/tabletop/table-zone-overlay/table-zone-overlay.component';
 import { TerrainComponent } from '@axe/features/tabletop/terrain/terrain.component';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
 import { TerrainBatchService } from '@axe/features/tabletop/terrain-batch/terrain-batch.service';
 import { TextNoteComponent } from '@axe/features/tabletop/text-note/text-note.component';
+import { fetchTextNoteMenuAhead } from '@axe/features/tabletop/text-note/text-note-menu-entry';
 import { TableVisionVolumeOverlayComponent } from '@axe/features/tabletop/vision-volume/table-vision-volume-overlay.component';
 import { WhiteBoardComponent } from '@axe/features/tabletop/white-board/white-board.component';
 import { BackdropDirective } from '@axe/ui/directives/backdrop.directive';
@@ -216,7 +215,6 @@ const GLIDE_DELAY_MS = 50;
     LightSourceComponent,
     TableAmbienceComponent,
     FloorPictureComponent,
-    TableWeatherOverlayComponent,
     TableForegroundOverlayComponent,
     ReloadNoticeDirective,
     SceneFadeOverlayComponent,
@@ -244,6 +242,7 @@ export class GameTableComponent {
   private readonly contextMenus = inject(ContextMenuService);
   private readonly tableHistory = inject(TableHistoryService);
   private readonly switchPresses = inject(SwitchPressService);
+  private readonly triggerFire = inject(TriggerFireService);
   /** The playing of replays, whose routes are drawn on the floor, and fetched, only while one is played on the table. */
   protected readonly replay = inject(ReplayStateService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
@@ -270,13 +269,7 @@ export class GameTableComponent {
   protected readonly laysForeground = computed(
     () => tableForegroundOf(this.tabletopService.currentTableFields()) !== null
   );
-  private readonly weatherAmbience = inject(AmbienceService);
   private readonly ambienceService = inject(TableAmbienceService);
-  /**
-   * Whether the table shown has weather over the whole map. The code that draws it, like the code
-   * that draws an area of ambience, is fetched the first time a table has one.
-   */
-  protected readonly hasWeather = computed(() => this.weatherAmbience.weather() !== null);
   private readonly terrainBatch = inject(TerrainBatchService);
   /** What hands the dice thrown on the table to its scene, which nothing else on the table asks for. */
   private readonly diceRender = inject(DiceRenderService);
@@ -285,6 +278,7 @@ export class GameTableComponent {
   private readonly samplePieces = inject(SamplePiecesPreferenceService);
   private readonly startRoom = inject(StartRoomService);
   private readonly startupLoading = inject(StartupLoadingService);
+  private readonly drivenByAutomation = inject(DRIVEN_BY_AUTOMATION);
   protected readonly visionService = inject(VisionService);
   private readonly modalService = inject(ModalService);
   private readonly panelService = inject(PanelService);
@@ -429,30 +423,44 @@ export class GameTableComponent {
         entryOf: (identifier) => this.tabletopOverlap.get(identifier) ?? faintPressEntryOf(identifier, this.injector),
       })
     );
-    this.destroyRef.onDestroy(
-      installTableTestHooks(window, {
-        pick: this.tablePick,
-        camera: this.tableCamera,
-        overlap: this.tabletopOverlap,
-        surfaces: this.tableSurfaces,
-        scene: this.table3d,
-        hud: this.hudFrame,
-        motions: this.pieceMotions,
-        ground: this.ground,
-        pictures: this.piecePictures,
-        dice: this.diceRender,
-        boards: this.boards,
-        store: this.objectStore,
-        moveCamera: (view) => this.gestureService.moveTo(view),
-        refresh: () => this.appRef.tick(),
-        partAt: (identifier, pageX, pageY) => {
-          const body = this.objectStore.get<GameCharacter>(identifier);
-          return body instanceof GameCharacter ? (this.partPick.partAt(body, pageX, pageY)?.identifier ?? null) : null;
-        },
-      })
-    );
+    this.putUpTestHooks();
     this.viewMode.sync();
     if (setsOutSample) this.frameFirstTable();
+  }
+
+  /**
+   * Puts what the end-to-end suite asks of the table on the window, where automation drives the
+   * browser; a reader's browser is never sent it.
+   */
+  private putUpTestHooks(): void {
+    if (!this.drivenByAutomation) return;
+    void trackLazyLoad(import('@axe/features/tabletop/game-table/table-test-hooks')).then((hooks) => {
+      if (this.destroyRef.destroyed) return;
+      this.destroyRef.onDestroy(
+        hooks.installTableTestHooks(window, {
+          pick: this.tablePick,
+          camera: this.tableCamera,
+          overlap: this.tabletopOverlap,
+          surfaces: this.tableSurfaces,
+          scene: this.table3d,
+          hud: this.hudFrame,
+          motions: this.pieceMotions,
+          ground: this.ground,
+          pictures: this.piecePictures,
+          dice: this.diceRender,
+          boards: this.boards,
+          store: this.objectStore,
+          moveCamera: (view) => this.gestureService.moveTo(view),
+          refresh: () => this.appRef.tick(),
+          partAt: (identifier, pageX, pageY) => {
+            const body = this.objectStore.get<GameCharacter>(identifier);
+            return body instanceof GameCharacter
+              ? (this.partPick.partAt(body, pageX, pageY)?.identifier ?? null)
+              : null;
+          },
+        })
+      );
+    });
   }
 
   /** Has the view refreshed when the camera takes to following a piece, or lets it go. */
@@ -609,9 +617,6 @@ export class GameTableComponent {
         void trackLazyLoad(import('@axe/features/tabletop/table-ambience/table-ambience.component')).catch(
           () => undefined
         );
-        void trackLazyLoad(
-          import('@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component')
-        ).catch(() => undefined);
         void trackLazyLoad(import('@axe/features/tabletop/range/range.component')).catch(() => undefined);
         void trackLazyLoad(import('@axe/features/tabletop/vision-volume/table-vision-volume-overlay.component')).catch(
           () => undefined
@@ -637,6 +642,8 @@ export class GameTableComponent {
         void trackLazyLoad(this.contextMenus.fetchPlainMenuAhead());
         void this.tableHistory.start();
         void trackLazyLoad(this.switchPresses.fetchRunAhead());
+        void trackLazyLoad(this.triggerFire.fetchSpringAhead());
+        void trackLazyLoad(fetchTextNoteMenuAhead());
         void trackLazyLoad(fetchFaintPressAhead());
       });
     });
@@ -954,12 +961,13 @@ export class GameTableComponent {
    *
    * Left unsaid where there is no wheel to turn and no key to hold, and where the planned
    * move is already speaking from this band. A piece on a wall has no height of its own, so
-   * it is offered the footholds and not the air.
+   * it is offered the footholds and not the air, and one kept to the ground it would walk onto
+   * is offered neither.
    */
   protected readonly holdHint = computed<{ footing: string; lift: string | null } | null>(() => {
     if (this.viewport.isTouch() || this.isPlanningMove()) return null;
     const held = this.heldPiece.held();
-    if (!held) return null;
+    if (!held || held.keptToWalk) return null;
     return {
       footing: 'feature.tabletop.holdHint.footing',
       lift: held.liftable ? 'feature.tabletop.holdHint.lift' : null,

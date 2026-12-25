@@ -13,7 +13,6 @@ import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Network } from '@axe/core/network/network';
-import { IPeerContext } from '@axe/core/network/peer-context';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { markForChanged } from '@axe/core/sync/object-event-extension';
@@ -1362,7 +1361,9 @@ describe('SwitchPressService', () => {
 
       await presses.press(
         switchWith({
-          actions: [{ kind: 'carry', col: 8, row: 3, table: { identifier: '', name: '' }, delayMs: 0, extra: {} }],
+          actions: [
+            { kind: 'carry', col: 8, row: 3, table: { identifier: '', name: '' }, height: null, delayMs: 0, extra: {} },
+          ],
         })
       );
 
@@ -1378,7 +1379,9 @@ describe('SwitchPressService', () => {
 
       await presses.press(
         switchWith({
-          actions: [{ kind: 'carry', col: 8, row: 3, table: { identifier: '', name: '' }, delayMs: 0, extra: {} }],
+          actions: [
+            { kind: 'carry', col: 8, row: 3, table: { identifier: '', name: '' }, height: null, delayMs: 0, extra: {} },
+          ],
         })
       );
 
@@ -1599,7 +1602,6 @@ describe('SwitchPressService', () => {
       const secret = vi
         .spyOn(TestBed.inject(ChatMessageService), 'sendSecretSystemMessageToTab')
         .mockReturnValue(null!);
-      vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({ userId: 'the-presser' } as IPeerContext);
       const hero = speakAs(0, 0);
       hero.chatPalette!.setPalette('//目星=60');
 
@@ -1609,14 +1611,13 @@ describe('SwitchPressService', () => {
         })
       );
 
-      expect(secret).toHaveBeenCalledWith(tab, '目星 60 で見つけた', 'the-presser');
+      expect(secret).toHaveBeenCalledWith(tab, '目星 60 で見つけた', 'switch-presser');
     });
 
     it('keeps a line for the master alone, sent from nobody in particular', async () => {
       const secret = vi
         .spyOn(TestBed.inject(ChatMessageService), 'sendSecretSystemMessageToTab')
         .mockReturnValue(null!);
-      vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({ userId: 'the-presser' } as IPeerContext);
 
       await presses.press(
         switchWith({ actions: [{ kind: 'secret', text: 'the wire is crossed', to: 'master', delayMs: 0, extra: {} }] })
@@ -1888,7 +1889,9 @@ describe('SwitchPressService', () => {
           tab,
           gameType: 'SwordWorld2.5',
           presserName: '勇者',
+          presserUserId: PeerCursor.myUserId,
           switchName: '宝箱',
+          trail: { chain: [chest.identifier], presser: hero.identifier, seat: PeerCursor.myUserId },
         });
       }
     });

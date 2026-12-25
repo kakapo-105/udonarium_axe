@@ -13,6 +13,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { CastEntranceService } from '@axe/application/tabletop/cast-place/cast-entrance.service';
 import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
@@ -35,6 +36,7 @@ import { selectHandCardsOf } from '@axe/domain/card/hand-cards';
 import { characterHolderOf } from '@axe/domain/card/hand-location';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PIECE_SIZE_MAX_CELLS, PIECE_SIZE_MIN_CELLS } from '@axe/domain/character/piece-size';
+import { type ChatBubbleColors, chatBubbleOf } from '@axe/domain/chat/chat-color';
 import { type DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 import { DisclosureMode, normalizeDisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { fileUnderFolder } from '@axe/domain/folder/folder-path';
@@ -116,6 +118,18 @@ const RIDE_SEATS = ['rider', 'passenger', 'cargo'] as const;
 /** The highest place a portrait may stand in chat, counted from 0. */
 const LAST_PORTRAIT_POSITION = VN_PORTRAIT_SLOT_COUNT - 1;
 
+/** A colour a piece's chat bubble may be set to: a hex colour, or empty for the page's own. */
+const BUBBLE_CODE = /^(?:#[0-9a-f]{3}|#[0-9a-f]{6})?$/i;
+
+/** The bubble one of a piece's chat colours is shown on, as the AI gives and is given it. */
+const CHAT_BUBBLE: AgentSchema = {
+  type: 'object',
+  description: "The bubble on a light page and on a dark one, each as #rrggbb, or empty for the page's own.",
+  properties: { light: { type: 'string', maxLength: 32 }, dark: { type: 'string', maxLength: 32 } },
+  required: ['light', 'dark'],
+  additionalProperties: false,
+};
+
 /** A picture, a sound or a 3D model the room holds, as the asset kinds go by it. */
 interface HeldAsset {
   readonly identifier: string;
@@ -181,6 +195,7 @@ export class AgentAssetKinds {
   private readonly parties = inject(PartyService);
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
+  private readonly partJoin = inject(PartJoinService);
   private readonly castPlaces = inject(CastPlaceService);
   private readonly castEntrance = inject(CastEntranceService);
   private readonly cardHands = inject(CardHandsService);
@@ -826,6 +841,25 @@ export class AgentAssetKinds {
           piece.touchChatColors();
         },
       },
+      {
+        name: 'chat_bubbles',
+        description:
+          'The bubble each of its three chat colours is shown on, in the same order, on the table, by its portrait and in the log. A line may ask for another by opening with [bubble:colour].',
+        schema: { type: 'array', items: CHAT_BUBBLE, minItems: 3, maxItems: 3 },
+        access: 'write',
+        read: this.onSheet((piece) => piece.chatColorCode.map((_code, slot) => chatBubbleOf(piece, slot))),
+        put: (piece, value) => {
+          (value as ChatBubbleColors[]).forEach(({ light, dark }, slot) => {
+            piece.chatBubbleLight[slot] = light;
+            piece.chatBubbleDark[slot] = dark;
+          });
+          piece.touchChatColors();
+        },
+        refuse: (_piece, value) =>
+          (value as ChatBubbleColors[]).every(({ light, dark }) => BUBBLE_CODE.test(light) && BUBBLE_CODE.test(dark))
+            ? null
+            : 'A bubble is a colour written as #rrggbb or #rgb, or empty for the page’s own.',
+      },
       numberField<GameCharacter>(
         'portrait_position',
         `Where its portrait stands when it speaks in chat, from 0 at the left to ${LAST_PORTRAIT_POSITION}; null where it has never been set.`,
@@ -1358,15 +1392,14 @@ export class AgentAssetKinds {
       {
         name: 'attach_to',
         description:
-          'Makes it a part of a body whose base it stands on, on the table; it then goes where the body goes.',
+          'Makes it a part of a body on the table, wherever it stands; it is put on the body and goes where the body goes.',
         access: 'write',
         input: objectInput({ body: { type: 'string', description: 'The id or name of the body.' } }, ['body']),
         run: (piece, args: AgentArgs) => {
           const body = this.seenPiece(String(args['body']));
-          if (!this.parts.attach(piece, body)) {
-            const offered = this.parts.bodiesFor(piece).map((each) => this.views.nameOf(each));
+          if (!this.partJoin.attach(piece, body)) {
             refused(
-              `It cannot be a part of ${this.views.nameOf(body)}: a piece on the table becomes a part of a body whose base it stands on, that is no part itself${offered.length ? ` (it may join ${offered.join(', ')})` : ''}.`
+              `It cannot be a part of ${this.views.nameOf(body)}: both stand on the table, the body is no part itself, and the piece rides nothing, carries nobody, has no parts and is not held on to.`
             );
           }
           return { part_of: body.identifier };
@@ -1378,7 +1411,7 @@ export class AgentAssetKinds {
         access: 'write',
         input: objectInput(),
         run: (piece) => {
-          if (!this.parts.detach(piece)) throw new AgentToolError('invalid_input', 'It is a part of no body.');
+          if (!this.partJoin.detach(piece)) throw new AgentToolError('invalid_input', 'It is a part of no body.');
           return { part_of: '' };
         },
       },

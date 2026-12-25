@@ -48,6 +48,8 @@ export interface RunThing {
   readonly done: boolean;
   /** For a lever, the cells of the doors it unlocks and opens. */
   readonly opens?: readonly number[];
+  /** For a spring, whether its water is tainted, which nobody knows of. */
+  readonly foul?: true;
 }
 
 /** How near the stairs, in cells, somebody has to be to go down them with the rest. */
@@ -117,15 +119,16 @@ export function readRunThings(raw: unknown): RunThing[] {
         h: span('h'),
         done: read['done'] === true,
         ...(opens.length > 0 ? { opens } : {}),
+        ...(read['foul'] === true ? { foul: true } : {}),
       },
     ];
   });
 }
 
-/** Whether somebody stands within so many cells of a thing, with no wall between them. */
+/** Whether somebody stands within so many cells of a thing, or of any cells of the floor, with no wall between them. */
 export function isBy(
   ground: BattleGround,
-  thing: RunThing,
+  thing: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>,
   who: { readonly at: number; readonly span: number },
   within: number
 ): boolean {
@@ -137,8 +140,26 @@ export function isBy(
 }
 
 /** The cells a thing stands on. */
-function cellsOf({ grid: { cols } }: BattleGround, { x, y, w, h }: RunThing): number[] {
+function cellsOf({ grid: { cols } }: BattleGround, { x, y, w, h }: Pick<RunThing, 'x' | 'y' | 'w' | 'h'>): number[] {
   return Array.from({ length: w * h }, (_, at) => (y + Math.floor(at / w)) * cols + x + (at % w));
+}
+
+/** How far from a cell what makes water pure there reaches, in cells. */
+const PURE_WITHIN = 1;
+
+/** The things of a floor once the water by a cell has been made pure, or null where none of it was tainted. */
+export function purifiedAt(
+  things: readonly RunThing[],
+  { col, row }: { readonly col: number; readonly row: number }
+): RunThing[] | null {
+  const isBad = ({ x, y, w, h, foul }: RunThing): boolean =>
+    foul === true && Math.max(x - col, col - (x + w - 1), y - row, row - (y + h - 1)) <= PURE_WITHIN;
+  if (!things.some(isBad)) return null;
+  return things.map((thing) => {
+    if (!isBad(thing)) return thing;
+    const { foul: _, ...pure } = thing;
+    return pure;
+  });
 }
 
 /** The stairs down of a floor, or null where it has none. */

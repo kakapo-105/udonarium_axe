@@ -26,6 +26,12 @@ import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { asMoveMode, MOVE_MODES } from '@axe/domain/tabletop/move/move-mode';
 import {
+  type PieceFlagRules,
+  type PieceFlagToggle,
+  pieceHandlingToggles,
+  pieceLookToggles,
+} from '@axe/features/character/game-character/piece-flag-toggles';
+import {
   buildPieceResetMenu,
   type PieceResetChoice,
 } from '@axe/features/character/game-character/piece-reset-context-menu';
@@ -87,6 +93,8 @@ export interface GameCharacterContextMenuCallbacks {
   onClearTargets?: () => void;
   /** Points everyone's view at the piece. Left out for all but the game master. */
   onShowEveryone?: () => void;
+  /** Keeps the piece from every aim, or lets it be aimed at again (see `GameCharacter.isUntargetable`). */
+  onSetUntargetable?: (on: boolean) => void;
   onViewFirstPerson?: () => void;
   /** Starts measuring from the piece with the ruler. Left out for a seat that has no ruler, as one watching. */
   onMeasureFrom?: () => void;
@@ -208,15 +216,30 @@ export function buildUnviewableCharacterContextMenu(
   callbacks: Pick<GameCharacterContextMenuCallbacks, 'onToggleTarget' | 'onClearTargets'>,
   t: TranslateFn
 ): ContextMenuAction[] {
-  const aim = callbacks.onToggleTarget;
   return [
-    ...(aim
-      ? [{ name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'), action: () => aim() }]
-      : []),
+    ...buildTargetEntry(char, callbacks.onToggleTarget, t),
     ...(callbacks.onClearTargets
       ? [{ name: t('feature.character.contextMenu.clearTargets'), action: () => callbacks.onClearTargets?.() }]
       : []),
   ];
+}
+
+/**
+ * The entry that aims at a piece or lets go of it, ticked while it is aimed at, or none where the
+ * menu offers no aiming. A piece kept from every aim (see `GameCharacter.isUntargetable`) has it as
+ * a row that cannot be pressed, telling why.
+ */
+export function buildTargetEntry(
+  char: GameCharacter,
+  aim: (() => void) | undefined,
+  t: TranslateFn
+): ContextMenuAction[] {
+  if (!aim) return [];
+  const name = t('feature.character.contextMenu.target');
+  if (char.isUntargetable) {
+    return [{ name: name + t('feature.character.contextMenu.targetRefused'), enabled: false }];
+  }
+  return [{ name: (char.targeted ? '✔ ' : '') + name, action: () => aim() }];
 }
 
 /**
@@ -262,7 +285,10 @@ export function collectRegisteredEffects(char: GameCharacter): string[] {
  */
 function buildBattleAction(
   char: GameCharacter,
-  callbacks: GameCharacterContextMenuCallbacks,
+  callbacks: Pick<
+    GameCharacterContextMenuCallbacks,
+    'onPlayBattle' | 'onShowBattle' | 'onSetBattleSide' | 'battleSide'
+  >,
   t: TranslateFn
 ): ContextMenuAction {
   const sides: (BattleSide | null)[] = ['left', 'right', null];
@@ -284,6 +310,48 @@ function buildBattleAction(
         : []),
     ],
   };
+}
+
+/** What a piece's face off the table offers of its menu, each entry left out where its callback is. */
+export type CharacterFaceCallbacks = Pick<
+  GameCharacterContextMenuCallbacks,
+  'onToggleTarget' | 'onClearTargets' | 'onPlayBattle' | 'onShowBattle' | 'onSetBattleSide' | 'battleSide'
+> &
+  Partial<
+    Pick<
+      GameCharacterContextMenuCallbacks,
+      'onShowBuffEdit' | 'onShowDetail' | 'onShowChatPalette' | 'onShowRemoteController'
+    >
+  >;
+
+/**
+ * What a piece's face off the table, as on the turn order bar, offers of the piece's menu: what it is
+ * in a fight, that is aiming at it, its buffs, the battle stage and what fights bring of its state and
+ * its zones (`fight`), and then what opens its sheet, its chat palette and its remote controller. An
+ * entry whose callback is left out is left out, and the separator goes with a group left empty.
+ */
+export function buildCharacterFaceMenu(
+  char: GameCharacter,
+  callbacks: CharacterFaceCallbacks,
+  t: TranslateFn,
+  fight: readonly ContextMenuAction[] = []
+): ContextMenuAction[] {
+  const entry = (key: string, does: (() => void) | undefined): ContextMenuAction[] =>
+    does ? [{ name: t(`feature.character.contextMenu.${key}`), action: () => does() }] : [];
+  const fighting = [
+    ...buildUnviewableCharacterContextMenu(char, callbacks, t),
+    ...entry('editBuff', callbacks.onShowBuffEdit),
+    ...(callbacks.onShowBattle ? [buildBattleAction(char, callbacks, t)] : []),
+    ...fight,
+  ];
+  const opening = [
+    ...entry('showDetail', callbacks.onShowDetail),
+    ...entry('showChatPalette', callbacks.onShowChatPalette),
+    ...entry('showRemoteController', callbacks.onShowRemoteController),
+  ];
+  return fighting.length > 0 && opening.length > 0
+    ? [...fighting, ContextMenuSeparator, ...opening]
+    : [...fighting, ...opening];
 }
 
 function capitalize(value: string): string {
@@ -514,20 +582,20 @@ export function buildGameCharacterContextMenuModel(
       ),
     ],
   });
+  const flagRules: PieceFlagRules = {
+    relist: () => inventoryService.notifyInventoryUpdate(),
+    setNameHidden: callbacks.onSetNameHidden ? (_piece, hidden) => callbacks.onSetNameHidden?.(hidden) : undefined,
+    marksNpc: PeerCursor.isMyselfGameMaster,
+    setUntargetable: callbacks.onSetUntargetable ? (_piece, on) => callbacks.onSetUntargetable?.(on) : undefined,
+  };
+  const flagEntry = (toggle: PieceFlagToggle): ContextMenuAction =>
+    buildToggleAction(toggle.isOn(char), (next) => toggle.setOn(char, next), {
+      on: t(toggle.on),
+      off: t(toggle.off),
+    });
   // One who may not hide a name still sees that it is hidden, and that the master alone may show it.
-  const nameToggle: ContextMenuAction[] = callbacks.onSetNameHidden
-    ? [
-        {
-          name: t(
-            char.hideName ? 'feature.character.contextMenu.hideNameOn' : 'feature.character.contextMenu.hideNameOff'
-          ),
-          action: () => {
-            callbacks.onSetNameHidden?.(!char.hideName);
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
-      ]
-    : char.hideName
+  const nameKeptByMaster: ContextMenuAction[] =
+    !callbacks.onSetNameHidden && char.hideName
       ? [
           {
             name: t('feature.character.contextMenu.hideNameOn') + t('feature.character.contextMenu.hideNameGmOnly'),
@@ -535,95 +603,9 @@ export function buildGameCharacterContextMenuModel(
           },
         ]
       : [];
-  const lookToggles: ContextMenuAction[] = [
-    ...nameToggle,
-    char.hideBuff
-      ? {
-          name: t('feature.character.contextMenu.hideBuffOn'),
-          action: () => {
-            char.hideBuff = false;
-            SoundEffect.play(PresetSound.sweep);
-          },
-        }
-      : {
-          name: t('feature.character.contextMenu.hideBuffOff'),
-          action: () => {
-            char.hideBuff = true;
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
-    ...(PeerCursor.isMyselfGameMaster
-      ? [
-          char.isNpc
-            ? {
-                name: t('feature.character.contextMenu.npcOn'),
-                action: () => {
-                  char.isNpc = false;
-                  SoundEffect.play(PresetSound.sweep);
-                },
-              }
-            : {
-                name: t('feature.character.contextMenu.npcOff'),
-                action: () => {
-                  char.isNpc = true;
-                  SoundEffect.play(PresetSound.sweep);
-                },
-              },
-        ]
-      : []),
-  ];
+  const lookToggles: ContextMenuAction[] = [...nameKeptByMaster, ...pieceLookToggles(flagRules).map(flagEntry)];
   const handlingToggles: ContextMenuAction[] = [
-    char.hideInventory
-      ? {
-          name: t('feature.character.contextMenu.hideInventoryOn'),
-          action: () => {
-            char.hideInventory = false;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        }
-      : {
-          name: t('feature.character.contextMenu.hideInventoryOff'),
-          action: () => {
-            char.hideInventory = true;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
-    char.noTurn
-      ? {
-          name: t('feature.character.contextMenu.noTurnOn'),
-          action: () => {
-            char.noTurn = false;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        }
-      : {
-          name: t('feature.character.contextMenu.noTurnOff'),
-          action: () => {
-            char.noTurn = true;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
-    char.nonTalkFlag
-      ? {
-          name: t('feature.character.contextMenu.nonTalkOn'),
-          action: () => {
-            char.nonTalkFlag = false;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        }
-      : {
-          name: t('feature.character.contextMenu.nonTalkOff'),
-          action: () => {
-            char.nonTalkFlag = true;
-            inventoryService.notifyInventoryUpdate();
-            SoundEffect.play(PresetSound.sweep);
-          },
-        },
+    ...pieceHandlingToggles(flagRules).map(flagEntry),
     ...(callbacks.onSetHandHeld ? [buildHandHeldAction(char, callbacks, t)] : []),
     ...(callbacks.onSetResourceSliders
       ? [
@@ -679,14 +661,7 @@ export function buildGameCharacterContextMenuModel(
     ...overlapEntries,
     buildLockToggleAction(char.isLock, (next) => (char.isLock = next), t),
     buildCopyAction(char, gridSize, t),
-    ...(callbacks.onToggleTarget
-      ? [
-          {
-            name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'),
-            action: () => callbacks.onToggleTarget?.(),
-          } as ContextMenuAction,
-        ]
-      : []),
+    ...buildTargetEntry(char, callbacks.onToggleTarget, t),
     ...(callbacks.onClearTargets
       ? [
           {

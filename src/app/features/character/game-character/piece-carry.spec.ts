@@ -10,7 +10,7 @@ describe('PieceCarry', () => {
   const moveRange = { show: vi.fn(), hide: vi.fn() };
   const castPlaces = { settle: vi.fn() };
   const zones = { offerFight: vi.fn() };
-  const ride = { afterPutDown: vi.fn(), offerRide: vi.fn() };
+  const ride = { afterPutDown: vi.fn(), offerStoodOn: vi.fn() };
   const follower = {} as GameCharacter;
   const putDown = vi.fn();
   const told: string[] = [];
@@ -54,6 +54,7 @@ describe('PieceCarry', () => {
       released: () => told.push('released'),
       walk: () => null,
       saysHowFar: () => false,
+      footingAt: () => null,
     };
     putDown.mockImplementation(() => told.push('ground'));
 
@@ -66,7 +67,14 @@ describe('PieceCarry', () => {
 
   it('tells them the hand has let go of a piece it never carried anywhere', () => {
     const released = vi.fn();
-    warden.current = { lifted: vi.fn(), setDown: vi.fn(), released, walk: () => null, saysHowFar: () => false };
+    warden.current = {
+      lifted: vi.fn(),
+      setDown: vi.fn(),
+      released,
+      walk: () => null,
+      saysHowFar: () => false,
+      footingAt: () => null,
+    };
     carry.letGo();
     expect(released).toHaveBeenCalledTimes(1);
   });
@@ -94,12 +102,12 @@ describe('PieceCarry', () => {
     carry.letGo();
     expect(castPlaces.settle).toHaveBeenLastCalledWith([piece, follower]);
     expect(zones.offerFight).toHaveBeenCalledTimes(1);
-    expect(ride.offerRide).toHaveBeenCalledTimes(1);
+    expect(ride.offerStoodOn).toHaveBeenCalledTimes(1);
 
     castPlaces.settle.mockImplementationOnce(() => (piece.location = { ...piece.location, bench: 'bench' }));
     carry.putDown();
     carry.letGo();
     expect(zones.offerFight).toHaveBeenCalledTimes(1);
-    expect(ride.offerRide).toHaveBeenCalledTimes(1);
+    expect(ride.offerStoodOn).toHaveBeenCalledTimes(1);
   });
 });

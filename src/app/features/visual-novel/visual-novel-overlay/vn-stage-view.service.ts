@@ -2,17 +2,20 @@ import { computed, DestroyRef, inject, Injectable } from '@angular/core';
 import { AutomationScreenService } from '@axe/application/automation/automation-screen';
 import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { readableMessageName, readableMessageText } from '@axe/application/chat/readable-message';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ThemeService } from '@axe/application/ui/theme.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { balloonShapeFor } from '@axe/domain/chat/balloon-shape';
+import { bubbleGroundOf, inkOnGround } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
@@ -26,7 +29,6 @@ import {
   VnStageCharacter,
   VnStageSource,
 } from '@axe/domain/visual-novel/vn-stage-cast';
-import { readableMessageName, readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
 import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';
@@ -65,6 +67,7 @@ export class VnStageViewService {
   private readonly playback = inject(VisualNovelPlaybackService);
   private readonly balloonShapes = inject(BalloonShapeService);
   private readonly isCompact = inject(ViewportService).isCompact;
+  private readonly theme = inject(ThemeService);
 
   constructor() {
     inject(DestroyRef).onDestroy(
@@ -95,6 +98,20 @@ export class VnStageViewService {
   readonly balloonShape = computed(() =>
     balloonShapeFor(this.currentEmote().shape, this.playback.currentFullText(), this.balloonShapes.followsWords())
   );
+
+  /**
+   * The colour the body of the balloon of the line being read is filled with on this reader's shade of
+   * page, empty for the shape's own.
+   */
+  readonly balloonGround = computed(() => {
+    const message = this.currentMessage();
+    if (!message) return '';
+    this.objectChange.versionOf(message.identifier)();
+    return bubbleGroundOf(message, this.theme.resolved() === 'dark');
+  });
+
+  /** The colour the words of that balloon are written in on a ground its line asked for, null for the shape's own. */
+  readonly balloonInk = computed(() => inkOnGround(this.balloonGround()));
 
   /** The class the balloon comes up with. */
   readonly bubbleEnterClass = computed(() =>

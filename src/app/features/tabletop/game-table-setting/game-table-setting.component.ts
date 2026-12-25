@@ -28,13 +28,19 @@ import {
   ambienceKindOf,
   ambiencePalette,
   DEFAULT_AMBIENCE_DENSITY,
-  SKY_AMBIENCE_KINDS,
+  SKY_AMBIENCE_GROUPS,
+  SKY_AMBIENCE_KINDS_BY_GROUP,
 } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { soundFileName } from '@axe/domain/media/preset-sound-labels';
 import { tableBgmModeOf } from '@axe/domain/media/table-bgm';
 import { encodeCutInIdentifiers, parseCutInIdentifiers } from '@axe/domain/media/table-cut-in';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import {
+  MAX_MINIMAP_RADIUS_CELLS,
+  minimapLookOf,
+  readMinimapRadius,
+} from '@axe/domain/tabletop/first-person/minimap-look';
 import { ensureFogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { asFogMode, DEFAULT_FOG_COLOR, FOG_MODES, FogMode } from '@axe/domain/tabletop/fog/fog-mode';
 import { FilterType, GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
@@ -50,6 +56,8 @@ import {
 } from '@axe/domain/tabletop/table-foreground';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TABLE_SKY_KINDS, type TableSkyKind, tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
+import { FLOW_DIRECTIONS, nearestFlowDirection } from '@axe/domain/tabletop/water/water-flow';
+import { weatherGroundOf, weatherWindOf } from '@axe/domain/tabletop/world/weather/weather-laid';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TableBackgroundLayersComponent } from '@axe/features/tabletop/game-table-setting/table-background-layers.component';
 import {
@@ -78,6 +86,7 @@ interface WallField {
   add: string;
   image: `${WallSide}WallImageIdentifier`;
   show: `show${Capitalize<WallSide>}Wall`;
+  grid: `${WallSide}WallGrid`;
 }
 
 const WALLS: readonly WallField[] = [
@@ -88,6 +97,7 @@ const WALLS: readonly WallField[] = [
     add: 'feature.tabletop.tableSetting.addImageNorthWall',
     image: 'northWallImageIdentifier',
     show: 'showNorthWall',
+    grid: 'northWallGrid',
   },
   {
     key: 'east',
@@ -96,6 +106,7 @@ const WALLS: readonly WallField[] = [
     add: 'feature.tabletop.tableSetting.addImageEastWall',
     image: 'eastWallImageIdentifier',
     show: 'showEastWall',
+    grid: 'eastWallGrid',
   },
   {
     key: 'south',
@@ -104,6 +115,7 @@ const WALLS: readonly WallField[] = [
     add: 'feature.tabletop.tableSetting.addImageSouthWall',
     image: 'southWallImageIdentifier',
     show: 'showSouthWall',
+    grid: 'southWallGrid',
   },
   {
     key: 'west',
@@ -112,6 +124,7 @@ const WALLS: readonly WallField[] = [
     add: 'feature.tabletop.tableSetting.addImageWestWall',
     image: 'westWallImageIdentifier',
     show: 'showWestWall',
+    grid: 'westWallGrid',
   },
 ];
 
@@ -348,6 +361,50 @@ export class GameTableSettingComponent {
     if (this.isEditable && this.selectedTable) this.selectedTable.magneticAnomaly = value;
   }
 
+  /** Whether the picked table shows what is under its floor through the clear parts of its floor picture. */
+  get tableSeesUnderFloor(): boolean {
+    return this.selectedTable?.seesUnderFloor ?? false;
+  }
+  set tableSeesUnderFloor(value: boolean) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.seesUnderFloor = value;
+  }
+
+  /** The furthest the first-person minimap may reach. */
+  readonly maxMinimapRadius = MAX_MINIMAP_RADIUS_CELLS;
+
+  /** How many cells round the eye the first-person minimap reaches on the picked table. */
+  get tableMinimapRadius(): number {
+    return minimapLookOf(this.selectedTable).radiusCells;
+  }
+
+  /**
+   * Sets how far the first-person minimap reaches from what was typed, kept in range; a field
+   * left empty keeps what the table had.
+   */
+  commitTableMinimapRadius(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    if (this.isEditable && this.selectedTable && Number.isFinite(field.valueAsNumber)) {
+      this.selectedTable.minimapRadius = readMinimapRadius(field.valueAsNumber);
+    }
+    field.value = String(this.tableMinimapRadius);
+  }
+
+  /** Whether the first-person minimap draws the picked table's doors as wall. */
+  get tableMinimapDoorsAsWalls(): boolean {
+    return minimapLookOf(this.selectedTable).doorsAsWalls;
+  }
+  set tableMinimapDoorsAsWalls(value: boolean) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.minimapDoorsAsWalls = value;
+  }
+
+  /** Whether the first-person minimap draws ground nobody may enter on the picked table as floor. */
+  get tableMinimapNoEntryAsFloor(): boolean {
+    return minimapLookOf(this.selectedTable).noEntryAsFloor;
+  }
+  set tableMinimapNoEntryAsFloor(value: boolean) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.minimapNoEntryAsFloor = value;
+  }
+
   /** How dark the picked table is, as a percentage. */
   get tableDarknessLevelPercent(): number {
     return Math.round((this.selectedTable?.darknessLevel ?? 0) * 100);
@@ -422,7 +479,9 @@ export class GameTableSettingComponent {
     ensureFogMemoryOn(table).reset();
   }
 
-  protected readonly weatherKinds = SKY_AMBIENCE_KINDS;
+  protected readonly weatherGroups = SKY_AMBIENCE_GROUPS;
+  protected readonly weatherKindsOf = SKY_AMBIENCE_KINDS_BY_GROUP;
+  protected readonly windDirections = FLOW_DIRECTIONS;
 
   /** The translated name of a weather kind, for the weather dropdown. */
   weatherKindLabel(kind: AmbienceKind): string {
@@ -453,6 +512,22 @@ export class GameTableSettingComponent {
   }
   set tableWeatherDensityPercent(value: number) {
     if (this.isEditable && this.selectedTable) this.selectedTable.weatherDensity = Number(value) / 100;
+  }
+
+  /** How much the picked table's weather changes the ground, as a percentage. */
+  get tableWeatherGroundPercent(): number {
+    return Math.round(weatherGroundOf(this.selectedTable?.weatherGround) * 100);
+  }
+  set tableWeatherGroundPercent(value: number) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.weatherGround = Number(value) / 100;
+  }
+
+  /** Which way the wind of the picked table's weather blows, as the nearest of the ways offered. */
+  get tableWeatherWind(): number {
+    return nearestFlowDirection(weatherWindOf(this.selectedTable?.weatherWind));
+  }
+  set tableWeatherWind(value: number) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.weatherWind = Number(value);
   }
 
   /** The picked table's weather colour, falling back to the weather kind's own colour when none is set. */
@@ -539,6 +614,16 @@ export class GameTableSettingComponent {
   /** Shows or hides one wall of the picked table; ignored while the table cannot be edited. */
   setWallShown(wall: WallField, value: boolean): void {
     if (this.isEditable && this.selectedTable) this.selectedTable[wall.show] = value;
+  }
+
+  /** Whether the grid the picked table shows lies on one of its walls too. */
+  wallGridded(wall: WallField): boolean {
+    return this.selectedTable?.[wall.grid] ?? true;
+  }
+
+  /** Lets the grid lie on one wall of the picked table or keeps it off; ignored while the table cannot be edited. */
+  setWallGridded(wall: WallField, value: boolean): void {
+    if (this.isEditable && this.selectedTable) this.selectedTable[wall.grid] = value;
   }
 
   /**

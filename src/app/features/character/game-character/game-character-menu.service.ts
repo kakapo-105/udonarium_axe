@@ -25,7 +25,8 @@ import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
 import { ModelNamesService } from '@axe/application/tabletop/model-names.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
-import { hasPartLook, PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
+import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { PieceQuickAction } from '@axe/application/tabletop/piece-quick-actions.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RangeShapeInvokeService } from '@axe/application/tabletop/range-shape-invoke.service';
@@ -62,9 +63,11 @@ import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 import { buildAdventureContextMenu } from '@axe/features/character/game-character/adventure-context-menu';
 import { buildConditionContextMenu } from '@axe/features/character/game-character/condition-context-menu';
 import {
+  buildCharacterFaceMenu,
   buildGameCharacterContextMenuModel,
   buildUnviewableCharacterContextMenuModel,
   FightMenuEntries,
+  type GameCharacterContextMenuCallbacks,
   type GameCharacterContextMenuModel,
   type ModelMotionEntry,
 } from '@axe/features/character/game-character/game-character-context-menu';
@@ -87,6 +90,7 @@ import {
   buildZoneManageContextMenu,
 } from '@axe/features/character/game-character/zone-context-menu';
 import { GameCharacterBuffViewComponent } from '@axe/features/character/game-character-buff-view/game-character-buff-view.component';
+import { openPartLook, openPartSetup, type PartPanelOpener } from '@axe/features/character/part-setup/open-part-panels';
 import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -141,6 +145,7 @@ export class GameCharacterMenuService {
   private readonly ride = inject(RideService);
   private readonly castPlaces = inject(CastPlaceService);
   private readonly parts = inject(PiecePartsService);
+  private readonly partJoin = inject(PartJoinService);
   private readonly turnOrder = inject(TurnOrderService);
   private readonly stealth = inject(StealthService);
   private readonly pictureEffects = inject(PictureEffectService);
@@ -192,30 +197,64 @@ export class GameCharacterMenuService {
     radialCenter?: { x: number; y: number },
     radialAnchor?: { x: number; y: number }
   ): void {
-    if (!this.disclosureService.canView(char)) {
-      this.openInStyle(char, host, position, this.unviewableMenu(char), radialCenter, radialAnchor);
-      return;
-    }
+    const viewable = this.disclosureService.canView(char);
+    if (viewable && this.pieceContextMenu.openForSelection(char, this.tabletopService.gridSize(), position)) return;
+    const overlapEntries = viewable
+      ? buildOverlapContextMenu(this.tabletopOverlap, char, position.x, position.y, this.translateFn)
+      : [];
+    this.openInStyle(char, host, position, this.modelOf(char, host, overlapEntries), radialCenter, radialAnchor);
+  }
 
-    const gridSize = this.tabletopService.gridSize();
-    if (this.pieceContextMenu.openForSelection(char, gridSize, position)) return;
-    const overlapEntries = buildOverlapContextMenu(
-      this.tabletopOverlap,
-      char,
-      position.x,
-      position.y,
-      this.translateFn
-    );
+  /**
+   * What a character's face off the table, as on the turn order bar, offers of its menu for this seat
+   * (see {@link buildCharacterFaceMenu}): aiming alone at a piece the reader may not view, its sheet too
+   * for one they may not handle, and otherwise its buffs, the battle stage, its state and zones, its
+   * chat palette and its remote controller as well, each as its menu on the table does it.
+   */
+  faceEntriesFor(char: GameCharacter): ContextMenuAction[] {
+    const aim = {
+      onToggleTarget: this.aimOf(char),
+      onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
+    };
+    if (!this.disclosureService.canView(char)) return buildCharacterFaceMenu(char, aim, this.translateFn);
+    const onShowDetail = () => this.showDetail(char);
     if (!this.rolePermission.canHandle(char)) {
-      this.openInStyle(char, host, position, this.readOnlyMenu(char, overlapEntries), radialCenter, radialAnchor);
-      return;
+      return buildCharacterFaceMenu(char, { ...aim, onShowDetail }, this.translateFn);
     }
+    const zoneModel = this.engagementZones.menuOf(char);
+    return buildCharacterFaceMenu(
+      char,
+      {
+        ...aim,
+        ...this.battleCallbacksOf(char),
+        onShowBuffEdit: () => this.showBuffEdit(char),
+        onShowDetail,
+        onShowChatPalette: () => this.showChatPalette(char),
+        onShowRemoteController: () => this.showRemoteController(char),
+      },
+      this.translateFn,
+      [...this.fightEntriesOf(char, zoneModel), ...this.conditionMenuOf(char, zoneModel, this.ride.menuOf(char))]
+    );
+  }
+
+  /**
+   * The menu of a piece for this seat: what may be told of a piece the reader may not view, what reads
+   * one they may not handle, and everything otherwise, with the pieces lying under the pointer after.
+   */
+  private modelOf(
+    char: GameCharacter,
+    host: GameCharacterMenuHost,
+    overlapEntries: ContextMenuAction[]
+  ): GameCharacterContextMenuModel {
+    if (!this.disclosureService.canView(char)) return this.unviewableMenu(char);
+    if (!this.rolePermission.canHandle(char)) return this.readOnlyMenu(char, overlapEntries);
+    const gridSize = this.tabletopService.gridSize();
     const table = this.tabletopService.currentTable;
     const surfaceEntries = [
       ...buildSurfaceSwitchContextMenu(char, table, this.translateFn),
       ...this.switchMenus.entriesFor(char),
     ];
-    const menu = buildGameCharacterContextMenuModel(
+    return buildGameCharacterContextMenuModel(
       char,
       gridSize,
       this.inventoryService,
@@ -233,17 +272,14 @@ export class GameCharacterMenuService {
         modelMotions: this.rolePermission.canEditTabletop() ? () => this.modelMotionsOf(char) : undefined,
         onPlayModelMotion: ({ word, named }) => this.modelActs.playForAll(char.identifier, word, { named }),
         onDeployDice: () => this.characterDice.deploy(char),
-        onShowBattle: () =>
-          this.roomPanels.open<BattleCutInPanelHandle>('battleCutIn', {}, (panel) => panel.focusOn(char.identifier)),
-        onPlayBattle: this.rolePermission.canEditTabletop() ? () => void this.playBattle(char) : undefined,
-        onSetBattleSide: this.rolePermission.isGameMaster() ? (side) => putOnBattleSide(char, side) : undefined,
-        battleSide: standingBattleSide(char),
+        ...this.battleCallbacksOf(char),
         onSetResourceSliders: this.resourceSliders.maySetAll(char)
           ? (shown) => this.resourceSliders.setAll(char, shown)
           : undefined,
         onPlanMove: this.mayPlanMove(char) ? () => void this.movePlan.begin(char) : undefined,
         onToggleTarget: this.aimOf(char),
         onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
+        onSetUntargetable: (on) => this.pieceTarget.setUntargetable(char, on),
         onShowEveryone: this.rolePermission.isGameMaster() ? () => void this.sharedFocus.showPiece(char) : undefined,
         onViewFirstPerson:
           !this.tabletopService.ccfoliaFlatView() && this.firstPerson.canLookOutOf(char)
@@ -288,7 +324,6 @@ export class GameCharacterMenuService {
       surfaceEntries,
       this.fightMenuOf(char)
     );
-    this.openInStyle(char, host, position, menu, radialCenter, radialAnchor);
   }
 
   /**
@@ -402,6 +437,19 @@ export class GameCharacterMenuService {
     );
   }
 
+  /** The battle stage, from a piece: its panel on the piece, playing it, and the side the piece stands on. */
+  private battleCallbacksOf(
+    char: GameCharacter
+  ): Pick<GameCharacterContextMenuCallbacks, 'onShowBattle' | 'onPlayBattle' | 'onSetBattleSide' | 'battleSide'> {
+    return {
+      onShowBattle: () =>
+        this.roomPanels.open<BattleCutInPanelHandle>('battleCutIn', {}, (panel) => panel.focusOn(char.identifier)),
+      onPlayBattle: this.rolePermission.canEditTabletop() ? () => void this.playBattle(char) : undefined,
+      onSetBattleSide: this.rolePermission.isGameMaster() ? (side) => putOnBattleSide(char, side) : undefined,
+      battleSide: standingBattleSide(char),
+    };
+  }
+
   /** What aims at a piece or takes the aim off it, or undefined for one waiting on a bench, which takes none. */
   private aimOf(char: GameCharacter): (() => void) | undefined {
     return benchIdOf(char) === '' ? () => this.pieceTarget.toggle(char) : undefined;
@@ -426,28 +474,51 @@ export class GameCharacterMenuService {
         ...ride.onAndOff,
         ...this.partMenuOf(char),
       ],
-      fight: [
-        ...buildAdventureContextMenu(
-          { hand: this.adventure.handOn(char), sneaks: this.adventure.sneaks(char) },
-          {
-            actsByItself: (byItself) => this.adventure.setActsByItself(char, byItself),
-            sneaks: (quietly) => this.adventure.ask(quietly ? 'sneak' : 'walkOpenly', char.sceneKey),
-          },
-          this.translateFn
-        ),
-        ...this.zoneMenuOf(char, zoneModel),
-      ],
+      fight: this.fightEntriesOf(char, zoneModel),
       handling: [...this.conditionMenuOf(char, zoneModel, rideModel), ...ride.group],
       manage: this.zoneManageMenuOf(char, zoneModel),
     };
   }
 
-  /** Taking a piece off the body it is a part of, or making it a part of one it stands on. */
+  /** What a piece does in a fight: on an adventure, whether it acts by itself and sneaks; and its zones. */
+  private fightEntriesOf(char: GameCharacter, zoneModel: ZoneMenuModel): ContextMenuAction[] {
+    return [
+      ...buildAdventureContextMenu(
+        {
+          hand: this.adventure.handOn(char),
+          sneaks: this.adventure.sneaks(char),
+          isAway: this.adventure.isAway(char),
+          imprisonedTill: this.adventure.imprisonedTill(char),
+          hasLair: this.adventure.hasLair(char),
+          maySettle: this.adventure.maySettle(char),
+          rises: this.adventure.risesAs(char),
+          mayInspire: this.adventure.mayInspire(char),
+          handsOnTo: this.adventure.mayHandOnTo(char).map((one) => ({ mark: one.sceneKey, name: this.shownName(one) })),
+        },
+        {
+          actsByItself: (byItself) => this.adventure.setActsByItself(char, byItself),
+          sneaks: (quietly) => this.adventure.ask(quietly ? 'sneak' : 'walkOpenly', char.sceneKey),
+          recall: () => this.adventure.ask('recall', char.sceneKey),
+          hasLair: (isHere) => this.adventure.setLair(char, isHere),
+          settle: () => this.objectPanels.openSettling(char),
+          bury: () => this.adventure.ask('bury', char.sceneKey),
+          quell: () => this.adventure.ask('quell', char.sceneKey),
+          inspire: () => this.adventure.ask('inspire', char.sceneKey),
+          handOn: (to) => this.adventure.ask('handOn', char.sceneKey, to),
+        },
+        this.translateFn
+      ),
+      ...this.zoneMenuOf(char, zoneModel),
+    ];
+  }
+
+  /** The panel of a body's parts, taking a piece off the body it is a part of, or making it a part of one it stands on. */
   private partMenuOf(char: GameCharacter): ContextMenuAction[] {
     const body = this.parts.bodyOf(char);
     const hasParts = this.parts.partsOf(char).length > 0;
     const holder = body ?? (hasParts ? char : null);
     const setsTurns = holder !== null && this.rolePermission.canHandle(holder);
+    const setUp = body ?? char;
     return buildPartContextMenu(
       {
         body: body ? this.shownName(body) : null,
@@ -461,42 +532,15 @@ export class GameCharacterMenuService {
       {
         attach: (bodyId) => {
           const chosen = this.objectStore.get<GameCharacter>(bodyId);
-          if (chosen instanceof GameCharacter) this.attachPart(char, chosen);
+          if (chosen instanceof GameCharacter) this.partJoin.join([char], chosen);
         },
-        detach: this.rolePermission.canEditTabletop() ? () => this.parts.detach(char) : undefined,
-        editLook: () => this.showPartLook(body ?? char, body ? char : null),
-        setPartTurns: setsTurns ? (turns) => this.parts.setPartTurns(holder, turns) : undefined,
+        detach: this.rolePermission.canEditTabletop() ? () => this.partJoin.detach(char) : undefined,
+        editLook: () => openPartLook(this.partPanelOpener(setUp), setUp, body ? char : null),
+        setUp: this.parts.mayHaveParts(setUp) ? () => openPartSetup(this.partPanelOpener(setUp), setUp) : undefined,
+        setPartTurns: setsTurns ? (turns) => this.partJoin.setPartTurns(holder, turns) : undefined,
       },
       this.translateFn
     );
-  }
-
-  /**
-   * Makes a piece a part of a body, saying so where how it was drawn on a body before was let go of,
-   * with a press that puts that back while it is still a part of this body.
-   */
-  private attachPart(part: GameCharacter, body: GameCharacter): void {
-    const was = this.parts.lookOf(part);
-    if (!this.parts.attach(part, body) || !hasPartLook(was)) return;
-    const kinds = [
-      was.layer ? 'feature.ride.part.look.lookLayer' : '',
-      was.mask ? 'feature.ride.part.look.lookMask' : '',
-      was.faces ? 'feature.ride.part.look.lookFaces' : '',
-    ]
-      .filter((key) => key.length > 0)
-      .map((key) => this.translateFn(key));
-    const what =
-      kinds.length > 1
-        ? kinds.slice(0, -1).join(this.translateFn('feature.ride.part.look.lookJoin')) +
-          this.translateFn('feature.ride.part.look.lookJoinLast') +
-          kinds[kinds.length - 1]
-        : (kinds[0] ?? '');
-    this.snackbar.show(this.translateFn('feature.ride.part.look.letGo', { name: this.shownName(part), what }), {
-      action: {
-        label: this.translateFn('feature.ride.part.look.putBack'),
-        run: () => this.parts.putBackLook(part, body, was),
-      },
-    });
   }
 
   private zoneMenuOf(char: GameCharacter, model: ZoneMenuModel): ContextMenuAction[] {
@@ -718,24 +762,14 @@ export class GameCharacterMenuService {
     );
   }
 
-  /** Opens where the parts of a body are drawn on its picture worked on, the part given chosen. */
-  private showPartLook(body: GameCharacter, part: GameCharacter | null) {
-    const coordinate = this.pointerDeviceService.pointers[0];
-    this.panelService.openLazy(
-      () =>
-        import('@axe/features/character/part-look-editor/part-look-editor.component').then(
-          (m) => m.PartLookEditorComponent
-        ),
-      {
-        title: this.translateFn('feature.ride.part.look.title', { name: this.shownName(body) }),
-        ...sheetPanelBox(coordinate, 380, 560),
-        about: body,
-      },
-      (component) => {
-        component.bodyIdentifier.set(body.identifier);
-        if (part) component.partIdentifier.set(part.identifier);
-      }
-    );
+  /** What the panels about the parts of a body open with, from where the pointer is. */
+  private partPanelOpener(body: GameCharacter): PartPanelOpener {
+    return {
+      panels: this.panelService,
+      t: this.translateFn,
+      at: this.pointerDeviceService.pointers[0],
+      bodyName: this.shownName(body),
+    };
   }
 
   /** Opens the line of fire from this piece to every piece it aims at. */

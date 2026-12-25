@@ -1,4 +1,5 @@
 import type { Beat } from '@axe/domain/rules5e/battle';
+import { gearBehind } from '@axe/domain/rules5e/gear-names';
 import type { ConditionName, DamageKind } from '@axe/domain/rules5e/rules-data';
 import { snareCalled, type SnareKind } from '@axe/domain/rules5e/snares';
 import { isIllOmen } from '@axe/domain/rules5e/wonders';
@@ -92,11 +93,42 @@ const WEAPONS: readonly (readonly [words: RegExp, key: string])[] = [
   [/\b(?:bites?|beaks?|gore|pincers?)\b/i, 'bash_1'],
 ];
 
+/** What is thrown from the hand, the first whose words are in the name of the blow: a weapon, or a stone from a sling. */
+const HURLED: readonly (readonly [words: RegExp, key: string])[] = [
+  [/\bdwarven thrower\b/i, 'throw_mallet_3'],
+  [/\bjavelin of lightning\b/i, 'throw_javelin_3'],
+  [/\b(?:daggers?|knife|knives)\b/i, 'throw_knife_1'],
+  [/\b(?:handaxes?|axes?)\b/i, 'throw_axe_1'],
+  [/\b(?:hammers?|warhammers?)\b/i, 'throw_hammer_2'],
+  [/\b(?:javelins?|spears?)\b/i, 'throw_javelin_1'],
+  [/\btridents?\b/i, 'throw_trident_2'],
+  [/\bnets?\b/i, 'throw_net_1'],
+  [/\bslings?\b/i, 'throw_stone_1'],
+];
+
+/** What of the goods is thrown, by what it goes by (see `gearName`). */
+const FLUNG: Readonly<Record<string, string>> = {
+  acid: 'throw_flask_1',
+  'alchemists-fire': 'throw_flask_2',
+  'holy-water': 'throw_flask_holy',
+  oil: 'throw_flask_oil',
+  net: 'throw_net_1',
+};
+
+/** The effect of some goods thrown, or null for the name of anything else. */
+function lookOfFlung(name: string): string | null {
+  const gear = gearBehind(name);
+  const key = gear?.deed === 'throw' ? FLUNG[gear.id] : undefined;
+  return key ? preset(key) : null;
+}
+
 /** The effect a blow is shown by: by what it is struck with where that has a look of its own, by the harm it does else. */
 export function lookOfAttack({ name, far, types }: Pick<AttackBeat, 'name' | 'far' | 'types'>): string {
+  const flung = lookOfFlung(name);
+  if (flung) return flung;
   const kind = types[0] ?? 'bludgeoning';
-  if (far) return preset(BOLTS[kind]);
   const steel = kind === 'slashing' || kind === 'piercing' || kind === 'bludgeoning';
+  if (far) return preset((steel && HURLED.find(([words]) => words.test(name))?.[1]) || BOLTS[kind]);
   const weapon = steel ? WEAPONS.find(([words]) => words.test(name)) : undefined;
   return preset(weapon?.[1] ?? BLOWS[kind]);
 }
@@ -105,19 +137,23 @@ export function lookOfAttack({ name, far, types }: Pick<AttackBeat, 'name' | 'fa
  * The effect something done without a roll to hit is shown by, given what came of it, or null for what is
  * told in words alone: a breath from whoever breathes it, a burst on the ground it is aimed at, a bolt that
  * cannot miss at each it is sent to, or at the cell where it is sent at nobody, a light about those it helps, and
- * a foul air about one a shrine answers ill.
+ * a foul air about one a shrine answers ill. What only puts down something to go off later sends a bolt there, and
+ * bursts as that goes off.
  *
  * `helps` says whether it is done for those of the same side, as a boon that is a bane to a foe shows nothing.
  */
 export function lookOfUse(
-  { area, types = [], aim, targets, who, spell }: UseBeat,
+  { name, area, types = [], aim, targets, who, spell, charge }: UseBeat,
   came: readonly Beat[],
   helps: boolean
 ): BeatLook | null {
+  const flung = lookOfFlung(name);
+  if (flung) return { preset: flung, on: 'targets' };
   if (came.some((beat) => (beat.is === 'boon' || beat.is === 'hurt') && isIllOmen(beat.name)))
     return { preset: preset('miasma_2'), on: 'targets' };
   if (came.some((beat) => beat.is === 'heal' && beat.by === who)) return { preset: preset('heal_2'), on: 'targets' };
   const kind = types[0];
+  if (kind && charge === 'laid') return aim === undefined ? null : { preset: preset(BOLTS[kind]), on: 'aim' };
   if (kind && !area && !spell && targets.length < 1 && aim !== undefined)
     return { preset: preset(BOLTS[kind]), on: 'aim' };
   if (!kind) {
@@ -145,7 +181,7 @@ export function lookOfCondition(condition: ConditionName): string | null {
 /** Where what a trap goes off with is played: over the ground it strikes, where it stands, or at whoever set it off. */
 type SnareLookOn = 'ground' | 'there' | 'who';
 
-/** What a trap goes off with; nothing for a net, which holds them. */
+/** What a trap goes off with; nothing for a net, which holds them, and for filth, which does nothing to be seen. */
 const SNARE_LOOKS: Readonly<Record<SnareKind, { readonly key: string; readonly on: SnareLookOn } | null>> = {
   roof: { key: 'rubble_2', on: 'ground' },
   net: null,
@@ -155,6 +191,13 @@ const SNARE_LOOKS: Readonly<Record<SnareKind, { readonly key: string; readonly o
   darts: { key: 'arrow_1', on: 'who' },
   needle: { key: 'miasma_2', on: 'who' },
   keg: { key: 'nova_3', on: 'there' },
+  fissure: { key: 'impact_1', on: 'who' },
+  opening: { key: 'impact_1', on: 'who' },
+  stone: { key: 'rubble_2', on: 'there' },
+  maw: { key: 'miasma_2', on: 'who' },
+  filth: null,
+  terrors: { key: 'shadow_1', on: 'who' },
+  rift: { key: 'shadow_3', on: 'who' },
 };
 
 /** The effect a trap goes off with, and where it is played, or null for one that has none. */
@@ -163,6 +206,9 @@ export function lookOfSnare(name: string): { readonly preset: string; readonly o
   const look = kind && SNARE_LOOKS[kind];
   return look ? { preset: preset(look.key), on: look.on } : null;
 }
+
+/** The effect something dreadful that is no trap shows itself with, where it is. */
+export const DREAD_LOOK = preset('shadow_1');
 
 /** What the badge of a condition is marked with, and the effect it takes hold with. */
 export const CONDITION_LOOKS: Readonly<
@@ -201,9 +247,21 @@ const HEADS: ReadonlySet<Beat['is']> = new Set([
   'deathSave',
   'recharge',
   'hide',
+  'search',
+  'poise',
+  'swap',
+  'tied',
+  'resists',
+  'urged',
   'sprung',
+  'beholds',
   'spotted',
   'disarm',
+  'unlock',
+  'picksPocket',
+  'burst',
+  'rolls',
+  'meal',
 ]);
 
 /**

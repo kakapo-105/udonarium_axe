@@ -1,9 +1,11 @@
 import { LEAD_BARS } from '@axe/application/adventure/adventure-run.service';
+import { SHOP_BARS } from '@axe/application/adventure/adventure-shop.service';
 import { CHAT_OFFER_SEND_REFUSALS } from '@axe/application/chat/chat-offer.service';
 import { MAP_KINDS } from '@axe/application/tabletop/map-generation/map-settings';
 import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
 import { ADVENTURE_ZONE_IDS } from '@axe/domain/adventure/adventure-zone';
 import { RUN_PACES, RUN_TREASURES } from '@axe/domain/adventure/run-records';
+import { SALE_BARS } from '@axe/domain/adventure/trade';
 import {
   PICTURE_EFFECT_FAMILIES,
   PICTURE_EFFECT_KINDS,
@@ -13,8 +15,17 @@ import { CHAT_OFFER_KINDS, CHAT_OFFER_REFUSALS } from '@axe/domain/chat/chat-off
 import { CHAT_SOUND_TYPES } from '@axe/domain/chat/chat-sound';
 import { AILMENT_LOOKS } from '@axe/domain/effect/ailment-looks';
 import { AMBIENCE_BRIGHTNESS } from '@axe/domain/effect/ambience/ambience-brightness';
+import {
+  GROUND_AMBIENCE_GROUPS,
+  GROUND_AMBIENCE_KINDS,
+  SKY_AMBIENCE_GROUPS,
+  SKY_AMBIENCE_KINDS,
+} from '@axe/domain/effect/ambience/ambience-kind';
 import { BEAM_LOOKS } from '@axe/domain/effect/beam-looks';
+import { PROJECTILE_STYLES } from '@axe/domain/effect/effect-kind';
 import { EFFECT_MOTE_OPTIONS } from '@axe/domain/effect/effect-motes';
+import { PROJECTILE_STYLE_GROUPS, THROWN_TIP_TURNS } from '@axe/domain/effect/effect-preset-form';
+import { THROWN_ENDS, THROWN_FLIGHTS } from '@axe/domain/effect/thrown-looks';
 import { OFFERED_SLOT_REFUSALS } from '@axe/domain/hotbar/hotbar-page-offer';
 import { HOTBAR_SLOT_KINDS } from '@axe/domain/hotbar/hotbar-slot-kind';
 import { CUT_IN_EASING_NAMES } from '@axe/domain/media/cubic-bezier';
@@ -37,7 +48,21 @@ import { LIGHT_SKIN_IDS } from '@axe/domain/media/light-skins';
 import { DUNGEON_PROP_IDS, TEXTURE_IDS, WALL_TEXTURE_IDS } from '@axe/domain/media/texture-catalog';
 import { ADVENTURER_ROLES } from '@axe/domain/rules5e/adventurers';
 import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter-grades';
+import { DEVICE_KINDS } from '@axe/domain/rules5e/gear-names';
 import { ABILITIES, CONDITION_NAMES, DAMAGE_KINDS } from '@axe/domain/rules5e/rules-data';
+import { WARE_SHELVES } from '@axe/domain/rules5e/wares';
+import { BATTLEFIELD_THING_IDS } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
+import {
+  BATTLEFIELD_CLIMATE_IDS,
+  BATTLEFIELD_GROUND_NAMES,
+} from '@axe/domain/tabletop/battlefield/battlefield-climate';
+import {
+  BATTLEFIELD_GROUND_IDS,
+  BATTLEFIELD_TOWN_STYLE_IDS,
+} from '@axe/domain/tabletop/battlefield/battlefield-ground';
+import { BATTLEFIELD_COMPOSITION_IDS } from '@axe/domain/tabletop/battlefield/battlefield-request';
+import { BATTLEFIELD_SIDES } from '@axe/domain/tabletop/battlefield/battlefield-sites';
+import { BATTLEFIELD_COUNTED_AS } from '@axe/domain/tabletop/battlefield/battlefield-summary';
 import {
   SWITCH_ACTION_KINDS,
   SWITCH_DOOR_MOVES,
@@ -74,6 +99,11 @@ import { DEFAULT_MENU_LAYOUTS } from '@axe/domain/ui/builtin-menu-layouts';
 import { MENU_COMMANDS } from '@axe/domain/ui/menu-command';
 import { isMenuGroup } from '@axe/domain/ui/menu-layout';
 import { VIEW_MODES } from '@axe/domain/ui/view-mode';
+import {
+  BATTLEFIELD_AMOUNT_WORDS,
+  BATTLEFIELD_PARTS,
+} from '@axe/features/dungeon-generator/battlefield-makeup.component';
+import { SHOP_MARKETS, SHOP_WAYS } from '@axe/features/dungeon-run/run-shop/shop-rows';
 import { RUN_SWITCHES } from '@axe/features/dungeon-run/run-switches/run-switches.component';
 import { FIRST_PERSON_FACING_NAMES, FIRST_PERSON_PAD_LABELS } from '@axe/features/first-person/first-person-hud';
 import { appWordsOf } from '@axe/testing/app-words';
@@ -99,6 +129,7 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.tabletop.dungeonGenerator.field.': FIELD_ATMOSPHERE_IDS,
   'feature.tabletop.dungeonGenerator.prop.': [...FIELD_PROP_IDS, 'building'],
   'feature.tabletop.dungeonGenerator.piece.': [
+    ...BATTLEFIELD_THING_IDS,
     ...FIELD_PROP_IDS,
     ...TOWN_PIECE_IDS,
     ...FURNISHING_IDS,
@@ -118,6 +149,16 @@ const CHOICES: Record<string, readonly string[]> = {
   ),
   'feature.tabletop.dungeonGenerator.kind.': MAP_KINDS,
   'feature.tabletop.dungeonGenerator.trap.': TRAP_KINDS,
+  'feature.tabletop.dungeonGenerator.battlefield.climate.': BATTLEFIELD_CLIMATE_IDS,
+  'feature.tabletop.dungeonGenerator.battlefield.composition.': [...BATTLEFIELD_COMPOSITION_IDS, 'own'],
+  'feature.tabletop.dungeonGenerator.battlefield.part.': BATTLEFIELD_PARTS.map(({ part }) => part),
+  'feature.tabletop.dungeonGenerator.battlefield.amount.': BATTLEFIELD_AMOUNT_WORDS,
+  'feature.tabletop.dungeonGenerator.battlefield.townStyle.': BATTLEFIELD_TOWN_STYLE_IDS,
+  'feature.tabletop.dungeonGenerator.battlefield.ground.': [
+    ...BATTLEFIELD_GROUND_IDS.filter((ground) => !(ground in BATTLEFIELD_COUNTED_AS)),
+    ...BATTLEFIELD_GROUND_NAMES,
+  ],
+  'feature.tabletop.dungeonGenerator.battlefield.side.': BATTLEFIELD_SIDES,
   'feature.dungeonRun.zone.': ADVENTURE_ZONE_IDS,
   'feature.dungeonRun.grade.': ENCOUNTER_GRADES,
   'feature.dungeonRun.gradeNote.': ENCOUNTER_GRADES,
@@ -128,6 +169,13 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.dungeonRun.switch.': ['masterExplores', ...RUN_SWITCHES],
   'feature.dungeonRun.state.': ['exploring', 'fighting', 'paused'],
   'feature.dungeonRun.barred.': LEAD_BARS,
+  'feature.dungeonRun.shop.way.': ['label', ...SHOP_WAYS],
+  'feature.dungeonRun.shop.shelf.': ['label', ...WARE_SHELVES],
+  'feature.dungeonRun.shop.market.': SHOP_MARKETS,
+  'feature.dungeonRun.shop.shut.': SHOP_BARS,
+  'feature.dungeonRun.shop.bar.': SALE_BARS,
+  'feature.dungeonRun.shop.': SHOP_WAYS.map((way) => `${way}For`),
+  'feature.dungeonRun.rules.device.': Object.values(DEVICE_KINDS).flat(),
   'feature.dungeonRun.rules.ability.': ABILITIES,
   'feature.dungeonRun.rules.damage.': DAMAGE_KINDS,
   'feature.dungeonRun.rules.condition.': CONDITION_NAMES,
@@ -137,7 +185,15 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.roomSettings.hostilityBy_': HOSTILITY_BY,
   'feature.roomSettings.piecePassage_': PIECE_PASSAGE_MODES,
   'feature.roomSettings.moveRounding_': MOVE_ROUNDINGS,
+  'feature.effect.projectileStyle.': PROJECTILE_STYLES,
+  'feature.effect.projectileStyleGroup.': PROJECTILE_STYLE_GROUPS.map(({ group }) => group),
+  'feature.effect.thrownFlight_': THROWN_FLIGHTS,
+  'feature.effect.thrownEnd_': THROWN_ENDS,
+  'feature.effect.thrownTip_': THROWN_TIP_TURNS.map(String),
   'feature.ambience.brightness_': AMBIENCE_BRIGHTNESS,
+  'feature.ambience.kind.': [...SKY_AMBIENCE_KINDS, ...GROUND_AMBIENCE_KINDS],
+  'feature.ambience.group.': SKY_AMBIENCE_GROUPS,
+  'feature.ambience.groundGroup.': GROUND_AMBIENCE_GROUPS,
   'feature.tabletop.shownTo_': SHOWN_TO,
   'feature.character.moveMode_': MOVE_MODES,
   'feature.character.pictureEffect.family.': PICTURE_EFFECT_FAMILIES,

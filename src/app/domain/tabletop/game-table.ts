@@ -3,8 +3,10 @@ import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { type SavedAttributes } from '@axe/core/sync/object-serializer';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutInMultiDirectionMode } from '@axe/domain/tabletop/cut-in-multi-direction';
+import { MINIMAP_RADIUS_CELLS } from '@axe/domain/tabletop/first-person/minimap-look';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { DEFAULT_FOG_COLOR, DEFAULT_FOG_MODE, FogMode } from '@axe/domain/tabletop/fog/fog-mode';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -39,6 +41,7 @@ import { TabletopMenuStyle } from '@axe/domain/tabletop/tabletop-menu-style';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { DEFAULT_AMBIENT_COLOR } from '@axe/domain/tabletop/vision-types';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
+import { DEFAULT_WEATHER_GROUND, DEFAULT_WEATHER_WIND } from '@axe/domain/tabletop/world/weather/weather-laid';
 
 export { GridSnapStyle, keepsPiecesOnCells } from '@axe/domain/tabletop/grid-snap-style';
 export { GridType } from '@axe/domain/tabletop/grid-type';
@@ -139,6 +142,22 @@ export class GameTable extends ObjectNode {
    * the room: a party that walks out of it should get their bearings back.
    */
   @SyncVar() magneticAnomaly: boolean = false;
+  /**
+   * Whether the clear parts of this table's floor picture are cut out of the floor, so that what lies
+   * under the floor - a door sunk into it, a block let down below it - shows through them. Only how
+   * the floor is drawn: a piece stands and walks as it did.
+   */
+  @SyncVar() seesUnderFloor: boolean = false;
+  /**
+   * How many cells round the eye the first-person minimap reaches on this table, 0 putting it
+   * away. Read through `minimapLookOf`, which keeps it in range and reads a field with no number
+   * in it as the default.
+   */
+  @SyncVar() minimapRadius: number = MINIMAP_RADIUS_CELLS;
+  /** Whether the first-person minimap draws this table's doors as wall, so it does not give them away. */
+  @SyncVar() minimapDoorsAsWalls: boolean = false;
+  /** Whether the first-person minimap draws ground nobody may enter as floor, so it does not give it away. */
+  @SyncVar() minimapNoEntryAsFloor: boolean = false;
   @SyncVar() wallHeight: number = 10;
   @SyncVar() northWallImageIdentifier: string = 'imageIdentifier';
   @SyncVar() eastWallImageIdentifier: string = 'imageIdentifier';
@@ -148,6 +167,14 @@ export class GameTable extends ObjectNode {
   @SyncVar() showEastWall: boolean = false;
   @SyncVar() showSouthWall: boolean = false;
   @SyncVar() showWestWall: boolean = false;
+  /** Whether the grid shown on the table lies on the north wall too, and on what is hung on it. */
+  @SyncVar() northWallGrid: boolean = true;
+  /** Whether the grid shown on the table lies on the east wall too, and on what is hung on it. */
+  @SyncVar() eastWallGrid: boolean = true;
+  /** Whether the grid shown on the table lies on the south wall too, and on what is hung on it. */
+  @SyncVar() southWallGrid: boolean = true;
+  /** Whether the grid shown on the table lies on the west wall too, and on what is hung on it. */
+  @SyncVar() westWallGrid: boolean = true;
 
   @SyncVar() darknessEnabled: boolean = false;
   @SyncVar() darknessLevel: number = 0.92;
@@ -203,6 +230,9 @@ export class GameTable extends ObjectNode {
   @SyncVar() weatherKind: string = '';
   @SyncVar() weatherColor: string = '';
   @SyncVar() weatherDensity: number = DEFAULT_AMBIENCE_DENSITY;
+  /** How much the weather changes the ground, from 0 to 1, and which way its wind blows, in degrees clockwise from the top. */
+  @SyncVar() weatherGround: number = DEFAULT_WEATHER_GROUND;
+  @SyncVar() weatherWind: number = DEFAULT_WEATHER_WIND;
 
   /** Cut-ins to play when this table is chosen. Several are separated by commas, and one is drawn. */
   @SyncVar() cutInIdentifiers: string = '';
@@ -224,9 +254,26 @@ export class GameTable extends ObjectNode {
     return this.children.filter((o): o is LightSource => o instanceof LightSource);
   }
 
-  /** The boards standing on this table. */
+  /**
+   * The boards this table holds: those made on it, and one set to stand on every table that came to it
+   * when the table it was made on was taken away. They are saved, copied and taken away with the table;
+   * what the table shows is {@link boardsShown}.
+   */
   get whiteBoards(): WhiteBoard[] {
     return this.children.filter((o): o is WhiteBoard => o instanceof WhiteBoard);
+  }
+
+  /**
+   * The boards that stand on this table while it is in view: its own ({@link whiteBoards}), then those
+   * the room's other tables hold that are set to stand on every table (`WhiteBoard.standsOnEveryTable`).
+   * Whatever looks for a board on the table in view, a bench, a stage or a free spot, looks among these,
+   * the table's own first. A board put out of sight is held by no table, and stands on none.
+   */
+  get boardsShown(): WhiteBoard[] {
+    const others = ObjectStore.instance
+      .getObjects(WhiteBoard)
+      .filter((board) => board.parent !== this && boardStandsOn(board, this));
+    return others.length > 0 ? [...this.whiteBoards, ...others] : this.whiteBoards;
   }
 
   /** The area effects, such as a marsh or a vent in the ground, laid over this table. */
@@ -270,12 +317,14 @@ export class GameTable extends ObjectNode {
 
   // GameObject Lifecycle
   /**
-   * When the table arrives in the object store already selected, announces it as the table being
-   * viewed.
+   * When the table is brought in here already selected, as a saved room is read in, announces it as
+   * the table being viewed. One arriving from elsewhere, or put back as it was, leaves the view to the
+   * room's table selecter, which says which table everyone views: a table a joining seat had in view
+   * would otherwise take everyone to it.
    */
   override onStoreAdded() {
     super.onStoreAdded();
-    if (this.selected) emitSelectGameTable({ identifier: this.identifier });
+    if (this.selected && ObjectStore.instance.addsOwn) emitSelectGameTable({ identifier: this.identifier });
   }
 
   /** What a save writes of the table: everything it holds but the view the master is sharing. */
@@ -316,3 +365,13 @@ export class GameTable extends ObjectNode {
 }
 
 const SHARED_VIEW_ATTRIBUTE = 'sharedViewPiece';
+
+/**
+ * Whether a board stands on a table, as `GameTable.boardsShown` lists them: held by the table, or set to
+ * stand on every table (`WhiteBoard.standsOnEveryTable`) and held by one. A board put out of sight is held
+ * by no table and stands on none.
+ */
+export function boardStandsOn(board: WhiteBoard, table: GameTable | null): boolean {
+  if (table === null) return false;
+  return board.parent === table || (board.standsOnEveryTable && board.parent instanceof GameTable);
+}
