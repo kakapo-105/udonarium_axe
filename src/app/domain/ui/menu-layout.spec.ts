@@ -1,5 +1,6 @@
 import { DEFAULT_MENU_LAYOUTS, defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
 import {
+  isLeftOutOfBuild,
   MENU_COMMANDS,
   MENU_SURFACES,
   type MenuCommand,
@@ -14,12 +15,31 @@ import {
   MenuGroup,
   MenuItem,
   menuItemsOf,
+  menuOfBuild,
   menuPlaceOf,
   parseMenuLayout,
 } from '@axe/domain/ui/menu-layout';
 import { roomPanelNamed } from '@axe/domain/ui/room-panel';
 
 describe('how a menu is arranged', () => {
+  describe('in a build that leaves a command out', () => {
+    const plain = (key: string) => isLeftOutOfBuild(key, false);
+
+    it('is without it, and with everything else as it was', () => {
+      const fab = DEFAULT_MENU_LAYOUTS.fab;
+      const keys = (layout: typeof fab) => menuItemsOf(layout).map(({ command }) => command);
+
+      expect(keys(fab)).toContain('voiceCall');
+      expect(keys(menuOfBuild(fab, plain))).toEqual(keys(fab).filter((key) => key !== 'voiceCall'));
+      expect(menuOfBuild(DEFAULT_MENU_LAYOUTS.gmToolbar, plain)).toBe(DEFAULT_MENU_LAYOUTS.gmToolbar);
+    });
+
+    it('still holds what this version does not know, as an arrangement of another version may', () => {
+      const kept = { ...DEFAULT_MENU_LAYOUTS.fab, nodes: [{ id: 'later', command: 'fromALaterVersion' }] };
+      expect(menuOfBuild(kept, plain)).toBe(kept);
+    });
+  });
+
   describe('writing it down and reading it back', () => {
     it('brings back what it wrote', () => {
       const written = encodeMenuLayout(DEFAULT_MENU_LAYOUTS.fab);
@@ -129,12 +149,13 @@ describe('how a menu is arranged', () => {
       }
     });
 
-    it('draws the drawer as it has always been drawn, the AI after it and the two guides last', () => {
+    it('draws the drawer as it has always been drawn, the AI after it, then the two guides and the way to report a problem', () => {
       expect(DEFAULT_MENU_LAYOUTS.fab.nodes.map((node) => node.id)).toEqual([
         'peerMenu',
         'chat',
         'voiceCall',
         'roomSettings',
+        'tabletopDisplay',
         'table',
         'gameResources',
         'media',
@@ -146,6 +167,7 @@ describe('how a menu is arranged', () => {
         'aiGm',
         'featureGuide',
         'buttonGuide',
+        'bugReport',
       ]);
     });
 
@@ -160,7 +182,7 @@ describe('how a menu is arranged', () => {
       const fitting = MENU_COMMANDS.filter((command) => menuCommandFits(command, 'fab'))
         .filter((command) => command.key === 'minigames' || !aGame(command))
         .map((command) => command.key)
-        .filter((key) => !key.startsWith('topDown'));
+        .filter((key) => !key.startsWith('topDown') && !key.startsWith('seatView'));
 
       expect([...placed].sort()).toEqual([...fitting].sort());
     });
@@ -169,12 +191,11 @@ describe('how a menu is arranged', () => {
       const commandsOf = (id: string) =>
         (DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === id) as MenuGroup).items.map((item) => item.command);
 
-      expect(commandsOf('table').slice(0, 8)).toEqual([
+      expect(commandsOf('table').slice(0, 7)).toEqual([
         'tableSetting',
         'scene',
         'mapEditor',
         'dungeonGenerator',
-        'tabletopDisplay',
         'visualNovel',
         'firstPersonView',
         'ruler',
@@ -195,7 +216,7 @@ describe('how a menu is arranged', () => {
         'startRoomKeep',
         'startRoomForget',
       ]);
-      expect(commandsOf('display').slice(0, 3)).toEqual(['viewMode', 'theme', 'skin']);
+      expect(commandsOf('display').slice(0, 2)).toEqual(['theme', 'skin']);
     });
 
     it('sets what came later in the small menu it belongs to, the switch of docking beside the dense layout', () => {

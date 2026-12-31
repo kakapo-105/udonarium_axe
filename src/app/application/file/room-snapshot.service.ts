@@ -74,16 +74,22 @@ export class RoomSnapshotService {
    *
    * Answers null where snapshots are unsupported, while a capture is already running, while a replay's
    * board is on the table, cut off from the room, which is not the table, or when the save fails,
-   * which is logged. How long it took lands in `lastCaptureMs` either way. One taken in
-   * the `background` asks for no reload should the code for zips be missing; one the reader asked
-   * for does.
+   * which is logged. How long it took lands in `lastCaptureMs` either way. The reader is told why one
+   * they asked for was not taken, and asked to reload should the code for zips be missing; one taken in
+   * the `background` says nothing.
    */
   async capture(options: { background?: boolean } = {}): Promise<RoomSnapshotMeta | null> {
-    if (!this.isSupported || this._isCapturing() || isNetworkIsolated()) return null;
+    if (!this.isSupported || this._isCapturing()) return null;
+    if (isNetworkIsolated()) {
+      if (!options.background) this.snackbar.show(this.t('app.saveWhileReplayBoard'));
+      return null;
+    }
     const running = this.takeSnapshot(options);
     this.running = running;
     try {
-      return await running;
+      const taken = await running;
+      if (!taken && !options.background) this.snackbar.show(this.t('feature.roomArchive.captureFailed'));
+      return taken;
     } finally {
       if (this.running === running) this.running = null;
     }
@@ -117,31 +123,41 @@ export class RoomSnapshotService {
   }
 
   /**
-   * Loads a snapshot back into the room, as a room file dropped on the table would be.
+   * Loads a snapshot back into the room, as {@link openArchive} opens a room.
    *
-   * Answers false where snapshots are unsupported, while a restore is already running, for an id
-   * the store does not hold, when the reader declines to overwrite the room, or when the snapshot's
-   * room cannot be read, which is said. A room to start on still being set out at launch is let
-   * finish first, so the snapshot lands on it. While a replay's board is shown in place of the table
-   * it restores nothing and says why, as the board and what went onto it are thrown away when the
-   * table comes back. Given `agreed`, the reader was asked already, as for a restore an AI asks for,
-   * and is not asked again.
+   * Answers false where snapshots are unsupported and for an id the store does not hold.
    */
   async restore(id: number, options: { agreed?: boolean } = {}): Promise<boolean> {
-    if (!this.isSupported || this._isRestoring()) return false;
+    if (!this.isSupported) return false;
+    return this.openArchive(async () => (await this.store.get(id))?.blob ?? null, options);
+  }
+
+  /**
+   * Opens a room kept in this browser, as a room file dropped on the table would be.
+   *
+   * Answers false while another is being opened, where there is none to open, when the reader declines to
+   * overwrite the room, or when the room cannot be read, which is said. A room to start on still being set
+   * out at launch is let finish first, so the one opened lands on it. While a replay's board is shown in
+   * place of the table it opens nothing and says why, as the board and what went onto it are thrown away
+   * when the table comes back. Given `agreed`, the reader was asked already, as for a restore an AI asks
+   * for, and is not asked again.
+   */
+  async openArchive(read: () => Promise<Blob | null>, options: { agreed?: boolean } = {}): Promise<boolean> {
+    if (this._isRestoring()) return false;
     if (isNetworkIsolated()) {
       this.snackbar.show(this.t('app.restoreWhileReplayBoard'));
       return false;
     }
     this._isRestoring.set(true);
     try {
-      const record = await this.store.get(id);
-      if (!record) return false;
+      const archive = await read();
+      if (!archive) return false;
 
       await this.startRoom.whenSettled();
-      const file = new File([record.blob], 'room-snapshot.zip', { type: 'application/zip' });
+      const file = new File([archive], 'room-snapshot.zip', { type: 'application/zip' });
       const { dataRead, declined } = await this.fileArchiver.load([file], undefined, {
         check: options.agreed ? 'agreed' : 'ask',
+        tellsItself: true,
       });
       if (!dataRead && !declined) {
         this.snackbar.show(this.t('feature.roomArchive.restoreUnreadable'));
@@ -149,6 +165,7 @@ export class RoomSnapshotService {
       return dataRead;
     } catch (reason) {
       Logger.warn('[RoomSnapshot] スナップショットの復元に失敗しました', reason);
+      this.snackbar.show(this.t('feature.roomArchive.restoreUnreadable'));
       return false;
     } finally {
       this._isRestoring.set(false);

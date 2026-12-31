@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
-import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PartyService } from '@axe/application/party/party.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -20,11 +19,13 @@ import { isOnTable, selectClaimableCharacters, selectOwnedCharacters } from '@ax
 import { DataElement } from '@axe/domain/data/data-element';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { resourceElementsOf, resourceMax } from '@axe/features/pl-tools/owned-character-list/character-resources';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { SliderFillDirective } from '@axe/ui/directives/slider-fill.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -35,6 +36,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './owned-character-list-panel.component.html',
   host: { class: 'block h-full' },
   imports: [
+    SliderFillDirective,
     TextTooltipDirective,
     FormsModule,
     SafePipe,
@@ -49,8 +51,8 @@ export class OwnedCharacterListPanelComponent {
   private readonly names = inject(PieceNameService);
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly tableFocus = inject(TableFocusService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectPanels = inject(ObjectPanelService);
-  private readonly registry = inject(ChatPaletteRegistryService);
   private readonly partyService = inject(PartyService);
   private readonly vision = inject(VisionService);
   protected readonly activeCharacter = inject(ActiveCharacterService);
@@ -163,11 +165,11 @@ export class OwnedCharacterListPanelComponent {
   protected setActive(character: GameCharacter): void {
     this.activeCharacter.toggle(character.identifier);
     if (!this.activeCharacter.isActive(character.identifier)) return;
-    this.registry.active()?.setCharacterById(character.identifier);
+    this.paletteShow.goAlong(character);
   }
 
   protected openChatPalette(character: GameCharacter): void {
-    this.objectPanels.openChatPalette(character);
+    this.paletteShow.show(character);
   }
 
   protected openSheet(character: GameCharacter): void {

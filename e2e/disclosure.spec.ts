@@ -14,7 +14,8 @@ test.describe('how far information is disclosed', () => {
   async function setRole(page: Page, role: 'GM' | 'PL' | '見学') {
     await takeSeat(page, role);
     // The toolbar is swapped once the role has gone round.
-    const toolbar = role === 'GM' ? 'gm-toolbar [title^="暗闇"]' : 'pl-toolbar [title="所有キャラクター一覧"]';
+    const toolbar =
+      role === 'GM' ? 'gm-toolbar [aria-label^="暗闇"]' : 'pl-toolbar [aria-label="所有キャラクター一覧"]';
     if (role !== '見学') await expect(page.locator(toolbar)).toBeVisible({ timeout: 10000 });
   }
 
@@ -35,7 +36,8 @@ test.describe('how far information is disclosed', () => {
 
   /** The menu closes on a mousedown outside it, not on Escape. */
   async function dismissMenu(page: Page) {
-    await page.locator('#app-table-layer').click({ position: { x: 40, y: 640 } });
+    const menu = (await page.locator('context-menu [data-context-menu-root]').boundingBox())!;
+    await page.mouse.click(menu.x + menu.width + 30, menu.y + menu.height / 2);
     await expect(page.locator('context-menu')).toHaveCount(0, { timeout: 5000 });
   }
 

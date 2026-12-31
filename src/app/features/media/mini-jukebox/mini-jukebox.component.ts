@@ -10,6 +10,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  type TemplateRef,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -35,6 +36,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -53,6 +55,7 @@ export const MINI_PLAYER_TOP_PX = 40;
   templateUrl: './mini-jukebox.component.html',
   providers: [JukeboxSeekBar],
   imports: [
+    KeyPressDirective,
     ReloadNoticeDirective,
     TextTooltipDirective,
     FormsModule,
@@ -74,15 +77,20 @@ export class MiniJukeboxComponent {
   private readonly layout = inject(WidgetLayoutService);
   protected readonly widgets = inject(WidgetVisibilityService);
   private readonly toolDock = viewChild.required(ToolDockDirective);
+  private readonly brief = viewChild<TemplateRef<unknown>>('brief');
   /**
    * The head the player is drawn with docked, which folds it in place of its own button shrinking it
-   * to an icon, and hides it as the widget menu does.
+   * to an icon, says in a row what plays with the button for it and the volume, and hides it as the widget
+   * menu does.
    */
   protected readonly dockHead: DockToolHead = {
     icon: 'play_circle',
     label: 'app.fab.miniPlayer',
     hide: () => this.widgets.miniPlayer.set(false),
+    brief: () => this.brief(),
   };
+  protected readonly briefButtonClass =
+    'touch-target hover:bg-ui-hover text-ui-muted hover:text-ui-text m-0 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[18px]!';
   protected readonly playback = inject(JukeboxPlaybackService);
   protected readonly backgroundSounds = inject(BackgroundSoundPlaybackService);
   private readonly personalVolumes = inject(PersonalVolumeService);

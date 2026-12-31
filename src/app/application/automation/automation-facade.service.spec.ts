@@ -6,10 +6,10 @@ import { ChatWaitService } from '@axe/application/automation/chat-wait.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { SeatViewService } from '@axe/application/tabletop/seat-view.service';
 import { SharedFocusService } from '@axe/application/tabletop/shared-focus.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
-import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { localDispatch, networkMessage$ } from '@axe/core/network/network-messaging';
@@ -40,7 +40,6 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { TABLETOP_MODE_SETTINGS } from '@axe/domain/tabletop/tabletop-display';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
@@ -2158,7 +2157,7 @@ describe('AutomationFacadeService', () => {
       });
       expect(Config.instance.ccfoliaMode).toBe(false);
 
-      TestBed.inject(TabletopDisplayPreferenceService).set(TABLETOP_MODE_SETTINGS);
+      TestBed.inject(SeatViewService).choose('tabletop');
       expect(await call('room_mode_set', { ccfoliaMode: true })).toEqual({
         ok: true,
         data: { enabled: true, active: false },

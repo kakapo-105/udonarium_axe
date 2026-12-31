@@ -1,7 +1,9 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { SHELF_HANDS } from '@axe/application/shelf/shelf-hands';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import {
   captureDefaults,
@@ -80,6 +82,8 @@ export class DataElementEditService {
   private readonly deletion = inject(DataElementDeletionService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly objectStore = inject(ObjectStore);
+  private readonly shelfHands = inject(SHELF_HANDS);
+  private readonly clipboard = inject(ClipboardService);
   /** The tables this reader edits as their rows and fields rather than as the tables they are, by identifier. */
   private readonly tablesEditedAsRows = signal<ReadonlySet<string>>(new Set());
 
@@ -214,18 +218,12 @@ export class DataElementEditService {
 
   /**
    * Copies an element's path, as formulas and references write it, to the clipboard, and says
-   * whether it got there: not where the element has no path, there is no clipboard, or the browser
-   * refuses the write.
+   * whether it got there: not where the element has no path, or it could not be copied, which the
+   * reader is told.
    */
   async copyReference(element: DataElement): Promise<boolean> {
     const referencePath = DataElement.formatReferencePath(element);
-    if (!referencePath || !navigator.clipboard) return false;
-    try {
-      await navigator.clipboard.writeText(referencePath);
-      return true;
-    } catch {
-      return false;
-    }
+    return !!referencePath && this.clipboard.copy(referencePath);
   }
 
   /** Whether a new field may go in just after this element. */
@@ -313,6 +311,12 @@ export class DataElementEditService {
     const holder = template?.parent;
     if (template && holder instanceof DataElement) this.notify(holder, template);
     this.objectChange.notifyChanged(owner.identifier);
+  }
+
+  /** Puts a copy of a group or section on this browser's own shelf, to be added to a sheet in any room. */
+  keepOnShelf(element: DataElement): void {
+    if (!this.canSaveAsTemplate(element)) return;
+    void this.shelfHands?.().then((shelf) => shelf.keepSheet(element, element.name, false));
   }
 
   /** The templates the sheet an element is on keeps, for a group or section; none for a field. */

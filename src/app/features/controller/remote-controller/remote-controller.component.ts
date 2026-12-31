@@ -49,7 +49,7 @@ import { isChangeableElementType } from '@axe/domain/character/status-accessor';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatPalette } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { tellThoseWhoMaySee } from '@axe/domain/chat/game-master-lines';
 import { PaletteRow, paletteRowsOf } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -72,6 +72,7 @@ import {
 import { RemoteResourcePick } from '@axe/features/controller/remote-controller/remote-resource-pick';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { askPanelNarrowBelow, injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -93,6 +94,7 @@ const SIDE_BY_SIDE_FROM_PX = 600;
   selector: 'remote-controller',
   templateUrl: './remote-controller.component.html',
   imports: [
+    KeyPressDirective,
     TextTooltipDirective,
     FormsModule,
     ControllerInputComponent,
@@ -243,14 +245,14 @@ export class RemoteControllerComponent {
   private readonly visibleChatTabs = inject(VisibleChatTabsService).tabs;
 
   /**
-   * The tabs the panel may send its word to: those this seat's role may read and speak in, which
+   * The tabs the panel may send its word to: those this seat may read and speak in, which
    * leaves out the system tab, where nobody speaks.
    */
   readonly sendableChatTabs = computed(() => {
     const tabs = this.visibleChatTabs();
     this.objectChange.trackMyCursor();
-    const role = PeerCursor.myRole;
-    return tabs.filter((tab) => canRoleSpeakTab(tab, role));
+    const seat = PeerCursor.mySeat;
+    return tabs.filter((tab) => canSpeakInTab(tab, seat));
   });
   /** This user's own cursor. */
   get myPeer(): PeerCursor {
@@ -356,7 +358,8 @@ export class RemoteControllerComponent {
     const palette = char?.remoteController ?? null;
     if (!palette) return [];
     this.objectChange.versionOf(palette.identifier)();
-    return paletteRowsOf(palette.getPalette());
+    // Its tabs are listed one under the other, so that there are no rows of them to part.
+    return paletteRowsOf(palette.getPalette()).filter((row) => row.kind !== 'tabRow');
   });
 
   errorMessageBuff = '';

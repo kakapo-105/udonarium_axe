@@ -117,6 +117,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     shortcut: ['global', 'guide'],
   }),
   entry('basics', 'shortcuts', 'keyboard', { manual: 'shortcuts', way: true }),
+  entry('basics', 'bugReport', 'bug_report', { commands: ['bugReport'], manual: 'bug-report' }),
   entry('basics', 'objects', 'open_with', { manual: 'objects', way: true }),
   entry('basics', 'undo', 'undo', {
     audience: 'playing',
@@ -124,7 +125,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'objects#undo',
     shortcut: ['tabletop', 'undo'],
   }),
-  entry('basics', 'viewpoint', '3d_rotation', { commands: ['viewMode'], manual: 'tabletop', way: true }),
+  entry('basics', 'viewpoint', '3d_rotation', { manual: 'tabletop', way: true }),
   entry('basics', 'panels', 'tab', { manual: 'tabletop#panel-tabs', way: true }),
   entry('basics', 'panelDock', 'view_sidebar', { manual: 'screen#panel-dock', way: true }),
   entry('basics', 'plToolbar', 'person', {
@@ -149,10 +150,20 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'hotbar',
     way: true,
   }),
-  entry('basics', 'tabletopDisplay', 'tablet', {
-    commands: ['tabletopDisplay'],
-    manual: 'tabletop-display',
+  entry('basics', 'seatView', 'view_in_ar', {
+    commands: [
+      'tabletopDisplay',
+      'seatViewPerspective',
+      'seatViewIsometric',
+      'seatViewFlat',
+      'seatViewTabletop',
+      'seatViewFollow',
+      'widgetSeatView',
+    ],
+    manual: 'tabletop#seat-view',
+    way: true,
   }),
+  entry('basics', 'tabletopDisplay', 'tablet', { manual: 'tabletop-display', way: true }),
 
   entry('room', 'rooms', 'people', { commands: ['peerMenu'], manual: 'rooms' }),
   entry('room', 'roles', 'manage_accounts', { manual: 'roles', way: true }),
@@ -164,6 +175,9 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('room', 'roomSettings', 'room_preferences', { commands: ['roomSettings'], manual: 'room-settings' }),
   entry('room', 'connection', 'wifi_off', { manual: 'connection', way: true }),
+  entry('room', 'handheld', 'smartphone', { manual: 'phone-screen', way: true }),
+  entry('room', 'playByPost', 'mark_email_unread', { manual: 'play-by-post', way: true }),
+  entry('room', 'safety', 'health_and_safety', { commands: ['safety'], manual: 'safety', way: true }),
 
   entry('character', 'character', 'person_add_alt', {
     audience: 'playing',
@@ -172,6 +186,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
   }),
   entry('character', 'sheet', 'assignment', { manual: 'data-element', way: true }),
+  entry('character', 'portraits', 'photo_library', { manual: 'character#portrait-order', way: true }),
   entry('character', 'inventory', 'folder_shared', { commands: ['inventory'], manual: 'inventory' }),
   entry('character', 'characterRoster', 'recent_actors', {
     commands: ['characterRoster'],
@@ -301,6 +316,10 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['widgetGameClock'],
     manual: 'screen#ゲーム内時間',
   }),
+  entry('environment', 'progressClock', 'data_usage', {
+    commands: ['widgetProgressClocks'],
+    manual: 'screen#進行度の時計',
+  }),
   entry('environment', 'switch', 'toggle_on', {
     commands: ['switchMarks', 'faintConcealed'],
     manual: 'switch',
@@ -330,6 +349,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     shortcut: ['chat', 'search'],
   }),
   entry('chat', 'bookmarks', 'bookmark_add', { manual: 'chat#しおり', way: true }),
+  entry('chat', 'chatTranslation', 'translate', { manual: 'chat#translate', way: true }),
   entry('chat', 'stamps', 'emoji_emotions', { audience: 'playing', manual: 'chat#スタンプを送る', way: true }),
   entry('chat', 'balloonShapes', 'chat_bubble', { audience: 'playing', manual: 'chat#balloon-shape', way: true }),
   entry('chat', 'streamChat', 'forum', { manual: 'chat#ストリームチャットウィジェット', way: true }),
@@ -339,6 +359,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
   }),
   entry('chat', 'chatPalette', 'view_list', { audience: 'playing', manual: 'chat-palette', way: true }),
+  entry('chat', 'schedule', 'event', { commands: ['schedule'], manual: 'schedule', way: true }),
   entry('chat', 'vote', 'how_to_vote', { audience: 'playing', manual: 'vote', way: true }),
   entry('chat', 'alarm', 'alarm', { audience: 'playing', manual: 'alarm', way: true }),
   ...(AXE_EXPERIMENTAL_VOICE
@@ -379,6 +400,8 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['scenarioText'],
     manual: 'scenario-text',
   }),
+  entry('gmTools', 'handout', 'mail_lock', { commands: ['handout'], manual: 'handout', way: true }),
+  entry('gmTools', 'stagePlan', 'view_timeline', { commands: ['stagePlan'], manual: 'stage-plan', way: true }),
   entry('gmTools', 'mapEditor', 'architecture', {
     audience: 'gameMaster',
     commands: ['mapEditor'],
@@ -399,10 +422,26 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'save-load#start-room',
   }),
   entry('records', 'roomSnapshot', 'history', { commands: ['roomSnapshot'], manual: 'save-load#自動保存' }),
+  entry('records', 'campaign', 'auto_stories', { commands: ['campaign'], manual: 'campaign', way: true }),
+  entry('records', 'shelf', 'shelves', { commands: ['shelf'], manual: 'shelf', audience: 'playing' }),
+  entry('records', 'scenarioList', 'travel_explore', {
+    commands: ['scenarioList'],
+    manual: 'scenario-link#list',
+  }),
+  entry('records', 'scenarioLink', 'share', { audience: 'gameMaster', manual: 'scenario-link', way: true }),
+  entry('records', 'yoki', 'event_available', { audience: 'gameMaster', manual: 'yoki', way: true }),
+  entry('records', 'documents', 'menu_book', { commands: ['documents'], manual: 'documents' }),
+  entry('records', 'scenarioPack', 'library_add', {
+    commands: ['scenarioPack'],
+    manual: 'save-load#シナリオの部品',
+    audience: 'playing',
+  }),
   entry('records', 'replay', 'movie_filter', { commands: ['replay', 'widgetRecording'], manual: 'replay' }),
+  entry('records', 'mapImport', 'architecture', { audience: 'playing', manual: 'map-import', way: true }),
   entry('records', 'roomImport', 'move_to_inbox', { audience: 'playing', manual: 'room-import', way: true }),
 
   entry('screenSettings', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),
+  entry('screenSettings', 'wordSize', 'format_size', { commands: ['wordSize'], manual: 'screen#word-size' }),
   entry('screenSettings', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
   entry('screenSettings', 'denseLayout', 'density_small', { commands: ['denseLayout'], manual: 'screen#dense-layout' }),
   entry('screenSettings', 'docking', 'view_sidebar', { commands: ['docking'], manual: 'screen#dock-off' }),
@@ -428,6 +467,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('screenSettings', 'panelLayouts', 'view_quilt', {
     commands: ['panelLayouts'],
     manual: 'screen#ウィンドウの配置を保存する',
+  }),
+  entry('screenSettings', 'installApp', 'add_to_home_screen', {
+    commands: ['installApp'],
+    manual: 'install',
+    way: true,
   }),
   entry('screenSettings', 'mobile', 'smartphone', { commands: ['useMobileLayout'], manual: 'mobile', way: true }),
 ];

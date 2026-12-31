@@ -3,7 +3,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { parseImportedCharacterJson } from '@axe/domain/character/import/character-import-format';
 import { ImportedCharacter } from '@axe/domain/character/import/imported-character';
 import { ImportedCharacterFactory } from '@axe/domain/character/import/imported-character-factory';
-import { loadLabelMaps } from '@axe/domain/character/import/system-profiles/label-maps';
+import { loadSheetLayouts } from '@axe/domain/character/import/system-profiles/sheet-layouts';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
@@ -15,7 +15,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 export class SheetReader {
   /** Reads sheet JSON already in hand, fetching nothing; null when it is in no known format. */
   async readSheet(json: unknown): Promise<ImportedCharacter | null> {
-    await loadLabelMaps();
+    await loadSheetLayouts();
     return parseImportedCharacterJson(json);
   }
 

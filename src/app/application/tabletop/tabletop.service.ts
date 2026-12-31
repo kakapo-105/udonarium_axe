@@ -1,15 +1,16 @@
 import { computed, DestroyRef, inject, Injectable, Injector, Signal, untracked } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import type { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { SeatViewPreferenceService } from '@axe/application/ui/seat-view-preference.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
-import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import type { XmlLoadedEvent } from '@axe/core/event/domain-events';
+import type { GameObject } from '@axe/core/sync/game-object';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { generateUuid } from '@axe/core/util/uuid';
@@ -35,19 +36,24 @@ import { claimBroughtInPiece } from '@axe/domain/tabletop/ownership';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { clampCellPx, rescaleTableContents } from '@axe/domain/tabletop/rescale-table-contents';
 import { writtenSeat } from '@axe/domain/tabletop/ride/ride-rules';
+import {
+  looksDown,
+  sameRecommendation,
+  sameSeenView,
+  seatViewDisplay,
+  SeenView,
+  seenViewOf,
+  ViewRecommendation,
+  viewRecommendationOf,
+} from '@axe/domain/tabletop/seat-view';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import {
-  resolveTabletopDisplay,
-  TabletopDisplaySettings,
-  usesTabletopModeSettings,
-} from '@axe/domain/tabletop/tabletop-display';
+import { TabletopDisplaySettings, usesTabletopModeSettings } from '@axe/domain/tabletop/tabletop-display';
 import { benchIdOf, locationOnBench, surfaceKeyOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
-import { laysFlat, looksIsometric } from '@axe/domain/ui/view-mode';
 /** What a table carries with it, so that looking at another table brings its own along. */
 const TABLE_CHILD_ALIASES = [
   GameTableMask.aliasName,
@@ -70,6 +76,15 @@ type LocationName = string;
  */
 const SHARED_KINDS = [GameCharacter, Card, CardStack, RangeArea, TextNote, Coin, DiceSymbol] as const;
 
+/** A thing as a save wrote it, to be made in the room, and where it is laid if it goes on the table. */
+export interface WrittenThing extends Pick<XmlLoadedEvent, 'xmlElement' | 'dropPoint' | 'along'> {
+  /**
+   * The point of the table it is laid at, in table px, rather than the one under `dropPoint` on the page;
+   * under the pointer where neither is said.
+   */
+  readonly at?: PointerCoordinate;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TabletopService {
   /**
@@ -85,9 +100,8 @@ export class TabletopService {
   get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
-  private readonly viewMode = inject(ViewModePreferenceService);
   private readonly objectChange = inject(ObjectChangeService);
-  private readonly seatDisplay = inject(TabletopDisplayPreferenceService);
+  private readonly seatView = inject(SeatViewPreferenceService);
   private readonly destroyRef = inject(DestroyRef);
 
   private _emptyTable: GameTable = new GameTable('');
@@ -137,27 +151,49 @@ export class TabletopService {
    */
   readonly tableInView: Signal<string> = computed(() => this.currentTableFields().identifier);
 
-  /** The view the table is best read in, which a reader following the table is given. */
-  readonly recommendsFlat: Signal<boolean> = computed(() => this.recommendsFlatFor(this.currentTableFields()));
-
-  recommendsFlatFor(table: GameTable | null): boolean {
-    if (!table) return false;
-    this.objectChange.fieldsVersionOf(table.identifier)();
-    return table.mode2d || (this.ccfoliaModeActive() && table.viewRecommendationExplicit !== true);
-  }
-  /** What this seat asked for, which is 'auto' until a reader takes the choice from the table. */
-  readonly seatViewMode = this.viewMode.mode;
-  readonly mode2d: Signal<boolean> = computed(() => laysFlat(this.seatViewMode(), this.recommendsFlat()));
+  /** What a seat that has chosen no way of looking is shown the table in view by. */
+  readonly viewRecommendation: Signal<ViewRecommendation> = computed(
+    () => this.recommendationFor(this.currentTableFields()),
+    { equal: sameRecommendation }
+  );
+  /** How this seat looks at the table in view now, by its own choice or as recommended. */
+  readonly seenView: Signal<SeenView> = computed(() => seenViewOf(this.seatView.choice(), this.viewRecommendation()), {
+    equal: sameSeenView,
+  });
+  /** Whether this seat looks straight down on the table, as on a map or on a screen laid on a table. */
+  readonly mode2d: Signal<boolean> = computed(() => looksDown(this.seenView().view));
   /** Whether this seat looks down on the table corner on, at a tilt that is held and without perspective. */
-  readonly isometric: Signal<boolean> = computed(() => looksIsometric(this.seatViewMode()));
+  readonly isometric: Signal<boolean> = computed(() => this.seenView().isometric);
+  /**
+   * Whether this seat would look straight down on the table as it stands at this moment, for what is made
+   * on a table that has only just come into view and has not been told of yet.
+   */
+  looksDownNow(): boolean {
+    return looksDown(seenViewOf(this.seatView.choice(), this.recommendationFor(this.currentTable)).view);
+  }
+
+  /** The table's own recommendation, before a temporary one such as a dungeon run takes over. */
+  tableRecommendation(table: GameTable): ViewRecommendation {
+    return viewRecommendationOf(table, this.ccfoliaModeEnabled());
+  }
+
+  /**
+   * What is recommended for a table: what something going on recommends in its place, with what the table
+   * still says to those who look down on it whichever way, or the table's own.
+   */
+  private recommendationFor(table: GameTable): ViewRecommendation {
+    const own = this.tableRecommendation(table);
+    const suggested = this.seatView.suggested();
+    return suggested ? { ...suggested, advised: own.advised } : own;
+  }
   /**
    * How the flat table is drawn and reached, feature by feature.
    *
-   * The screen in front of this reader decides, falling back to the table for whatever it has
-   * never been told.
+   * The screen in front of this reader decides by the way it looks at the table, falling back to the
+   * table for whatever it has never been told.
    */
   readonly display: Signal<TabletopDisplaySettings> = computed(() =>
-    resolveTabletopDisplay(this.currentTableFields(), this.seatDisplay.own())
+    seatViewDisplay(this.seatView.choice(), this.seenView().view, this.currentTableFields())
   );
   /** The room setting, off until the room has a config. */
   readonly ccfoliaModeEnabled = computed(() => {
@@ -421,44 +457,52 @@ export class TabletopService {
       }
     }, this.destroyRef);
     this.objectChange.xmlLoaded$.subscribe((event) => {
-      const xmlElement: Element = event.xmlElement;
-      if (xmlElement.tagName === 'chat-tab') this.takeUpSavedNames(xmlElement);
-      if (!this.mayBringIn(xmlElement)) return;
-
-      this.injector.get(TableHistoryService).recordApart(() => this.bringIn(xmlElement, event));
+      if (event.xmlElement.tagName === 'chat-tab') this.takeUpSavedNames(event.xmlElement);
+      this.bringInWritten([event]);
     }, this.destroyRef);
   }
 
   /**
-   * Makes in the room what a file holds, and lays a thing that goes on the table where it was dropped, or
-   * under the pointer where it was dropped nowhere.
+   * Makes in the room what saves hold, those of it this seat may, as one action to take back, and answers
+   * what was made. A thing that goes on the table is laid where it is said to go (see {@link WrittenThing}).
    */
-  private bringIn(xmlElement: Element, event: XmlLoadedEvent): void {
+  bringInWritten(things: readonly WrittenThing[]): GameObject[] {
+    const allowed = things.filter(({ xmlElement }) => this.mayBringIn(xmlElement));
+    if (allowed.length < 1) return [];
+    const made = this.injector.get(TableHistoryService).recordApart(() => allowed.map((thing) => this.bringIn(thing)));
+    if (made.some((object) => object instanceof TabletopObject)) SoundEffect.play(PresetSound.piecePut);
+    return made.filter((object): object is GameObject => object !== null);
+  }
+
+  /** Makes one thing in the room as it was written, or null where there is no room for it or it cannot be read. */
+  private bringIn({ xmlElement, along, dropPoint, at }: WrittenThing): GameObject | null {
     const gameObject = this.objectSerializer.parseXml(xmlElement);
 
     if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
       gameObject.destroy();
-    } else if (gameObject instanceof TabletopObject) {
+      return null;
+    }
+    if (gameObject instanceof TabletopObject) {
       const pick = this.injector.get(TablePickService);
-      const pointer = event.dropPoint ? pick.landingAt(event.dropPoint.x, event.dropPoint.y) : pick.landingAtPointer();
+      const landing = at ?? (dropPoint ? pick.landingAt(dropPoint.x, dropPoint.y) : pick.landingAtPointer());
       const saved = { x: gameObject.location.x, y: gameObject.location.y, z: gameObject.posZ };
       gameObject.location = {
         ...locationOnBench(gameObject.location, ''),
-        x: pointer.x - this.gridSize() / 2,
-        y: pointer.y - this.gridSize() / 2,
+        x: landing.x - this.gridSize() / 2,
+        y: landing.y - this.gridSize() / 2,
       };
-      gameObject.posZ = pointer.z;
+      gameObject.posZ = landing.z;
       claimBroughtInPiece(gameObject, PeerCursor.myCursor?.userId ?? '');
       if (gameObject instanceof GameCharacter) gameObject.partyIdentifier = '';
       this.placeToTabletop(gameObject);
-      if (gameObject instanceof GameCharacter && event.along) this.placePartsOf(gameObject, event.along, saved);
-      SoundEffect.play(PresetSound.piecePut);
+      if (gameObject instanceof GameCharacter && along) this.placePartsOf(gameObject, along, saved);
     } else if (gameObject instanceof ChatTab) {
       this.chatTabList.addChatTab(gameObject);
     }
 
     this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
     this.addWhatRoomArchiveLacks();
+    return gameObject;
   }
 
   /**

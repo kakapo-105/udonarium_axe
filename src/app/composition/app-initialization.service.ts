@@ -1,4 +1,5 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { JukeboxEngineService } from '@axe/application/media/jukebox-engine.service';
@@ -50,12 +51,14 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { VN_STAGE_IDENTIFIER, VnStage } from '@axe/domain/visual-novel/vn-stage';
 import { Vote } from '@axe/domain/vote/vote';
+import { RoomWayInService } from '@axe/features/scenario-pack/room-way-in.service';
 
 const PREFETCH_IDLE_TIMEOUT_MS = 5000;
 const PREFETCH_FALLBACK_DELAY_MS = 1500;
 
 @Injectable({ providedIn: 'root' })
 export class AppInitializationService {
+  private readonly injector = inject(Injector);
   private readonly fileArchiver = inject(FileArchiver);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly snackbar = inject(SnackbarService);
@@ -88,6 +91,7 @@ export class AppInitializationService {
     return StatusAilmentCatalog.instance;
   }
   private readonly keyboardInset = inject(KeyboardInsetService);
+  private readonly handheld = inject(HandheldSeatService);
   private readonly personalVolumes = inject(PersonalVolumeService);
   /** Made before the room's jukebox, so the jukebox is heard on this peer from the moment it is. */
   private readonly jukeboxEngine = inject(JukeboxEngineService);
@@ -204,6 +208,7 @@ export class AppInitializationService {
       mayBringIn: () => this.rolePermission.canBringInRoom(),
       tellRefused: () => this.snackbar.show(this.t('feature.roomSettings.roomKeptFromPlayers')),
     };
+    reloadCheck.askWayIn = () => this.injector.get(RoomWayInService).ask();
 
     const soundEffect = new SoundEffect('SoundEffect');
     soundEffect.initialize();
@@ -347,7 +352,7 @@ export class AppInitializationService {
     fileContext.url = './assets/images/avatar_default.png';
     const noneIconImage = this.imageStorage.add(fileContext);
 
-    PeerCursor.createMyCursor();
+    PeerCursor.createMyCursor(this.handheld.actsFor === '');
     PeerCursor.myCursor.name = DEFAULT_CURSOR_NAME;
     PeerCursor.myCursor.imageIdentifier = noneIconImage.identifier;
 

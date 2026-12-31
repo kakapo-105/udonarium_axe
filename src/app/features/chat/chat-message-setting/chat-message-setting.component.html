@@ -17,6 +17,10 @@
         (change)="onChangeFontSize($event)"
       />
     </label>
+    <div class="text-ui-muted flex flex-col gap-1 pt-1 text-[12px]">
+      <span>{{ 'feature.chat.messageSetting.paletteFontSize' | transloco }}</span>
+      <palette-font-size class="pl-2" />
+    </div>
   </section>
 
   <section class="mb-3" data-testid="chat-ruby-settings">
@@ -44,7 +48,7 @@
         </select>
       </label>
     }
-    <p class="text-ui-dim m-0 pt-1 text-[11px] leading-relaxed">
+    <p class="text-ui-dim m-0 pt-1 text-[11px]/relaxed">
       {{ 'feature.chat.messageSetting.rubyHint' | transloco }}
     </p>
   </section>
@@ -109,6 +113,22 @@
         (change)="onChkHeight($event)"
       />
     </label>
+    @if (portraitSizes().length > 0) {
+      <div
+        class="flex flex-col gap-1.5 py-1 pl-2"
+        role="group"
+        data-testid="chat-portrait-sizes"
+        [attr.aria-label]="'feature.chat.messageSetting.characterSize' | transloco"
+      >
+        <span class="text-ui-muted text-[12px]">{{ 'feature.chat.messageSetting.characterSize' | transloco }}</span>
+        <portrait-size-list
+          [rows]="portraitSizes()"
+          [of]="'feature.chat.messageSetting.characterSize' | transloco"
+          (sized)="scales.setScaleOf($event.name, $event.scale)"
+        />
+        <span class="text-ui-dim text-[11px]">{{ 'feature.chat.messageSetting.characterSizeHint' | transloco }}</span>
+      </div>
+    }
     <label class="flex cursor-pointer items-center justify-between gap-2 py-1">
       <span class="text-ui-muted flex-1 text-[12px]">{{
         'feature.chat.messageSetting.portraitInWindow' | transloco
@@ -181,7 +201,7 @@
             <i class="material-icons text-ui-dim text-[20px]! opacity-50">hide_image</i>
           }
         </div>
-        <span class="text-ui-muted min-w-0 flex-1 truncate text-[12px]">{{ avatar.labelKey | transloco }}</span>
+        <span class="text-ui-muted min-w-0 flex-1 text-xs/tight">{{ avatar.labelKey | transloco }}</span>
         <button
           type="button"
           class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex cursor-pointer items-center gap-1 border border-solid bg-transparent px-2 py-1 text-[11px] transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-40"
@@ -291,6 +311,12 @@
     </div>
   </section>
 
+  @defer (on immediate) {
+    <chat-translation-setting />
+  } @error {
+    <ng-container appReloadNotice />
+  }
+
   <section class="mb-3" data-testid="chat-tools-settings">
     <h3
       class="border-ui-border-panel text-ui-dim m-0 mb-1.5 border-b border-solid pb-1 text-[10px] font-semibold tracking-[0.06em] uppercase"
@@ -385,17 +411,17 @@
     </label>
     <label
       class="flex cursor-pointer items-center justify-between gap-2 py-1"
-      [title]="'feature.chat.messageSetting.paletteUnderInputTooltip' | transloco"
+      [title]="'feature.chat.messageSetting.paletteInChatTooltip' | transloco"
     >
       <span class="text-ui-muted flex-1 text-[12px]">{{
-        'feature.chat.messageSetting.paletteUnderInput' | transloco
+        'feature.chat.messageSetting.paletteInChat' | transloco
       }}</span>
       <input
         type="checkbox"
-        name="chat-palette-under-input"
-        data-testid="chat-palette-under-input-setting"
-        [ngModel]="paletteUnderInput()"
-        (ngModelChange)="setPaletteUnderInput($event)"
+        name="chat-palette-in-chat"
+        data-testid="chat-palette-in-chat-setting"
+        [ngModel]="paletteShown()"
+        (ngModelChange)="setPaletteShown($event)"
       />
     </label>
   </section>

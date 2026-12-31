@@ -1,18 +1,11 @@
 import { NgClass, NgStyle } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  input,
-  linkedSignal,
-  model,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { PortraitShelfService } from '@axe/application/character/portrait-shelf.service';
+import { ChatColorSlotService } from '@axe/application/chat/chat-color-slot.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { WhisperTargetsService } from '@axe/application/chat/whisper-targets.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -22,13 +15,13 @@ import { Network } from '@axe/core/network/network';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { clamp } from '@axe/core/util/clamp';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
+import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { PortraitChoice, PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -56,16 +49,21 @@ export class ControllerInputComponent {
   protected readonly names = inject(PieceNameService);
   private readonly vision = inject(VisionService);
   private readonly speakers = inject(ChatSpeakerService);
+  private readonly whisperTargets = inject(WhisperTargetsService);
   private readonly panelService = inject(PanelService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly objectStore = inject(ObjectStore);
   private readonly imageStorage = inject(ImageStorage);
+  private readonly objectPanels = inject(ObjectPanelService);
+  private readonly portraitShelves = inject(PortraitShelfService);
   private readonly t = inject(TRANSLATE_FN);
+
+  private readonly colorSlots = inject(ChatColorSlotService);
 
   readonly sendFrom = model(PeerCursor.myCursor ? PeerCursor.myCursor.identifier : '');
   readonly sendTo = model('');
 
-  readonly portraitIndex = linkedSignal(() => {
+  readonly portraitIndex = computed(() => {
     this.objectChange.versionOf(this.sendFrom())();
     const object = this.objectStore.get(this.sendFrom());
     return object instanceof GameCharacter ? object.selectedPortraitIndex : 0;
@@ -78,7 +76,6 @@ export class ControllerInputComponent {
   setPortraitIndex(num: number) {
     const object = this.objectStore.get(this.sendFrom());
     if (object instanceof GameCharacter) object.selectedPortraitIndex = num;
-    this.portraitIndex.set(num);
   }
 
   /** Whether a whisper target is chosen, which tints the input to show the message is private. */
@@ -86,15 +83,9 @@ export class ControllerInputComponent {
     return this.sendTo() != null && this.sendTo().length > 0;
   }
 
-  private _colorSelectNo: number = 0;
-
-  /** Which of the speaker's three chat colours is picked, held between 0 and 2. */
+  /** Which of the speaker's three chat colours it speaks in, from 0, wherever its lines are written. */
   get colorSelectNo(): number {
-    return this._colorSelectNo;
-  }
-
-  set colorSelectNo(num: number) {
-    this._colorSelectNo = clamp(num, 0, 2);
+    return this.colorSlots.of(this.objectStore.get(this.sendFrom()));
   }
 
   /**
@@ -106,7 +97,7 @@ export class ControllerInputComponent {
     return {
       'background-color': this.characterChatColor(index),
       border: `solid ${selected ? '3px' : '1px'} #666666`,
-      'border-radius': selected ? '9px' : '0px',
+      'border-radius': selected ? '50%' : '4px',
     };
   }
 
@@ -126,18 +117,20 @@ export class ControllerInputComponent {
     return null;
   });
 
-  readonly portraitChoices = computed<PortraitChoice[]>(() => {
-    this.objectChange.fileVersion();
-    this.objectChange.versionOf(this.sendFrom())();
-    const object = this.objectStore.get(this.sendFrom());
-    if (!(object instanceof GameCharacter)) return [];
-    const children = (object.imageDataElement?.children ?? []) as DataElement[];
-    return children.map((element, index) => ({
-      index,
-      name: portraitNameOf(element),
-      url: this.imageStorage.get(element.value as string)?.url ?? '',
-    }));
-  });
+  /** The portraits of whoever is speaking, the folder of them in use among what it tells. */
+  protected readonly portraitShelf = computed(() => this.portraitShelves.of(this.sendFrom()));
+  protected readonly mayKeepPortraits = computed(() => this.portraitShelves.mayKeep(this.sendFrom()));
+
+  /** Turns whoever is speaking to a folder of their portraits, for the room; empty for all of them. */
+  protected turnToFolder(folder: string): void {
+    this.portraitShelves.use(this.sendFrom(), folder);
+  }
+
+  /** Opens the window the speaker's portraits are put in order in. */
+  protected arrangePortraits(): void {
+    const speaker = this.objectStore.get(this.sendFrom());
+    if (speaker instanceof GameCharacter) this.objectPanels.openPortraitArranger(speaker);
+  }
 
   readonly imageFile = computed((): ImageFile => {
     this.objectChange.fileVersion();
@@ -185,7 +178,7 @@ export class ControllerInputComponent {
 
   /** Picks one of the speaker's three chat colours from its swatch. */
   setColorNum(num: number) {
-    this.colorSelectNo = num;
+    this.colorSlots.choose(this.objectStore.get(this.sendFrom()), num);
   }
 
   /**
@@ -241,18 +234,15 @@ export class ControllerInputComponent {
     }, this.destroyRef);
 
     this.objectChange.peerDisconnect$.subscribe((event) => {
-      const object = this.objectStore.get(this.sendTo());
-      if (object instanceof PeerCursor && object.peerId === event.peerId) {
-        this.sendTo.set('');
-      }
+      this.sendTo.set(this.whisperTargets.without(this.sendTo(), event.peerId));
     }, this.destroyRef);
     this.objectChange.onObjectChangedForAlias(
       [PeerCursor.aliasName],
-      () => this.followWhisperTarget(),
+      () => this.followWhisperTargets(),
       this.destroyRef
     );
     this.objectChange.objectDeleted$.subscribe((event) => {
-      if (event.identifier === this.sendTo()) this.followWhisperTarget();
+      if (recipientsOf(this.sendTo()).includes(event.identifier)) this.followWhisperTargets();
     }, this.destroyRef);
   }
 
@@ -266,14 +256,11 @@ export class ControllerInputComponent {
   }
 
   /**
-   * Moves the whisper onto the cursor its target came back on, as after the target opened the page
+   * Moves the whisper onto the cursors its targets came back on, as after a target opened the page
    * again, so that the choice shows who it still goes to.
    */
-  private followWhisperTarget(): void {
-    const sendTo = this.sendTo();
-    if (!sendTo) return;
-    const standing = PeerCursor.standingFor(sendTo);
-    if (standing && standing.identifier !== sendTo) this.sendTo.set(standing.identifier);
+  private followWhisperTargets(): void {
+    this.sendTo.set(this.whisperTargets.followed(this.sendTo()));
   }
 
   /** Asks the parent to tick every character when none is selected, or to untick them all otherwise. */

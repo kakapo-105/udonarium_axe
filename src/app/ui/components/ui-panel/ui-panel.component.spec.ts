@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, signal, Type, viewChild, ViewContainerRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { CHAT_PORTRAIT_LOADER } from '@axe/application/ui/overlay-components';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { setSeatDisplay } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
 import { hotbarPanelLayer, Z_FILLED_PANEL, Z_PANEL_OVER_MODAL } from '@axe/ui/z-layers';
@@ -486,6 +486,23 @@ describe('UIPanelComponent', () => {
     });
   });
 
+  describe('the name in the title bar', () => {
+    it('gives way to the buttons of the bar however many there are, neither one laid over the other', () => {
+      component.panelService.headerControls.set(
+        ['a', 'b', 'c'].map((icon) => ({ icon, label: icon, active: false, press: vi.fn() }))
+      );
+      fixture.detectChanges();
+
+      const buttons = fixture.nativeElement.querySelector('[data-testid="panel-controls"]') as HTMLElement;
+      const name = buttons.parentElement!.querySelector(':scope > .truncate') as HTMLElement;
+      expect(buttons.parentElement!.classList).toContain('flex');
+      expect(buttons.classList).toContain('shrink-0');
+      expect(buttons.classList).not.toContain('absolute');
+      expect(name.classList).toContain('min-w-0');
+      expect(name.classList).toContain('flex-1');
+    });
+  });
+
   describe('the bar that fades a panel', () => {
     const STORAGE_KEY = 'ui-panel-transparency';
 
@@ -723,7 +740,7 @@ describe('UIPanelComponent', () => {
     });
 
     it('adds a clockwise 90 degree button once this screen asks for it', () => {
-      TestBed.inject(TabletopDisplayService).set({ panelRotationEnabled: true });
+      setSeatDisplay({ panelRotationEnabled: true });
       fixture.detectChanges();
 
       const button = fixture.nativeElement.querySelector('[data-testid="panel-rotate-90"]') as HTMLButtonElement;

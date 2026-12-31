@@ -1,5 +1,9 @@
 /* Button defaults go in @layer base, so Tailwind utilities (@layer utilities) take precedence and can override them */
 @layer base {
+  /* What is lifted over the page reads in the colour of where it hangs, rather than in the browser's own */
+  [popover] {
+    color: inherit;
+  }
   button {
     background: var(--ui-elevated);
     color: var(--ui-text);
@@ -95,6 +99,11 @@
     border-color: var(--ui-accent);
     box-shadow: 0 0 0 3px var(--ui-accent-glow);
   }
+  /* A box ticked and a choice made are filled with the accent, whichever panel they stand in */
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--ui-accent);
+  }
   /* In a panel body made narrow, a select is never wider than the row it stands in, however long its choices are:
      the text of the chosen one is cut instead of the select standing out of the panel. */
   [data-panel-narrow] select {
@@ -143,7 +152,7 @@ button.radial-menu-sector {
    outside any layer it is not turned off with them, and :where keeps it below the focus rules a component
    writes for its own buttons, as the rotating menu's below. Drawn inside, so a box that clips does not
    hide it. */
-:where(button, [role='button'], summary, a[href]):focus-visible {
+:where(button, [role='button'], [role^='menuitem'], [appkeypress], summary, a[href]):focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: -2px;
 }
@@ -228,7 +237,40 @@ body {
   overflow: hidden;
   background-color: var(--ui-bg);
   touch-action: manipulation;
-  color-scheme: dark light;
+}
+
+/* How many times as large as they are written the words of the screen are drawn: scripts/postcss-word-size.cjs
+   multiplies every size of letters by it, and WordSizeService writes over it what the reader chose. */
+:root {
+  --axe-words: 1;
+}
+
+/* The faces Chinese characters are drawn in, by the language the page is in: each country writes many of
+   them its own way, and a face lacks those only the others write, so that a line set in the wrong one
+   shows a character here and there in another. The Japanese ones stay behind, for lines in Japanese. */
+:root {
+  --ui-font-han: Meiryo, 'M+ 1p';
+}
+
+:root:lang(zh-Hans) {
+  --ui-font-han: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', Meiryo, 'M+ 1p';
+}
+
+:root:lang(zh-Hant) {
+  --ui-font-han: 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', Meiryo, 'M+ 1p';
+}
+
+/* The ground of a panel with nothing of what lies under it showing through, for what is read over other words. */
+@utility panel-solid {
+  background: linear-gradient(var(--ui-panel-bg) 0 0), var(--ui-bg);
+}
+
+/* Draws the words in a box, and in everything in it, at the sizes they are written with, whatever size the
+   reader chose for the words of the screen: for what is a picture of the game, as the names over the pieces. */
+@utility own-word-size {
+  --axe-words: 1;
+
+  font-size: 16px;
 }
 
 /* The page draws its own layers over its ground: what stands under the docked panels and tools, as the
@@ -419,10 +461,12 @@ body {
 /* A tool or a panel docked at an edge of the screen is laid out for the edge it stands at: down a column at the
    left or the right, along a band at the top or the foot. ToolDockDirective marks the side in data-docked-tool,
    and a panel's frame marks it in data-panel-docked, which what the panel holds is laid out under; docked: is
-   either. */
-@custom-variant docked-column (&:where([data-docked-tool='left'], [data-docked-tool='right'], [data-docked-tool='left'] *, [data-docked-tool='right'] *, [data-panel-docked='left'] *, [data-panel-docked='right'] *));
+   either, and all that is under a panel's mark left empty, as the log of a phone's chat, drawn as docked where
+   it is not. The sides are told by a letter: left and right end in a t, and top and bottom have an o. A
+   selector stands in the page's first styles once for each class under these, so its length counts there. */
+@custom-variant docked-column (&:where([data-docked-tool$='t'], [data-docked-tool$='t'] *, [data-panel-docked$='t'] *));
 
-@custom-variant docked-band (&:where([data-docked-tool='top'], [data-docked-tool='bottom'], [data-docked-tool='top'] *, [data-docked-tool='bottom'] *, [data-panel-docked='top'] *, [data-panel-docked='bottom'] *));
+@custom-variant docked-band (&:where([data-docked-tool*='o'], [data-docked-tool*='o'] *, [data-panel-docked*='o'] *));
 
 @custom-variant docked (&:where([data-docked-tool], [data-docked-tool] *, [data-panel-docked] *));
 
@@ -449,8 +493,9 @@ html[data-overlay] .sk-cube-grid {
    page moved up under the bars held to the screen. */
 body {
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Verdana, Meiryo, 'M+ 1p', 'Apple SD Gothic Neo',
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Verdana, var(--ui-font-han), 'Apple SD Gothic Neo',
     'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  font-size: 16px;
   position: relative;
   display: flow-root;
   overflow: clip;

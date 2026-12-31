@@ -4,9 +4,9 @@ import { ReplayStateService } from '@axe/application/replay/replay-state.service
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { type MoveWarden, MoveWardenService } from '@axe/application/tabletop/move-warden.service';
+import { SeatViewService } from '@axe/application/tabletop/seat-view.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -110,7 +110,7 @@ describe('FirstPersonService', () => {
     it('only uses personal or shared piece views outside the flat CCFOLIA view', () => {
       const piece = pieceAt(5, 5);
       const config = Config.instance;
-      const seatView = TestBed.inject(ViewModePreferenceService);
+      const seatView = TestBed.inject(SeatViewService);
       config.ccfoliaMode = true;
       touch(config.identifier);
 
@@ -126,7 +126,7 @@ describe('FirstPersonService', () => {
         expect(service().target()).toEqual({ piece: piece.identifier, shared: true });
       } finally {
         config.ccfoliaMode = false;
-        seatView.choose('auto');
+        seatView.follow();
       }
     });
 

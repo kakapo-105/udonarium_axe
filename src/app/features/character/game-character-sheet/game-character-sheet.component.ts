@@ -13,14 +13,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CardGameService } from '@axe/application/card/card-game.service';
-import { DiceRollService } from '@axe/application/dice/dice-roll.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { SaveProgress } from '@axe/application/file/save-progress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { CarryOutService, SAVE_REFUSED } from '@axe/application/tabletop/carry-out.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { BottomSheetService } from '@axe/application/ui/bottom-sheet.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
@@ -136,8 +135,7 @@ export class GameCharacterSheetComponent {
   private readonly translateFn = inject(TRANSLATE_FN);
   private readonly snackbar = inject(SnackbarService);
   private readonly rolePermission = inject(RolePermissionService);
-  private readonly cardGame = inject(CardGameService);
-  private readonly diceRoll = inject(DiceRollService);
+  private readonly carryOut = inject(CarryOutService);
   private readonly dataElementDeletion = inject(DataElementDeletionService);
   private readonly dataElementEdit = inject(DataElementEditService);
   private readonly confirm = inject(ConfirmService);
@@ -828,24 +826,15 @@ export class GameCharacterSheetComponent {
    * Saves the piece with its pictures as a zip file named after it, from the sheet's save button.
    *
    * Progress is shown while it saves and cleared half a second after. A click while a save is still
-   * running is ignored, as is one for a piece a room server withholds part of from this seat, or one
-   * of whose parts, saved with it, it withholds, which dropped back on a table would go to the whole
-   * room in that shape, as a copy would. So is one for
-   * a card whose front, or a die whose face, this seat may not read, which the file would hold.
+   * running is ignored, as is one for a thing this seat may not take out of the room, which is said
+   * ({@link CarryOutService.refusalOf}).
    */
   async saveToXML() {
     const obj = this.tabletopObject;
     if (!obj || this.isSaving()) return;
-    const parts = obj instanceof GameCharacter ? obj.partsAlong() : [];
-    if (isWithheldHere(obj) || parts.some((part) => isWithheldHere(part))) {
-      this.snackbar.show(this.translateFn('feature.inventory.sheet.saveWithheld'));
-      return;
-    }
-    if (
-      (obj instanceof Card && !this.cardGame.canReadFront(obj)) ||
-      (obj instanceof DiceSymbol && !this.diceRoll.readsFace(obj))
-    ) {
-      this.snackbar.show(this.translateFn('feature.inventory.sheet.saveFaceHidden'));
+    const refusal = this.carryOut.refusalOf(obj);
+    if (refusal) {
+      this.snackbar.show(this.translateFn(SAVE_REFUSED[refusal]));
       return;
     }
     const element = obj.commonDataElement?.getFirstElementByName('name');

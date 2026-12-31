@@ -143,13 +143,12 @@ describe('AgentChatTools check_chat', () => {
     const asLine = await check({ text, as: 'ゴブリン' });
     const asPalette = await check({ text, as: 'ゴブリン', palette: true });
 
-    expect(watch).toHaveBeenNthCalledWith(1, expect.objectContaining({ path: 'chatWindow', mode: 'chat' }));
-    expect(watch).toHaveBeenNthCalledWith(2, expect.objectContaining({ path: 'palette', mode: 'palette' }));
+    expect(watch).toHaveBeenNthCalledWith(1, expect.objectContaining({ mode: 'chat' }));
+    expect(watch).toHaveBeenNthCalledWith(2, expect.objectContaining({ mode: 'palette' }));
     const typed = TestBed.inject(ChatLintService).watch({
       text: computed(() => text),
       sendFrom: computed(() => goblin.identifier),
       gameType: computed(() => 'DiceBot'),
-      path: 'palette',
       mode: 'palette',
       tabIdentifier: computed(() => main.identifier),
     });

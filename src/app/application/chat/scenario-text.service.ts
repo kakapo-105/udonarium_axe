@@ -2,6 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
 import { ChatMessageService, type VerbatimSpeaker } from '@axe/application/chat/chat-message.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { WhisperTargetsService } from '@axe/application/chat/whisper-targets.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { Network } from '@axe/core/network/network';
@@ -9,9 +10,10 @@ import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEY_PREFIXES, storageKeyFor } from '@axe/core/storage/storage-keys';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { chatColorOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
+import { chatInkOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { writeRecipients } from '@axe/domain/chat/whisper-recipients';
 import { fileUnderFolder } from '@axe/domain/folder/folder-path';
 import { numberInOrder, withMovedInFolder } from '@axe/domain/folder/folder-tree';
 import { ScenarioText, type ScenarioTextSpeaker, scenarioTextSpeakerOf } from '@axe/domain/scenario-text/scenario-text';
@@ -45,6 +47,7 @@ export class ScenarioTextService {
   private readonly chat = inject(ChatMessageService);
   private readonly activeTab = inject(ActiveChatTabService);
   private readonly speaking = inject(ChatSpeakerService);
+  private readonly whisperTargets = inject(WhisperTargetsService);
   private readonly objectStore = inject(ObjectStore);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -111,7 +114,10 @@ export class ScenarioTextService {
       to: options.to ?? [],
       ...(color ? { color } : {}),
     });
-    if (message) this.markSent(text.identifier);
+    if (message) {
+      this.markSent(text.identifier);
+      this.whisperTargets.noteWhispered(writeRecipients(options.to ?? []));
+    }
     return message;
   }
 
@@ -128,7 +134,7 @@ export class ScenarioTextService {
     if (own) return own;
     const speaker = this.speakerOf(text);
     if (speaker.kind === 'system') return SYSTEM_COLOR;
-    return speaker.kind === 'character' ? chatColorOf(speaker.character, 0) : DEFAULT_CHAT_COLOR;
+    return speaker.kind === 'character' ? chatInkOf(speaker.character) : DEFAULT_CHAT_COLOR;
   }
 
   private speakerOf(text: ScenarioText, asked?: ScenarioTextSpeaker): VerbatimSpeaker {

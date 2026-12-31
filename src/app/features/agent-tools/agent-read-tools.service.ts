@@ -13,16 +13,19 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
+import type { ImageFile } from '@axe/core/storage/image-file';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { AudioTag } from '@axe/domain/media/audio-tag';
 import { CutIn } from '@axe/domain/media/cut-in';
-import { ImageTag } from '@axe/domain/media/image-tag';
+import { pickableImages } from '@axe/domain/media/pickable-images';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
+import { linesByWords, SafetyLine } from '@axe/domain/safety/safety-line';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { GridType } from '@axe/domain/tabletop/grid-type';
@@ -57,6 +60,7 @@ export class AgentReadTools {
   private readonly rules = inject(RoomRulesService);
   private readonly permission = inject(RolePermissionService);
   private readonly tagLock = inject(ImageTagLockService);
+  private readonly imageStorage = inject(ImageStorage);
   private readonly chat = inject(ChatMessageService);
   private readonly activeTab = inject(ActiveChatTabService);
   private readonly visibleTabs = inject(VisibleChatTabsService);
@@ -145,6 +149,10 @@ export class AgentReadTools {
     const open = this.openTab(tabs);
     const hands = this.cards.hands();
     const absentHands = this.cards.absentHands();
+    const lines = linesByWords(this.objectStore.getObjects(SafetyLine)).map(({ words, treated }) => ({
+      words,
+      treatment: treated,
+    }));
     return {
       seat: {
         name: PeerCursor.myCursor?.name ?? '',
@@ -177,6 +185,7 @@ export class AgentReadTools {
       seats: this.objectStore.getObjects<PeerCursor>(PeerCursor).map((cursor) => cursor.name),
       ...(hands.length > 0 ? { hands } : {}),
       ...(absentHands.length > 0 ? { absent_hands: absentHands } : {}),
+      ...(lines.length > 0 ? { safety_lines: lines } : {}),
       events_cursor: this.events.cursorNow(),
     };
   }
@@ -233,6 +242,14 @@ export class AgentReadTools {
     return { tab: { id: tab.identifier, name: tab.name }, lines };
   }
 
+  /**
+   * The pictures this seat may pick, the latest added first: what the tool comes with is added as it
+   * starts and is enough to fill the list by itself, which would cut off what was added since.
+   */
+  private pictures(): ImageFile[] {
+    return pickableImages(this.imageStorage.images, this.tagLock.sight()).reverse();
+  }
+
   private assets(kind: string, name: unknown, limit: number): unknown {
     const listed = (things: readonly Listed[]) => filterByName(things, (thing) => thing.name, name, limit);
     switch (kind) {
@@ -252,7 +269,7 @@ export class AgentReadTools {
         );
       case 'images':
         return listed(
-          ImageTag.searchImages([], this.tagLock.sight()).map((image) => ({
+          this.pictures().map((image) => ({
             id: image.identifier,
             name: image.name,
           }))

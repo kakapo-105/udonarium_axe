@@ -7,6 +7,28 @@
       "off": "OFF"
     },
     "hiddenName": "???",
+    "colour": {
+      "red": "Red",
+      "orange": "Orange",
+      "brown": "Brown",
+      "yellow": "Yellow",
+      "green": "Green",
+      "cyan": "Cyan",
+      "blue": "Blue",
+      "purple": "Purple",
+      "pink": "Pink",
+      "white": "White",
+      "gray": "Grey",
+      "black": "Black"
+    },
+    "seat": {
+      "viewOnly": "While watching you can only look",
+      "cannotMakeCharacter": "This seat cannot make characters: it is only watching, or the GM has kept players from making them"
+    },
+    "confirm": {
+      "delete": "Delete \"{{name}}\"? It is gone from the room and cannot be brought back."
+    },
+    "copyFailed": "Could not copy. Select the text and copy it by hand",
     "button": {
       "ok": "OK",
       "cancel": "Cancel",
@@ -17,7 +39,8 @@
       "copy": "Copy",
       "yes": "Yes",
       "no": "No",
-      "back": "Back"
+      "back": "Back",
+      "undo": "Undo"
     },
     "dialog": {
       "confirmTitle": "Confirm",
@@ -33,7 +56,9 @@
       "ja": "日本語",
       "en": "English",
       "ko": "한국어",
-      "switchTooltip": "Switch language"
+      "zh-Hans": "简体中文",
+      "zh-Hant": "繁體中文",
+      "switchTooltip": "Choose the language"
     },
     "chat": {
       "systemName": "System",
@@ -44,6 +69,12 @@
       "auto": "Theme: Auto",
       "dark": "Theme: Dark",
       "light": "Theme: Light"
+    },
+    "wordSize": {
+      "standard": "Text size: Standard",
+      "large": "Text size: Large",
+      "extraLarge": "Text size: Extra large",
+      "small": "Text size: Small"
     },
     "motion": {
       "auto": "Animation: Auto",
@@ -78,6 +109,7 @@
       "characterRoster": "Characters on the table",
       "handOverview": "Everyone's hands",
       "roomSnapshot": "Auto Save",
+      "scenarioPack": "Scenario parts",
       "replay": "Replay",
       "popOut": "Open in its own window",
       "joinWindow": "Add to a window already open, as a tab",
@@ -175,6 +207,7 @@
       "sewer_bricks": "Wet sewer bricks",
       "oak_parquet": "Oak parquet",
       "dock_concrete": "Warehouse concrete",
+      "neon_deck": "Floor lit by neon",
       "wall_facade_concrete": "Concrete office facade",
       "wall_sf_glass": "Light-banded black glass",
       "wall_sf_panel": "Glowing white panels",
@@ -194,6 +227,7 @@
       "wall_tower_tile": "Tiled shop block",
       "wall_tower_flats": "Flats with balconies",
       "wall_sf_neon": "Shop block hung with neon",
+      "wall_neon_bar": "Neon bar wall",
       "ladder_up": "Ladder up"
     },
     "reorder": {
@@ -217,32 +251,6 @@
     }
   },
   "feature": {
-    "voice": {
-      "connecting": "Voice: connecting",
-      "open": "Voice: connected",
-      "closed": "Voice: disconnected",
-      "replaced": "Voice: taken over by another page"
-    },
-    "automation": {
-      "active": "AI control: active",
-      "inactive": "AI control: stopped",
-      "stop": "Stop",
-      "enable": "Enable",
-      "sessionHint": "Grants last for this session only and reset on reload, connection or role changes.",
-      "scope": {
-        "read_visible": "Read visible information",
-        "move_piece": "Move pieces",
-        "send_chat": "Send chat",
-        "edit_resource": "Adjust the speaking character’s resources (e.g. :HP-5)",
-        "use_palette": "Use chat palettes (references, targets and resource edits included)",
-        "edit_buff": "Edit buffs and debuffs",
-        "create_piece": "Create pieces, change who can read them and clear them away",
-        "prepare_room": "Prepare the room (generate and switch tables, add chat tabs and shared notes), GM only"
-      },
-      "ownedOnly": "Limit AI control to pieces owned by this user",
-      "roomHint": "This setting applies to the room. Only the GM can change it. When off, the GM’s AI can edit any piece or note, including concealed ones.",
-      "audit": "Recent operations (up to 100)"
-    },
     "aiGm": {
       "title": "AI GM",
       "hint": "Let an AI take this game master's seat, with an API key kept in the bridge on this computer. It runs on Claude at first, and on other AIs by how the bridge is started. The key never enters the browser. The AI's lines are marked, and it can be stopped at any time.",
@@ -296,7 +304,7 @@
         "tabsHint": "With none chosen, it listens to every tab. Once some are chosen, lines in the other tabs do not reach it, its call name included (a whisper to its seat still does)",
         "pieces": "Pieces the AI runs",
         "noPieces": "None yet",
-        "piecesHint": "Pieces marked as NPCs, and pieces this seat owns. Mark a piece as an NPC from its right-click menu"
+        "piecesHint": "Pieces marked as NPCs, and pieces this seat owns. Mark a piece as an NPC from its menu"
       },
       "instructions": {
         "heading": "Instructions for the AI GM",
@@ -739,7 +747,8 @@
         "gatherWithAway": "{{name}} (bring in {{count}} more)",
         "allies": "Stands with:",
         "players": "Players:",
-        "playersHint": "The players ticked share the sight of every piece of the party and may look out of any of them in first person. For a table that moves one piece together, put the piece in a party and tick its players."
+        "playersHint": "The players ticked share the sight of every piece of the party and may look out of any of them in first person. For a table that moves one piece together, put the piece in a party and tick its players.",
+        "partyName": "Party name"
       }
     },
     "hotbar": {
@@ -796,7 +805,7 @@
         "soundOnly": "Sound only",
         "dock": "Dock it to the piece",
         "takesInCaster": "Include my own piece when aiming at everything inside",
-        "takesInCasterHint": "“Aim at everything inside” on the range’s right-click menu aims at the piece it follows as well",
+        "takesInCasterHint": "“Aim at everything inside” on the range’s menu aims at the piece it follows as well",
         "unchosen": "(choose one)",
         "iconAuto": "Taken from what it holds",
         "colorAuto": "The colour of its kind",
@@ -829,7 +838,7 @@
         "appearancePortrait": "Portrait",
         "appearanceSize": "Size",
         "appearanceKeep": "Leave",
-        "appearanceHint": "A box left empty is left alone. The picture and the portrait are numbered from one, in the order the character carries them. The size is in cells. The portrait reaches this screen alone.",
+        "appearanceHint": "Blank parts are left as they are. Numbers count from 1; press the button beside one to choose from the pictures. Size is in cells. The portrait number affects your screen only, the rest everyone.",
         "pictureEffect": "Picture effects",
         "pictureEffectOwn": "Combination: {{look}}",
         "pictureEffectFromPiece": "Take the piece's effects",
@@ -891,7 +900,46 @@
       },
       "lock": "Hold it where it stands",
       "pageTitle": "Page {{page}}",
-      "shortcutHint": "1–0 fires a slot · shift and a number picks a page · [ ] turns the page"
+      "shortcutHint": "1–0 fires a slot · shift and a number picks a page · [ ] turns the page",
+      "deed": {
+        "turn": {
+          "next": "Next turn",
+          "prev": "Previous turn",
+          "reset": "Reset turn order"
+        },
+        "focus": "Look at the piece",
+        "firstPerson": "See as the piece",
+        "diceDeploy": "Bring out own dice",
+        "diceRoll": "Reroll own dice",
+        "appearance": "Change the look",
+        "group": "Multi-action"
+      },
+      "note": {
+        "effect": "Effect",
+        "range": "Range",
+        "diceDeploy": "Own dice",
+        "diceRoll": "Own dice",
+        "panel": "Panel",
+        "menu": "Menu",
+        "focus": "View",
+        "firstPerson": "View",
+        "sound": "Sound",
+        "cutIn": "Cut-in",
+        "scene": "Scene",
+        "prefill": "Draft",
+        "turn": "Turn order",
+        "appearance": "Look",
+        "group": "{{count}} slots in order"
+      },
+      "emptyBar": {
+        "press": "Press a slot to fill it.",
+        "carry": "Lines of a chat palette can be dragged onto a slot"
+      },
+      "tip": {
+        "actor": "as {{actor}}",
+        "key": "Key {{key}}"
+      },
+      "pageHolding": "Page {{page}} (Shift+{{page}}), {{count}} slots"
     },
     "plTools": {
       "buffView": "Buff display (all)",
@@ -901,7 +949,8 @@
         "next": "Next",
         "nextHint": "Next: end your character’s turn and hand it on",
         "end": "Done",
-        "endHint": "Done: end your character’s turn (your side chooses who moves next)"
+        "endHint": "Done: end your character’s turn (your side chooses who moves next)",
+        "own": "Your turn"
       },
       "active": {
         "title": "Character being moved",
@@ -1169,7 +1218,8 @@
         "multiDirectionHint": "Faces the cut-in several ways, but only while the table is seen from above.",
         "unknownSpeaker": "???",
         "trySpeaker": "Play as",
-        "trySpeakerNobody": "Nobody"
+        "trySpeakerNobody": "Nobody",
+        "multiDirectionWhere": "Whether cut-ins face the seats on every side is set under \"How you see the table\", for a tabletop display."
       },
       "cutInEditor": {
         "tabBasic": "Settings",
@@ -1448,7 +1498,7 @@
         "brakeHint": "Stops the music as a record stops, its pitch falling as it slows",
         "resetEffects": "Turn every effect off",
         "cueSet": "Mark the place the track is at as cue {{ slot }}",
-        "cueJump": "Jump to cue {{ slot }}. Right-click to clear it",
+        "cueJump": "Jump to cue {{ slot }}. Right-click or hold to clear it",
         "quantize": "Quantize",
         "quantizeHint": "A change of track waits for the next bar, and a jump to a cue for the next beat. Cues are placed on the beat too",
         "tab": {
@@ -1457,7 +1507,7 @@
           "mix": "Mix"
         },
         "padEmpty": "Empty pad. The game master can press it to choose a sound",
-        "padFire": "Play {{ name }} (an effect once, a background sound on or off, music as the track). The game master can right-click to clear it",
+        "padFire": "Play {{ name }} (an effect once, a background sound on or off, music as the track). The game master can right-click or hold to clear it",
         "padPickerTitle": "Sound for pad {{ slot }}",
         "beatLight": "Beat light",
         "beatLightHint": "Makes the edges of everyone's screen glow softly with the beat of the track, never more than three times a second",
@@ -1592,6 +1642,7 @@
         "handOverConfirm": "Hand {{from}}'s {{count}} cards over to {{to}}? They move face down, or face up where the room shows every hand."
       },
       "deckDialog": {
+        "title": "Make a deck from pictures",
         "hint": "Makes one card per image carrying the tag, gathered into a single deck.",
         "tag": "Image tag",
         "tagUnset": "(pick one)",
@@ -1748,7 +1799,7 @@
         "saving": "Saving {{percent}}%",
         "save": "Save",
         "description": "Description",
-        "descriptionHint": "Shown when the pointer rests on the die"
+        "descriptionHint": "Shown when the pointer rests on the die, or the die is pressed"
       },
       "tableSetting": {
         "title": "Dice tables",
@@ -2463,7 +2514,8 @@
       "unactedMessage": "These have not taken a turn this round. Moving the round on now takes them into the next one without having acted.",
       "unactedMore": "and {{n}} more",
       "unactedProceed": "Move on anyway",
-      "commandRefused": "\"{{command}}\" did nothing ({{reason}})"
+      "commandRefused": "\"{{command}}\" did nothing ({{reason}})",
+      "turnWord": "Turn"
     },
     "inventory": {
       "contextMenu": {
@@ -2554,6 +2606,7 @@
         "copyWithheld": "This cannot be copied: part of it came from a room server in its withheld shape.",
         "saveWithheld": "This cannot be saved: part of it came from a room server in its withheld shape.",
         "saveFaceHidden": "This cannot be saved: its front or face is not shown to you.",
+        "saveUndisclosed": "Its contents are not disclosed to you, so it cannot be saved",
         "saveSealed": "A sealed die cannot be saved, as its face is in this browser alone. Reveal it first.",
         "popupWidth": "Popup width",
         "popupMaxHeight": "Popup max height",
@@ -2662,7 +2715,12 @@
         "portraitsManageTitle": "Portraits - {{name}}",
         "sectionJump": "Jump to section",
         "foldSection": "Collapse",
-        "unfoldSection": "Expand"
+        "unfoldSection": "Expand",
+        "portraitsMoved": "Portraits rearranged",
+        "portraitsMovedLines": "Portraits rearranged; {{lines}} numbers in the palette now point at the same pictures",
+        "arrangePortraitsHint": "Reorder portraits, sort them into folders and delete several at once",
+        "novelSize": "Portrait size",
+        "novelSizeHint": "How large this character stands over the chat and in novel mode on everyone’s screen (double-click for 100%)"
       },
       "settingsTab": {
         "inventorySetting": "Inventory settings",
@@ -2844,7 +2902,11 @@
           "nextTarget": "Target the pieces of the other side one at a time, nearest first",
           "disclosure": "Switch who the picked pieces are disclosed to (GM only ⇔ everyone)",
           "ruler": "Take up or put away the ruler",
-          "enter": "Confirm the targets picked for an effect",
+          "walk": "Walk the picked pieces a cell (W is up the screen)",
+          "walkHex": "Walk the picked pieces a cell (W and S up and down, A, D, Z and C aslant)",
+          "copy": "Copy what is picked",
+          "paste": "Paste what was copied, in another room too",
+          "enter": "Confirm the targets picked for an effect, or walk the way drawn",
           "escape": "Stop picking targets, or drop the selection",
           "undo": "Undo what you did",
           "redo": "Redo what you undid"
@@ -2965,6 +3027,7 @@
         "makeSecretShort": "Keep",
         "clearSecretShort": "Free"
       },
+      "loading": "Reading the files…",
       "tooLarge": {
         "one": "“{{name}}” was not loaded because it is too large ({{limits}})",
         "many": "“{{name}}” and {{count}} more were not loaded because they are too large ({{limits}})",
@@ -2974,6 +3037,8 @@
         "separator": ", ",
         "shrunkOne": "1 image in the zip was too large and was made smaller to fit {{mb}} MB",
         "shrunkMany": "{{count}} images in the zip were too large and were made smaller to fit {{mb}} MB",
+        "unreadOne": "\"{{name}}\" could not be read: it is broken, or of a kind that cannot be used",
+        "unreadMany": "\"{{name}}\" and {{count}} more could not be read: they are broken, or of a kind that cannot be used",
         "sentenceSeparator": ". "
       },
       "removal": {
@@ -3077,7 +3142,6 @@
         "radialDisclosure": "Access & owner",
         "radialObject": "Piece actions",
         "moveMode": "Getting about",
-        "showEveryone": "Show everyone",
         "buffGroup": "Buffs & effects",
         "sightGroup": "Sight and view",
         "handlingGroup": "Display and handling",
@@ -3093,7 +3157,8 @@
         "battleEffect": "Choose attack effect…",
         "battleSide_left": "Put on the left",
         "battleSide_right": "Put on the right",
-        "battleSide_none": "Leave out of the lineup"
+        "battleSide_none": "Leave out of the lineup",
+        "showEveryone": "Show everyone"
       },
       "panel": {
         "sheet": "Character sheet",
@@ -3101,7 +3166,8 @@
         "chatPaletteWithName": "{{name}} chat palette",
         "remoteControllerWithName": "{{name}} remote controller",
         "buffEditWithName": "{{name}} buffs",
-        "generator": "Create a piece"
+        "generator": "Create a piece",
+        "portraitsWithName": "Arrange portraits - {{name}}"
       },
       "generator": {
         "pickImage": "Pick image",
@@ -3180,7 +3246,7 @@
         "successNoImage": "Character piece created (image could not be fetched; set it manually later).",
         "systemUnknown": "Taken in. A warehouse sheet pasted as its address brings its skill table and palette too.",
         "sourceAppspot": "Character Sheet Vault (character-sheets.appspot.com): paste JSON or the character URL (auto-fetched)",
-        "sourceYtsheet": "Yuto-sheet II (SW2.5, AR2E): paste the character URL (auto-fetched), or its ?mode=json JSON",
+        "sourceYtsheet": "Yuto-sheet II: paste the character URL (auto-fetched), or its ?mode=json JSON",
         "unsupported": "Unsupported URL. Paste a CCFOLIA character JSON instead.",
         "unsupportedCharaxiv": "CharaXiv URL fetching is not supported. Paste the JSON from CharaXiv’s \"Copy for CCFOLIA\" output.",
         "fetchFailed": "Fetch failed. A network error or invalid URL may be the cause. Try pasting the raw JSON instead.",
@@ -3188,7 +3254,7 @@
           "title": "Support matrix (service × data type)",
           "systemsTitle": "Supported game systems",
           "legend": "✅ supported / 🔸 partial / 🔁 via CCFOLIA / ✖ unsupported",
-          "verifiedNote": "★ = systems with a dedicated profile (optimized import). Others use generic import (name, key fields and data preserved structurally).",
+          "verifiedNote": "★ = systems whose resources and abilities come in with a chat palette that rolls them (no palette where the dice of the system are not known here). The others come in under the headings of the sheet's own page.",
           "source": {
             "ccfolia": "CCFOLIA format",
             "charasheet": "Character Storage",
@@ -3217,9 +3283,9 @@
           },
           "coverage": {
             "ccfolia": "System-agnostic (depends on the exporting service)",
-            "charasheet": "All hosted systems via generic import (★ optimized)",
-            "appspot": "All hosted systems via generic import (★ optimized; Saikoro Fiction gets a skill table)",
-            "ytsheet": "Dedicated import for Sword World 2.5 and Arianrhod RPG 2E",
+            "charasheet": "Every system under the headings of its own page (★ with resources, abilities and a palette)",
+            "appspot": "Every system under the headings of its own page (★ with resources, abilities and a palette; Saikoro Fiction gets a skill table)",
+            "ytsheet": "Ten systems under the headings of their own pages (★ with abilities and a palette)",
             "charaxiv": "Imported via \"Copy for CCFOLIA\""
           }
         }
@@ -3309,6 +3375,33 @@
           "fromAilments": "Also showing the looks of",
           "fromState": "Shown by {{name}}"
         }
+      },
+      "portraits": {
+        "title": "Arrange portraits",
+        "inUse": "In use",
+        "use": "Use this folder",
+        "piece": "Piece picture when used",
+        "pieceKept": "Leave as it is",
+        "pieceChosen": "Changes to the one set",
+        "pieceSet": "Use selected",
+        "pieceSetHint": "Shows the selected picture on the table piece when this folder is taken into use",
+        "pieceClear": "Leave it",
+        "chosen": "{{count}} selected",
+        "hint": "Click to select, drag to reorder (Ctrl or Shift selects several)",
+        "hintReadOnly": "View only. Those who may handle this piece can rearrange it",
+        "add": "Add image",
+        "shown": "Piece",
+        "shownHint": "The picture the piece shows on the table",
+        "show": "Show on piece",
+        "rename": "Rename",
+        "replace": "Replace image",
+        "toFront": "To front",
+        "toBack": "To end",
+        "moveTo": "Move to folder",
+        "confirmDelete": "Delete {{count}} portraits?",
+        "emptyFolder": "This folder is empty. Drag portraits into it",
+        "earlier": "Move earlier",
+        "later": "Move later"
       }
     },
     "light": {
@@ -3910,6 +4003,7 @@
         "fogModeHint": "Easy holds cleared ground lit for good, and a piece once found is followed wherever it goes. Normal keeps the ground cleared but lets it darken, and loses a piece that walks into ground nobody has reached. Hard closes the fog again the moment nobody is looking.",
         "fogColor": "Fog colour",
         "fogReset": "Reset the fog",
+        "fogResetConfirm": "Cover all the ground cleared on this table again? What was cleared cannot be brought back.",
         "openRoomSettings": "Open room settings",
         "roomSettingsHint": "Movement range, zone of control and the default dice bot belong to the room",
         "sectionMoveRange": "Movement range",
@@ -3930,10 +4024,6 @@
         "zocAlways": "Held ground",
         "zocAlwaysHint": "Keep showing the ground held against the piece that is picked",
         "zocHint": "A piece is an enemy where the NPC mark differs from the one being moved, and the cells around it get in the way. A piece you cannot see holds no ground.",
-        "recommendedView": "Recommended view",
-        "recommendedView_perspective": "3D (seen along the table)",
-        "recommendedView_flat": "2D (seen from above)",
-        "recommendedViewHint": "How this table is best read. Readers whose view is set to auto are given it; readers who picked a view of their own keep it.",
         "sectionBackgroundLayers": "Layers",
         "backgroundLayerHint": "These drift under a table drawn on a transparent picture, or over it. They stack from the back, and each shows whatever is beneath it. A picture is laid edge to edge, and whatever reaches past the board is cut off. Set the placement to Backdrop to lay a long picture across the whole screen behind the table; it follows the camera a little as the view turns or moves. The less it follows, the further away it looks, so a few stacked together give depth.",
         "backgroundLayerAdd": "+ Add a layer",
@@ -3983,6 +4073,7 @@
           "iceCave": "Ice cave",
           "sandTomb": "Sand tomb",
           "illegalBar": "Illegal bar",
+          "neonBar": "Illegal bar (SF)",
           "abandonedBuilding": "Abandoned building",
           "containerWarehouse": "Container warehouse",
           "sewer": "Sewer",
@@ -4203,7 +4294,6 @@
           "jetty": "Pier",
           "lava": "Lava",
           "roofUnit": "Rooftop unit",
-          "roof": "Roof",
           "counter": "Counter",
           "stool": "Stool",
           "table": "Table",
@@ -4331,7 +4421,8 @@
           "hangingChains": "Hanging chains",
           "bloodSigil": "Blood sigil",
           "throneSigil": "Throne sigil",
-          "summoningCircle": "Summoning circle"
+          "summoningCircle": "Summoning circle",
+          "roof": "Roof"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -4385,7 +4476,8 @@
           "lightMotion": "Light motion",
           "lightMotionOwn": "As the place has it",
           "fog": "Start with the fog of war drawn",
-          "traps": "Traps"
+          "traps": "Traps",
+          "climb": "Climbing onto terrain"
         },
         "actions": {
           "generate": "Generate",
@@ -4572,8 +4664,8 @@
           "village": "Farming village",
           "barbarianFort": "Barbarian fort",
           "stoneFort": "Stone fort",
-          "oldTown": "Old town (medieval)",
-          "castleTown": "Castle town"
+          "castleTown": "Castle town",
+          "oldTown": "Old town (medieval)"
         },
         "season": {
           "none": "Any",
@@ -4606,6 +4698,16 @@
           "alarm": "Trip wire",
           "rune": "Rune of blasting",
           "roll": "Dodge"
+        },
+        "climb": {
+          "own": "As it is made",
+          "all": "All of it",
+          "none": "None of it"
+        },
+        "climbHint": {
+          "own": "Pieces stay off houses and town walls, and can stand on city buildings, trees and rocks",
+          "all": "Pieces can stand on roofs and mountains too",
+          "none": "Pieces stand on nothing. They still cross bridges and walk under branches"
         }
       },
       "groundBrush": {
@@ -4691,58 +4793,69 @@
         "fire": "Play",
         "cancel": "Cancel"
       },
-      "displaySetting": {
-        "title": "Tabletop display",
-        "intro": "Settings for a large display several people sit around, playing in the same room. The recommended settings above put in all but the real size at once.",
-        "sectionView": "View",
-        "seatView": "This screen",
-        "viewMode_auto": "As the table asks",
-        "viewMode_perspective": "3D (from an angle)",
-        "viewMode_isometric": "Isometric (from above a corner)",
-        "viewMode_flat": "2D (from above)",
-        "nowFlat": "Looking straight down on the table",
-        "nowPerspective": "Looking along the table",
-        "nowIsometric": "Looking down from above a corner, without perspective",
-        "tableRecommend": "What this table recommends",
-        "tableRecommendsFlat": "Recommend 2D, seen from above",
-        "sectionPieces": "Pieces",
-        "pieceImageInCell": "Hold a piece picture to its cell",
-        "pieceImageInCellHint": "While the table is seen from above, a tall picture is kept inside its cell, so the pieces behind it are not hidden. It does nothing while the table is seen along.",
-        "sectionAround": "All-round display",
-        "sectionReach": "Menus and controls",
-        "sectionRealSize": "Real size",
-        "scopeOwn": "this screen",
-        "scopeRoom": "room, master",
-        "scopeTable": "table, master",
-        "whenFlat": "in 2D",
-        "sectionTopDown": "Looking straight down",
-        "topDown_northUp": "Keep north at the top",
-        "topDown_bare": "Hide piece pedestals and shadows",
-        "topDown_labelsBelow": "Show names and bars under pieces",
-        "topDownHint": "Applies only while you look straight down, and is kept on this screen alone. It does nothing in first or third person. Hiding pedestals keeps the target and facing marks.",
+      "seatView": {
+        "title": "How you see the table",
+        "open": "Open how you see the table",
+        "view_perspective": "3D",
+        "view_flat": "2D",
+        "view_tabletop": "Tabletop display",
+        "viewHint_perspective": "In depth, from an angle",
+        "viewHint_flat": "From above, like a map",
+        "viewHint_tabletop": "A screen laid flat, all sat round it",
+        "name_perspective": "3D",
+        "name_isometric": "3D (isometric)",
+        "name_flat": "2D",
+        "name_tabletop": "Tabletop display",
+        "recommended": "Suggested",
+        "follows": "You see the table as suggested ({{view}}), and will go on doing so as the suggestion changes.",
+        "chosen": "You chose this yourself ({{view}}). It stays so on every table.",
+        "follow": "Back to the suggestion ({{view}})",
+        "throughPiece": "You are seeing through a piece or following one. What you choose here shows once you are back at the table.",
+        "fine": "Finer settings for {{view}}",
+        "isometric": "Drop the perspective (isometric)",
+        "orthographic": "Drop the perspective",
+        "forgetFine": "Put the finer settings back",
+        "ownOnly": "Only this screen changes. Nobody else sees any of it.",
+        "recommendation": "What this table suggests",
+        "recommend_perspective": "3D (from an angle)",
+        "recommend_flat": "2D (from above)",
+        "recommendHint": "Changes only the screens that go by the suggestion. Those with a choice of their own keep it.",
+        "turnedNotice": "The suggested view is now \"{{view}}\", so your screen has changed to it.",
+        "turnBack": "Back to {{view}}",
+        "lookNotice": "The suggested look is now \"{{look}}\".",
+        "lookBack": "Back to the look before",
+        "lookPlain": "the plain look",
+        "around": "For the seats on every side",
+        "look_northUp": "Keep north at the top",
+        "look_bare": "Hide piece pedestals and shadows",
+        "look_labelsBelow": "Show names and bars under pieces",
+        "reach": "Menus and controls",
+        "realSize": "Real size",
+        "lookShort_northUp": "north at the top",
+        "lookShort_bare": "no pedestals or shadows",
+        "lookShort_labelsBelow": "names and bars below",
+        "ownWhereFlat": "On tables that suggest 2D, you get the view you chose ({{view}}).",
+        "chosenWhereFlat": "You chose this yourself ({{view}}). Tables that suggest 3D are shown in 3D.",
+        "followsLook": "Take these three from what the table suggests",
+        "advisedLook": "This table suggests \"{{look}}\".",
+        "advisedNone": "This table suggests no look.",
+        "onlyWhereFlat": "See tables that suggest 3D in 3D",
+        "recommendLook": "Suggest a look from above as well",
+        "short_perspective": "3D",
+        "short_flat": "2D",
+        "short_tabletop": "Tabletop",
+        "hideWidget": "Hide this switch",
+        "widgetHead": "View",
+        "followShort": "Suggested ({{view}})",
+        "followHint": "Go by what the game master suggests for each table",
+        "followAll": "Go by the suggestion on 2D tables too",
+        "lookHead": "From above",
         "followFocus": "Follow where the GM points",
         "followFocusHint": "When the GM points at a piece or a place, this screen's view moves there. Turn it off to look around on your own."
       },
-      "topDownLook": {
-        "advise": "Advise a look for this table",
-        "adviseHint": "Applies only to those looking straight down, and may be set even where the recommended view is 3D. Each reader chooses whether to follow it under \"Table advice\" in \"Tabletop display\".",
-        "adviceHere": "This table advises: {{look}}",
-        "adviceNone": "This table advises no look",
-        "following": "Following the advice",
-        "notFollowing": "Using your own look",
-        "follow": "Follow on this table",
-        "stopFollowing": "Stop following",
-        "treatment": "Table advice",
-        "treatment_ask": "Ask each time",
-        "treatment_always": "Always follow",
-        "treatment_never": "Never follow",
-        "treatmentHint": "With \"Ask each time\", looking straight down on a table that advises a look asks at the bottom of the screen whether to follow it. Following lasts while you are on that table, and ends when the page is reloaded.",
-        "plain": "none of the three",
-        "short_northUp": "north at the top",
-        "short_bare": "no pedestals or shadows",
-        "short_labelsBelow": "names and bars below",
-        "askNotice": "Looking straight down, this table advises: {{look}}.",
-        "changedNotice": "This table now advises: {{look}}. You are following it."
+      "displaySetting": {
+        "pieceImageInCell": "Hold a piece picture to its cell",
+        "pieceImageInCellHint": "While the table is seen from above, a tall picture is kept inside its cell, so the pieces behind it are not hidden. It does nothing while the table is seen along."
       },
       "trigger": {
         "unnamed": "Trap",
@@ -4789,8 +4902,6 @@
       "sectionView2d": "Seen from above",
       "sectionMoveRange": "Movement range",
       "sectionZoc": "Zone of control",
-      "ccfoliaMode": "CCFOLIA mode",
-      "ccfoliaModeHint": "Defaults automatic views to top-down when the table has no explicit recommendation, hides character bases, and shows menu items by role.",
       "sectionFacing": "Which way a piece faces",
       "ruledByTable": "Each table rules this for now. Change one here and the room takes it over.",
       "ruledByRoom": "The room rules this, the same whichever table is out.",
@@ -4896,16 +5007,13 @@
       "tab_utility": "Utilities",
       "uiTab_shared": "Room",
       "uiTab_skin": "Skin",
-      "uiTab_tabletop": "Tabletop",
+      "uiTab_tabletop": "Your view",
       "characterImportHint": "Brings a piece in from an outside character sheet service. What comes in is placed on the table and reaches the other players.",
       "moveStrict": "Strict movement",
       "moveStrictHint": "Lifting a piece draws the cheapest way to the cell under the pointer. The piece walks that line down, so a wavering hand is not counted as going the long way about. Walls and no-entry cells are not crossed, and the line does not reach past what the piece can walk. The whole room sees the move being worked out. A piece with no move to speak of is still set down wherever the hand leaves it. The game master alone, holding shift while taking a piece up, carries it along with the hand instead, with no way drawn. Space, while a way is being drawn, turns the move over to jumping: anything but a face too sheer to climb is somewhere to land, however high it stands, and the piece leaps from the cell in front of it.",
-      "flatTableHint": "These have something to say only while the table is seen from straight above.",
-      "orthographicProjection": "Drop the perspective (for a screen laid flat)",
       "hoverDetailPlacement": "Hover detail of a piece",
       "hoverDetailPlacement_piece": "Beside the piece (classic)",
       "hoverDetailPlacement_screen-edges": "On all four screen edges (view only)",
-      "sectionFlatMenu": "How menus open",
       "tabletopMenuStyle": "Context menu",
       "tabletopMenuStyle_standard": "Standard",
       "tabletopMenuStyle_four-way": "Four-way",
@@ -4926,8 +5034,6 @@
       "multiAnglePieceRevolutionSeconds": "Piece rotation (one lap)",
       "multiAnglePauseSeconds": "Pause after each 90°",
       "seconds": "sec",
-      "sectionRealSize": "Real size",
-      "realSizeHint": "The measurement of the screen, the width of a square and the view lock belong to this browser alone, and reach nobody else.",
       "viewLock": "Lock the view (no panning, zooming or turning)",
       "realSize": "Draw one square at its real width",
       "realSizeCalibrate": "Recalibrate",
@@ -4939,12 +5045,6 @@
       "realSizeReset": "Reset this device's settings",
       "tab_ui": "UI",
       "sharedHint": "These reach everyone in the room, and only the game master may change them.",
-      "aroundTableHint": "Applies to this screen alone. For a large display several people sit around, playing in the same room. Tabletop mode, on the tabletop display panel, puts in all but the real size at once.",
-      "tabletopRecommended": "Turn on the settings a tabletop display wants",
-      "tabletopRecommendedHint": "Sets everything below to what a table with seats around it asks for, and lays this screen flat. Turning it off puts the settings back to their defaults and leaves the view where it is. The real size and the room’s own \"keep a piece inside its cell\" are not included.",
-      "sectionPieceLabels": "What a piece shows",
-      "sectionTicker": "Edge ticker",
-      "sectionScreenAndWindows": "The screen and its windows",
       "sectionView3d": "Seen along the table",
       "imageBillboard": "Keep piece images facing the reader",
       "sectionAilmentLooks": "Looks of status ailments",
@@ -4959,12 +5059,10 @@
       "pieceGaugeNamesHint": "Name resources separated by commas, and every piece shows those it has as bars over its head. A resource whose \"Show a bar on the piece\" is unticked in its sheet stays off. Left empty, each resource keeps to its own setting.",
       "tickerHint": "Runs a line sent with the ticker button in the chat input around the four edges of the screen.",
       "sectionMeasure": "Measuring this screen",
-      "measureHint": "Measures this screen against an ID-1 card. What is measured stays on this screen for this session alone.",
-      "realSizeWhere": "Measure the screen under Utility first, then a square can be drawn at its real size.",
+      "measureHint": "Measures this screen against an ID-1 card. What is measured stays on this screen for this session alone. Squares are drawn at that size while the table is seen as a tabletop display.",
       "realSizeCellMm": "Real width of a square",
       "realSizeSummary": "One square = {{mm}}mm ({{inches}} in) = {{distance}} {{unit}}",
       "realSizeSummaryPlain": "One square = {{mm}}mm ({{inches}} in)",
-      "forgetOwnDisplay": "Forget this screen's settings",
       "panelRotation": "Let windows be turned a quarter at a time",
       "panelRotationHint": "Puts a turn button on the title bar of every common window, so one can be set facing whichever side of the table is reading it.",
       "tickerEnabled": "Show edge ticker",
@@ -5033,7 +5131,11 @@
         "kind_adventure": "Dungeon exploration",
         "kindHint_adventure": "Entering a floor, fights beginning and ending, and the lines of hits and damage",
         "kind_undo": "Undone actions",
-        "kindHint_undo": "Putting values on a sheet back, and redoing them"
+        "kindHint_undo": "Putting values on a sheet back, and redoing them",
+        "kind_schedule": "Schedule",
+        "kindHint_schedule": "Dates offered for the next session, and the one settled on",
+        "kind_stage": "Session plan",
+        "kindHint_stage": "That a private talk began"
       },
       "stampUse_line": "Stamps as lines",
       "stampUse_reaction": "Reactions",
@@ -5063,7 +5165,10 @@
       "moveKindsPlaceholder": "e.g. Full:3:,Normal:1:,Limited:1:3",
       "moveKindsHint": "Rows of \"name:factor:cap (m)\" separated by commas. Movement is multiplied by the factor, and a kind with a cap goes no further than that. Leave the cap empty for none. The first kind is the default, and another can be chosen from the band while a move is worked out. Leave empty for a single kind that goes as far as the movement says.",
       "pathMove": "Draw the way as straight legs on a table with no grid",
-      "pathMoveHint": "On a table with no grid, a move is worked out as a way of straight legs measured in metres instead of in cells. Terrain and engagement zones stop it as they do on a grid. Tables with a grid move as before."
+      "pathMoveHint": "On a table with no grid, a move is worked out as a way of straight legs measured in metres instead of in cells. Terrain and engagement zones stop it as they do on a grid. Tables with a grid move as before.",
+      "seatViewWhere": "How this screen shows the table (3D, 2D or a tabletop display, what faces the seats on every side, and the real size) is all under \"How you see the table\".",
+      "ccfoliaMode": "CCFOLIA mode",
+      "ccfoliaModeHint": "Defaults automatic views to top-down when the table has no explicit recommendation, hides character bases, and shows menu items by role."
     },
     "skin": {
       "title": "Skin",
@@ -5219,7 +5324,6 @@
         "changeIcon": "Change icon",
         "nickname": "Nickname",
         "id": "ID:",
-        "roomName": "Room:",
         "password": "Password:",
         "showPassword": "Show password",
         "hidePassword": "Hide password",
@@ -5231,6 +5335,7 @@
         "fullSyncRequestedFromServer": "Requested a room data re-sync from the room server.",
         "timeoutLabel": "seconds — silent peers are reported in chat",
         "showDetail": "Show details",
+        "myTime": "Time now: ",
         "linkDirect": "Direct",
         "linkTurn": "Via relay server",
         "linkRelayedOnly": "Via other people only",
@@ -5247,23 +5352,13 @@
         "gmAssignOnlyByGm": "Only a GM can assign the GM role",
         "showLobby": "Show lobby (room list)",
         "inviteLabel": "Invite link",
-        "inviteIncludePassword": "Include password",
-        "inviteCopy": "Copy",
+        "inviteIncludePassword": "Include the password",
         "inviteCopied": "Copied",
         "inviteOverlay": "For streaming (transparent)",
         "inviteOverlayHint": "Makes a URL for an OBS browser source: no table, no panels — just speech and turns on a transparent background",
-        "connectionMode": "Connection",
-        "mode_online": "Online",
-        "mode_offline": "Offline",
         "modeHint_online": "Plays with the others over the network. Switching reloads the page.",
-        "modeHint_offline": "This browser is on its own: no SkyWay, no backend, nobody else. Switching reloads the page.",
         "confirmOffline": "Go offline? The page reloads and you leave this room.",
         "confirmOnline": "Go online? The page reloads and connects.",
-        "offlineNote": "Saving and loading a room still works. Switch to Online to play with others.",
-        "samplePieces": "Set out the sample pieces when the app opens",
-        "samplePiecesHint": "Takes effect from the next load. Samples already in the room can be sent to the graveyard from the inventory and deleted there.",
-        "voiceTranscriber": "Receive voice transcripts",
-        "voiceTranscriberHint": "Posts what is said on the call, as transcribed by sw25-voice running on this PC, into the chat. Remembered in this browser.",
         "roleDecidedByServer": "The room server decides the roles. Only the room's GM can change them.",
         "watchHint": "Switch to watching. Your role in the room is kept, so you can come back at any time",
         "comeBackHint": "Come back from watching to your role in the room",
@@ -5272,7 +5367,45 @@
         "inviteExpires": "This invitation works until {{date}}. It sets the role of someone logged in on their first visit.",
         "deleteRoom": "Delete room",
         "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it.",
-        "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated."
+        "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated.",
+        "offline": "There is no internet connection. You can prepare the table and save it to a file. Rooms can be joined once you are connected.",
+        "createRoom": "Create a room",
+        "findRoom": "Find a room",
+        "comeByLink": "With an invite link, opening it is all it takes to get in.",
+        "inviteCopyLink": "Copy the invite link",
+        "inviteCopyAs": "Copy the invite link ({{role}})",
+        "inviteCopyOverlay": "Copy the streaming link",
+        "inviteSettings": "Invite settings",
+        "inviteRole": "Role of whoever joins",
+        "roomId": "Room ID:",
+        "keptShort": "Kept for {{days}} days",
+        "participants": "{{count}} here",
+        "you": " (you)",
+        "editSelf": "Change your name, icon and role",
+        "trouble": "Having trouble?",
+        "troubleAlone": "In a room with others, syncing again and reconnecting are found here.",
+        "settings": "Settings",
+        "goOffline": "Use offline",
+        "goOfflineHint": "For preparing a room on your own. Switching reloads the page.",
+        "goOnline": "Go back online",
+        "offlineNow": "You are offline. Saving and loading a room still work.",
+        "samplePieces": "Set out the sample pieces when the app opens",
+        "samplePiecesHint": "Takes effect from the next load. Samples already in the room can be sent to the graveyard from the inventory and deleted there.",
+        "voiceTranscriber": "Receive voice transcripts",
+        "voiceTranscriberHint": "Posts what is said on the call, as transcribed by sw25-voice running on this PC, into the chat. Remembered in this browser."
+      },
+      "expel": {
+        "act": "Have them leave",
+        "more": "What to do about {{name}}",
+        "ask": "Have “{{name}}” leave the room?",
+        "bar": "Keep them from coming back into this room",
+        "barHintPeers": "Opening the page anew, they may come in as another participant",
+        "barHintServer": "Somebody not logged in can come back as another participant",
+        "done": "“{{name}}” was made to leave",
+        "rejected": "They could not be made to leave. They have left already, or are a GM now",
+        "listTitle": "People kept out",
+        "listHint": "Let back in, they can enter the room again. A saved room does not hold this list",
+        "admit": "Let back in"
       },
       "lobby": {
         "title": "Lobby",
@@ -5365,6 +5498,7 @@
         "roomServerRefused": "The room server refused the connection ({{code}})",
         "roomServerUnauthorized": "Your login expired, or you logged in as someone else. Please join the room again.",
         "roomServerDeleted": "The room's GM or the room server's operator deleted the room",
+        "expelled": "The GM had you leave this room",
         "roomServerBanned": "The room server's operator has blocked this account or connection, so you cannot be in the room."
       },
       "deleteRoom": {
@@ -5466,7 +5600,23 @@
         "peer-to-peer": "The page reloads and you leave this room. The table stays with the others; with nobody else here, the room closes.",
         "unsent": "The link to the room server is down. What had not all gone out before it dropped, and what you changed since, has not reached the server and is lost if you leave now.",
         "sending": "Some changes have not all gone out to the room server yet; a big load or deletion goes out a little at a time. If you leave now, what has not gone out is lost.",
-        "uploads": "Some pictures or sounds have not reached the room server yet. If you leave now, the others will not get them."
+        "uploads": "Some pictures or sounds have not reached the room server yet. If you leave now, the others will not get them.",
+        "nothing": "This reloads the page and leaves the room. The room stays as it is, and you can come back."
+      },
+      "tableEntry": {
+        "title": "What about the table open on this screen?",
+        "message": "This screen shows a table opened from a save. Nobody in the room can see it.",
+        "close": "Close this table and show only the room's",
+        "closeNote": "Choose this to carry on from last time, or simply to take part. Your save is not deleted.",
+        "pick": "Add chosen things from this table to the room",
+        "pickNote": "They appear for everybody in the room. Things the room already has would stand there twice.",
+        "other": "More",
+        "allOfKind": "{{name}} ({{count}})",
+        "pickFirst": "Choose what to add",
+        "picked": "{{count}} chosen",
+        "go": "Join the room",
+        "leftBehind": "Closed the table that was open and switched to the room's",
+        "takenAlong": "Added the {{count}} chosen to the room and closed the table that was open"
       },
       "withheldEntry": {
         "title": "This table holds withheld parts",
@@ -5508,9 +5658,6 @@
       },
       "window": {
         "scrollNewCount": "{{count}} new messages",
-        "showPalette": "Show chat palette",
-        "hidePalette": "Hide chat palette",
-        "paletteEmpty": "This speaker has no chat palette commands.",
         "scrollLatest": "Scroll to latest",
         "tabScrollLeft": "Scroll left",
         "tabScrollRight": "Scroll right",
@@ -5523,11 +5670,9 @@
         "titleWithTab": "Chat - {{tab}}",
         "writingOthers": "{{count}} more typing",
         "titleWithCount": "{{title}} ({{count}})",
-        "paletteUnderInput": "Chat palette under the input",
-        "showPaletteUnderInput": "Show the palette under the input",
-        "hidePaletteUnderInput": "Hide the palette under the input",
-        "paletteUnderInputNoSpeaker": "Speak as a character to see its chat palette here",
-        "paletteUnderInputEmpty": "This character's chat palette has no lines"
+        "palette": "Palette",
+        "paletteTooltip": "Show or hide chat palettes",
+        "paletteEdge": "Edge between the log and the palettes"
       },
       "search": {
         "button": "Search",
@@ -5581,7 +5726,11 @@
         "recentSpeakers": "Spoken as lately",
         "otherSpeakers": "Other characters",
         "toEveryone": "To everyone",
-        "whisperTo": "Whisper to {{name}}",
+        "whisperTo": "Whisper: {{name}}",
+        "recentGroups": "Recent groups",
+        "whisperSeats": "In the room",
+        "keptFromGameMaster": "The GM cannot see this",
+        "addGameMaster": "Add the GM",
         "viewOnly": "View only — you can't post in this tab",
         "diceBotNotFound": "* Dice bot not found",
         "colorSetting": "Color settings",
@@ -5612,7 +5761,14 @@
         "targetNumberPresented": "Auto: {{total}} (set out by {{by}})",
         "targetNumberNotFound": "Auto: none found ({目標値} is sent as typed)",
         "targetNumberIdle": "Used by a line with {目標値}",
-        "targetNumberChoice": "{{total}} ({{by}})"
+        "targetNumberChoice": "{{total}} ({{by}})",
+        "lentLine": "{{name}}’s line",
+        "lentLineHint": "{{name}} says this line. Once it is sent, or put away with ×, the speaker and what you were writing come back",
+        "lentLineAway": "Put it away and go back to what you were writing",
+        "writeAs": "Write as {{name}}",
+        "pickTab": "Chat tab to send to",
+        "pickPortrait": "Choose a portrait",
+        "diceBotHelp": "How to use the dice bot"
       },
       "decoration": {
         "bold": "Bold",
@@ -5680,6 +5836,8 @@
         "selectText": "Select text",
         "afterWhisper": "Whisper it afterwards",
         "afterWhisperTo": "Whisper to",
+        "afterWhisperSeveral": "Choose several…",
+        "afterWhisperGo": "Whisper it",
         "afterWhisperNobody": "Whisper it afterwards (nobody to choose)",
         "undoAfterWhisper": "Undo the whisper and show it to everyone",
         "deleteLine": "Delete",
@@ -5749,7 +5907,6 @@
         "readOnly": "Read-only",
         "editPlaceholder": "Chat palette",
         "noDisplayInfo": "Nothing to display",
-        "noCharacterSelected": "No character selected",
         "inputHint": "Click a line to fill in, twice to send",
         "indexTitle": "Index",
         "headingBullet": "◆",
@@ -5765,11 +5922,77 @@
         "searchNoMatch": "No matching lines",
         "searchClear": "Clear search",
         "untitledTab": "Main",
-        "tabsLabel": "Palette tabs"
+        "tabsLabel": "Palette tabs",
+        "pieces": "Pieces with their palettes open",
+        "onTurn": "On turn",
+        "addPiece": "Add or remove pieces",
+        "sayAsAllOf": "{{name}} (all)",
+        "putPieceAway": "Close the palette of {{name}}",
+        "speak": "Speak",
+        "speakAs": "Write as {{name}}",
+        "speakAsHint": "Write as {{name}}, and as whichever piece you switch the palette to",
+        "speakAsSelf": "Write as yourself again",
+        "empty": "This piece's palette has no lines yet",
+        "emptyToWrite": "No lines yet. Write some from the pencil button",
+        "sayNow": "Send at once",
+        "sayNowOf": "Send “{{name}}” at once",
+        "rolledBy": "Rolled by",
+        "everyoneOfKind": "All",
+        "sayAsAllTitle": "Each of the {{count}} rolls",
+        "editingAll": "Editing for all {{count}}",
+        "stripEdge": "Height of the palettes",
+        "putAway": "Put the palettes away",
+        "noPiecesOut": "Choose a piece with + to see its chat palette here",
+        "saidIn": "Say in",
+        "saidInChat": "The lines you press go into the box of the chat window.",
+        "backToChat": "Put back in the chat",
+        "letOut": "Move to its own window",
+        "panelTitleMany": "Chat palettes of {{name}} and {{count}} more",
+        "close": "Close",
+        "closeOthers": "Close others",
+        "closeAll": "Close all",
+        "look": {
+          "title": "Palette view",
+          "open": "Change how the palette looks",
+          "layout": "Layout",
+          "layout_named": "Standard",
+          "layoutHint_named": "Shows the name on the left and the formula on the right",
+          "layout_dense": "Compact",
+          "layoutHint_dense": "Shows each line as written, close together",
+          "wraps": "Wrap long lines",
+          "sendMark": "Show a send button at the end of each line",
+          "sendMarkHint": "Without it, pressing the same line twice still sends it",
+          "wrapsTabs": "Wrap tabs",
+          "followsScreen": "Match the text size of the screen",
+          "fontSize": "Text size",
+          "pieceWidth": "Width of piece names",
+          "tabWidth": "Width of tabs and headings",
+          "width_auto": "Auto",
+          "width_small": "S",
+          "width_medium": "M",
+          "width_large": "L",
+          "widthHint": "S, M and L are fixed widths: names of any length line up."
+        },
+        "startTabRow": "Start a new row from this tab",
+        "endTabRow": "Move back to the row above",
+        "more": "Options of this window",
+        "showBox": "Add an input box",
+        "putBoxAway": "Hide the input box",
+        "moveFirst": "Move to the front",
+        "moveLast": "Move to the end",
+        "part": "Open in a window of its own",
+        "joinWindow": "Join the other palette window",
+        "editScope": "What to edit",
+        "editTab": "Only “{{name}}”",
+        "editAll": "Whole palette",
+        "findInText": "Find in the text",
+        "findInTextHint": "Enter for the next, Shift+Enter for the one before, Esc back to the text",
+        "mendLine": "Fix this line",
+        "mendHint": "Enter to keep, Esc to cancel"
       },
       "messageSetting": {
         "sectionChatTools": "Chat tools",
-        "chatToolsHint": "The row of buttons the pointer resting on a line brings out. This device’s own arrangement: add, remove and reorder them.",
+        "chatToolsHint": "The row of buttons the pointer resting on a line, or holding the line, brings out. This device’s own arrangement: add, remove and reorder them.",
         "arrangeChatTools": "Arrange the chat tools",
         "sectionText": "Text",
         "fontSize": "Font size",
@@ -5821,12 +6044,15 @@
         "ruby_size_normal": "Standard",
         "ruby_size_large": "Large",
         "rubyHint": "Applies to ruby in the chat, novel mode, shared notes and saved logs. This setting is for this device only",
-        "compactDisplay": "Compact display",
-        "compactDisplayTooltip": "Use smaller portraits and controls to give messages and the input more room. This setting applies to this browser only",
         "richInput": "Use the formatted chat input",
         "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only",
-        "paletteUnderInput": "Show the speaker's chat palette under the input",
-        "paletteUnderInputTooltip": "Lists the chat palette of the character you are speaking as under the chat window's input. Change the speaker and the palette changes too. Press a line to put it in the input, and press it again to send it. This screen only"
+        "paletteInChat": "Show chat palettes in the chat",
+        "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, or the button at its end to send it at once. This screen only",
+        "characterSize": "Size of each character",
+        "characterSizeHint": "Applied on top of the size above. The same sizes are used in novel mode, on this device only",
+        "paletteFontSize": "Text of the chat palette",
+        "compactDisplay": "Compact display",
+        "compactDisplayTooltip": "Use smaller portraits and controls to give messages and the input more room. This setting applies to this browser only"
       },
       "systemAvatar": {
         "title": "System-chan",
@@ -5841,6 +6067,14 @@
         "changeImage": "Change the {{kind}} picture",
         "resetImage": "Restore the default picture"
       },
+      "tabReaders": {
+        "band": "Can read this tab: {{names}}",
+        "mark": "Only those picked can read this tab",
+        "master": "GM",
+        "tab": " “{{name}}”",
+        "wasReader": "{{name}} could read{{tabs}}",
+        "letBack": "Let them read it"
+      },
       "tabSetting": {
         "deleteTurnedDown": "The room server put the tab back. Only the GM may delete a tab holding dice the server rolled, whispers you cannot see included.",
         "panelTitle": "Chat tab settings",
@@ -5851,6 +6085,17 @@
         "createTab": "Create tab",
         "tabNameLabel": "Tab name",
         "tabNamePlaceholder": "Enter tab name",
+        "readers": {
+          "label": "Who can read it",
+          "byRole": "By role",
+          "byChoice": "Pick people",
+          "chosenNote": "Only those picked and the GM can read it and speak in it. Nobody else sees the tab at all.",
+          "noneYet": "The roles decide, as now, until you pick somebody.",
+          "masterOnly": "Only the GM can read it now.",
+          "nobodyHere": "Nobody in the room to pick",
+          "gone": "Left the room: {{name}}",
+          "handOver": "Hand over to…"
+        },
         "permissionLabel": "View / speak permissions",
         "permView": "View",
         "permSpeak": "Speak",
@@ -5891,6 +6136,8 @@
         "previewSample": "Nothing has been said yet, so a sample conversation is shown.",
         "omitDeleted": "Leave deleted lines out of the log",
         "omitDeletedHint": "Deleted lines are left out of the saved log",
+        "withTranslations": "Include translations",
+        "turning": "Translating ({{done}}/{{all}})",
         "styles": {
           "standard": {
             "name": "Standard",
@@ -6066,7 +6313,7 @@
           "tooMany": "Too many dice to roll, so the dice bot does not roll it",
           "noRepeat": "Repeated 0 times, it is not rolled",
           "cannotCheck": "The dice bot could not be loaded, so this cannot be checked",
-          "tooManyDice": "A term rolls up to 200 dice; more comes out as 0",
+          "tooManyDice": "A term written this way rolls up to 200 dice; more comes out as 0",
           "tooManySides": "A die has up to 10000 sides; more comes out as 0",
           "tooManyRepeats": "A roll repeats up to 100 times"
         },
@@ -6285,7 +6532,19 @@
         "clearBubble": "Take the bubble colour off",
         "bubbleOf": "Make the bubble {{color}}",
         "clearBubbleInk": "Write it in the line’s own colour",
-        "bubbleInkOf": "Write it in {{color}}"
+        "bubbleInkOf": "Write it in {{color}}",
+        "insert": "Insert dice, references, buffs and more"
+      },
+      "translation": {
+        "section": "Translation",
+        "show": "Translate lines in other languages",
+        "hint": "Shows a small translation under each line that is not in the language of your screen. It is made inside this browser and sent nowhere. The browser fetches each language the first time it is needed",
+        "notHere": "This browser cannot translate. A recent Chrome or Edge on a computer can",
+        "cannot": "This browser cannot translate these languages: {{languages}}",
+        "from": "Translated from {{language}}",
+        "fetch": "Translate from {{language}}",
+        "fetchHint": "The browser fetches what it needs to translate. After that, translations appear at once",
+        "fetching": "Getting ready to translate {{language}} ({{percent}}%)"
       }
     },
     "visualNovel": {
@@ -6312,7 +6571,8 @@
         "background": "Background (GM)",
         "layout": "Layout",
         "asides": "Table talk",
-        "balloonPlace": "Balloon position"
+        "balloonPlace": "Balloon position",
+        "portraitSize": "Portrait size"
       },
       "direction": {
         "title": "Direction",
@@ -6419,7 +6679,6 @@
       "flipOn": "Flipped",
       "flipOff": "Normal",
       "palette": "Chat palette",
-      "paletteEmpty": "Palette is empty",
       "playbackSpeed": "Playback speed",
       "sheet": "Open character sheet",
       "inputPlaceholderCompact": "Type a message",
@@ -6688,6 +6947,57 @@
         "role_object": "3D objects",
         "terrainModel": "This terrain is drawn as a 3D model",
         "terrainModelClear": "Remove the model"
+      },
+      "stamps": {
+        "door-single": "Door",
+        "door-double": "Double door",
+        "door-open": "Open door",
+        "door-portcullis": "Portcullis",
+        "door-secret": "Secret door",
+        "door-archway": "Archway",
+        "stair-up": "Stairs up",
+        "stair-down": "Stairs down",
+        "stair-spiral": "Spiral stairs",
+        "stair-ladder": "Ladder",
+        "stair-ramp": "Ramp",
+        "furniture-table": "Table",
+        "furniture-chair": "Chair",
+        "furniture-bed": "Bed",
+        "furniture-chest": "Treasure chest",
+        "furniture-bookshelf": "Bookshelf",
+        "furniture-barrel": "Barrel",
+        "furniture-fireplace": "Fireplace",
+        "furniture-throne": "Throne",
+        "furniture-crate": "Crate",
+        "furniture-desk": "Desk",
+        "nature-tree": "Tree",
+        "nature-pine": "Pine",
+        "nature-bush": "Bush",
+        "nature-rock": "Rock",
+        "nature-boulder": "Boulder",
+        "nature-well": "Well",
+        "nature-pond": "Pond",
+        "nature-mushroom": "Mushroom",
+        "nature-stump": "Stump",
+        "dungeon-pillar": "Pillar",
+        "dungeon-statue": "Statue",
+        "dungeon-altar": "Altar",
+        "dungeon-brazier": "Brazier",
+        "dungeon-trap": "Trap",
+        "dungeon-lever": "Lever",
+        "dungeon-cage": "Cage",
+        "dungeon-sarcophagus": "Sarcophagus",
+        "dungeon-rubble": "Rubble",
+        "marker-pin": "Pin",
+        "marker-x": "Cross",
+        "marker-star": "Star",
+        "marker-arrow": "Arrow",
+        "marker-skull": "Skull",
+        "marker-flag": "Flag",
+        "marker-exclamation": "Exclamation mark",
+        "marker-question": "Question mark",
+        "marker-target": "Target",
+        "marker-footprints": "Footprints"
       },
       "stampCategories": {
         "door": "Doors",
@@ -7075,6 +7385,40 @@
         "model_roof_garden": "Roof garden"
       }
     },
+    "mapImport": {
+      "title": "Make a table of a map",
+      "name": "Name of the table",
+      "size": "{{cols}} × {{rows}} squares",
+      "noPicture": "This file holds no picture. Pick one for the floor in the settings of the table made",
+      "skipped": "Left out {{count}} walls, doors and lights that could not be read",
+      "bring": "What to bring",
+      "part": {
+        "walls": "Walls",
+        "things": "Outlines of things (pillars, trees)",
+        "doors": "Doors",
+        "lights": "Lights"
+      },
+      "blocks": "The walls come to {{count}} blocks (lines that run on straight are one)",
+      "many": "That is over 1,000 blocks, which may slow the table down",
+      "look": "How the walls look",
+      "asPicture": "As in the picture (unseen walls stop moves, sight and light)",
+      "standing": "Stand the walls up as blocks",
+      "dark": "Make it dark, lit by its lights",
+      "make": "Make the table",
+      "making": "Making “{{name}}”",
+      "made": "Made the table “{{name}}”",
+      "goTo": "Turn to it",
+      "unreadable": "“{{name}}” could not be read as a map",
+      "pictureTooLarge": "The picture of the map could not be brought under 2 MB",
+      "failed": "The table could not be made",
+      "tag": "Maps",
+      "button": "Load a map",
+      "piece": {
+        "wall": "Wall",
+        "door": "Door",
+        "light": "Light"
+      }
+    },
     "roomArchive": {
       "banner": {
         "message": "A room from your last session is still stored in this browser",
@@ -7112,7 +7456,8 @@
         "backAfterJoin": "The room could not be joined, so the room to start on was set out again. Changes not kept are not back.",
         "whileJoining": "The room cannot be kept to start on while a room is being joined."
       },
-      "restoreUnreadable": "The room in this snapshot could not be read."
+      "restoreUnreadable": "The room in this snapshot could not be read.",
+      "captureFailed": "The snapshot could not be saved. This browser may be short of room. \"Save\" in the menu keeps the room as a file instead"
     },
     "mobile": {
       "menu": "Menu",
@@ -7161,9 +7506,13 @@
         },
         "export": "Export",
         "import": "Import",
+        "openedEmpty": "This recording has nothing in it to open",
+        "openedLive": "This is still being recorded. Stop the recording to open it",
+        "exportFailed": "The recording could not be exported. Please try again",
+        "importFailed": "The recording could not be imported. Check that the file is a replay zip",
         "withAssets": "Include images",
         "noRecordings": "No saved recordings",
-        "noRecordingsHint": "Press “Not recording” on the screen and choose “Start recording” to begin one.",
+        "noRecordingsHint": "Press “Start recording” to record what is said and how the pieces move. “Not recording” on the screen starts one as well.",
         "soloRoom": "Solo table",
         "showIncidental": "Show incidental sounds",
         "showSystem": "Show joins and setting changes",
@@ -7253,6 +7602,7 @@
         "begin": "Edit",
         "hint": "Click an entry to choose where things go in. Reorder, delete and reword here too. The original recording is left alone.",
         "save": "Save as a new recording",
+        "saveFailed": "The edited recording could not be saved. This browser may be short of room",
         "revert": "Revert all",
         "cancel": "Stop editing",
         "up": "Move up",
@@ -7284,7 +7634,9 @@
         "removeCount": "Remove ({{count}})",
         "insertAfter": "Goes after the row at {{time}}",
         "insertAtEnd": "Goes at the end",
-        "keysHint": "Delete to remove · Alt+↑↓ to move · Enter to rewrite"
+        "keysHint": "Delete to remove · Alt+↑↓ to move · Enter to rewrite",
+        "insertKind": "Kind of entry to insert",
+        "actor": "Participant recorded"
       },
       "surface": {
         "floor": "floor",
@@ -7456,6 +7808,25 @@
           "save": "Save summary",
           "hint": "Save this summary as Markdown"
         }
+      },
+      "watch": {
+        "title": "Show",
+        "hint": "Makes a page anybody can watch by one link",
+        "what": "Writes a file that holds only what a guest could see. Whispers, what only the GM saw and what was kept hidden are not in it. Put it somewhere and hand its link round, and anybody can watch it without using Axe.",
+        "renaming": "Tell the participants by other names",
+        "toldAs": "Name to tell “{{name}}” by",
+        "guest": "Guest",
+        "withSound": "Put the sound in too",
+        "soundHint": "The files of the music and the effects go in as they are. Use only those you may hand round.",
+        "write": "Make the file",
+        "writing": "Making it… {{percent}}%",
+        "written": "Made ({{size}} MB). Put it on GitHub Pages or the like.",
+        "failed": "The file to show could not be made",
+        "address": "URL of where you put it",
+        "badAddress": "Enter a URL that begins with https://",
+        "copy": "Copy the link to watch it",
+        "copied": "The link was copied",
+        "notCopied": "It could not be copied"
       }
     },
     "ambience": {
@@ -7631,7 +8002,7 @@
       "buffCount": "{{n}} buffs",
       "groupCount": "{{n}} buffs",
       "selectHint": "Pick a bar to edit its name and the rounds it has left",
-      "emptyHint": "Right-click a piece to add a buff, or type &!name/status/+/2/3 into the chat",
+      "emptyHint": "Right-click a piece (hold it on a phone) to add a buff, or type &!name/status/+/2/3 into the chat",
       "overflow": "{{n}}R or more",
       "nowMarker": "now",
       "zoomIn": "Zoom in",
@@ -7650,7 +8021,8 @@
       "sweepRoundsWhat": "buffs with {{n}} rounds left",
       "sweepNameWhat": "\"{{name}}\"",
       "sweepConfirm": "Clear {{what}} from the whole table ({{buffs}} buffs on {{characters}} pieces)?",
-      "sweepDone": "Cleared {{what}} from the whole table ({{buffs}} buffs on {{characters}} pieces)"
+      "sweepDone": "Cleared {{what}} from the whole table ({{buffs}} buffs on {{characters}} pieces)",
+      "amount": "Amount"
     },
     "whiteBoard": {
       "defaultName": "Whiteboard",
@@ -7990,7 +8362,8 @@
       "readIn": "Read in",
       "readFailed": "That file does not hold an arrangement of the menus",
       "checklist": "Pick from a list",
-      "checklistHint": "Clear a box to take the entry off the toolbar, and tick one to put it on the end. To put them in order, close the list and move them by the grip."
+      "checklistHint": "Clear a box to take the entry off the toolbar, and tick one to put it on the end. To put them in order, close the list and move them by the grip.",
+      "itemName": "Item name"
     },
     "boardSwitch": {
       "panelTitle": "Switch - {{name}}",
@@ -8048,6 +8421,7 @@
         "deal": "Deal cards",
         "handout": "Handout",
         "clock": "Story time",
+        "progress": "Move a progress clock",
         "focus": "Bring the view",
         "turn": "Turns",
         "timer": "Timer",
@@ -8278,6 +8652,7 @@
         "uses": "Switches using it",
         "add": "Add",
         "resetAll": "Reset all to 0",
+        "resetAllConfirm": "Set every flag back to 0? What they hold now cannot be brought back.",
         "remove": "Remove this flag",
         "empty": "No flags yet. A switch also makes one the first time it changes it.",
         "nameTaken": "Another flag already has that name"
@@ -8386,6 +8761,8 @@
       },
       "clockSteps": "Steps (negative goes back)",
       "clockHint": "Moves the room's clock as it is set up, and says so in the chat where the clock is set to. On a table whose sky follows the story time, the sky changes too. A clock told by the hour keeps its part of the day, and one told by parts keeps its time.",
+      "progressBy": "Segments to fill (minus to go back)",
+      "progressHint": "Moves the clock of the name chosen. One shown to the GM only moves only when the GM presses.",
       "focusOn": {
         "host": "To the switch",
         "presser": "To the presser's piece",
@@ -8416,9 +8793,252 @@
       "timerStopPlaceholder": "Title of the timer to stop",
       "timerStopHint": "Stops every timer running under this title. A stopped timer does none of its “When it runs out” actions.",
       "timersFull": "A room runs up to {{max}} timers at once",
-      "timerPanel": "Timers"
+      "timerPanel": "Timers",
+      "actionKind": "Kind of action"
+    },
+    "awayNotice": {
+      "whisper": {
+        "title": "A whisper from {{speaker}}",
+        "body": "Open it to read"
+      },
+      "line": {
+        "title": "{{speaker}} ({{tab}})"
+      },
+      "turn": {
+        "title": "Your turn",
+        "body": "It is {{name}}'s turn (round {{round}})"
+      },
+      "rollCall": {
+        "title": "Roll call"
+      },
+      "vote": {
+        "title": "Vote: {{title}}",
+        "body": "Your answer is asked for"
+      },
+      "alarm": {
+        "title": "Alarm: {{title}}",
+        "body": "Time is up"
+      },
+      "late": {
+        "title": "A turn is late"
+      }
+    },
+    "scenarioPack": {
+      "tabExport": "Write out",
+      "tabAdd": "Add",
+      "exportHint": "Puts only what you pick into one zip. Picking a scene brings the table, the cast and the cut-ins it uses.",
+      "addHint": "Adds what you pick from such a zip, or from a saved room, to this room. Nothing here is taken away.",
+      "kind": {
+        "scene": "Scenes",
+        "table": "Tables",
+        "character": "Characters",
+        "card": "Cards",
+        "note": "Notes",
+        "scenarioText": "Scenario texts",
+        "cutIn": "Cut-ins",
+        "effect": "Effects",
+        "diceTable": "Dice tables"
+      },
+      "unnamed": "(no name)",
+      "usedBy": "Used in “{{name}}”",
+      "leftOut": "“{{name}}” uses this",
+      "sameName": "One of this name is here",
+      "sounds": "Include the music files",
+      "soundsHint": "Make sure you may hand them out ({{count}})",
+      "fileName": "File name",
+      "fileDefault": "scenario",
+      "total": "{{count}} items, about {{size}}",
+      "save": "Write the zip",
+      "saving": "Writing… {{percent}}%",
+      "nothingToExport": "Nothing to write out yet",
+      "choose": "Choose a zip",
+      "contents": "What is in “{{name}}”",
+      "keeps": "Nothing here is taken away",
+      "cancel": "Cancel",
+      "add": "Add to this room",
+      "adding": "Adding…",
+      "added": "Added {{count}} items. Characters are in the shared inventory, cards and notes out of sight",
+      "unreadable": "There is nothing to add in “{{name}}”",
+      "notAllowed": "Only the GM may bring data into this room",
+      "all": "All",
+      "way": {
+        "title": "Loading a room",
+        "ask": "Replacing the room takes away everything here and puts the loaded room in its place.",
+        "replace": "Replace the room",
+        "pick": "Pick what to add",
+        "leave": "Cancel"
+      },
+      "tabRound": "Hand round",
+      "round": {
+        "hint": "Writes this room out as a scenario others can start. Chat, the people here, who owns what and hands are left out.",
+        "title": "Title (required)",
+        "cover": "Cover",
+        "chooseCover": "Choose a cover",
+        "players": "Players (without the GM)",
+        "minutes": "Time (minutes)",
+        "min": "from",
+        "max": "to",
+        "summary": "Introduction",
+        "author": "Author",
+        "system": "Game system",
+        "warnings": "What some may not want to meet",
+        "firstScene": "First scene",
+        "noScene": "None",
+        "terms": "Terms of use (such as streaming)",
+        "save": "Write out as a scenario",
+        "packing": "Writing out…",
+        "tooLarge": "It came to {{size}}. Up to 100 MB can be handed round. Leave out some pictures or music",
+        "linkTitle": "Make a link",
+        "linkHint": "Put the zip somewhere like GitHub Pages and paste its address here for a link that starts it. Files on GitHub Releases cannot be read.",
+        "place": "Address of the zip",
+        "makeLink": "Make the link",
+        "trying": "Checking…",
+        "copy": "Copy",
+        "copied": "Copied the link",
+        "wanting": {
+          "title": "Write a title to write it out.",
+          "cover": "It has no cover.",
+          "firstScene": "It has no first scene, so it starts on the table shown now.",
+          "sounds": "Music files go in. Make sure you may hand them round."
+        }
+      }
+    },
+    "shelf": {
+      "title": "My shelf",
+      "open": "Open my shelf",
+      "told": "{{name}} ({{savedAt}}, {{size}})",
+      "unnamed": "No name",
+      "kind": {
+        "piece": "Pieces",
+        "sheet": "Sheets",
+        "thing": "Table items",
+        "room": "Rooms"
+      },
+      "menu": {
+        "keep": "Put on my shelf",
+        "keepAll": "Put {{count}} on my shelf"
+      },
+      "search": "Find by name",
+      "notFound": "Nothing found",
+      "empty": {
+        "piece": "No pieces yet. Right-click a piece on the table (hold it on a phone) and choose “Put on my shelf”, or drag it here",
+        "sheet": "No sheets yet. Pick a piece and press the button above to put its sheet here",
+        "thing": "Nothing yet. Right-click terrain, a card or the like (hold it on a phone) and choose “Put on my shelf”, or drag it here",
+        "room": "No rooms yet. Name the room you are in and press “Save this room to the shelf”"
+      },
+      "keepChosen": {
+        "piece": "Put the picked pieces here",
+        "sheet": "Put the picked piece’s sheet here",
+        "thing": "Put the picked items here"
+      },
+      "roomName": "Room name",
+      "keepRoom": "Save this room to the shelf",
+      "name": "Name",
+      "folder": "Folder",
+      "noFolder": "None",
+      "bringOut": "Place on the table",
+      "openRoom": "Open this room",
+      "openRoomConfirm": "This replaces the table you have now with “{{name}}”. What is on it will be gone. Open it?",
+      "fillIn": "Add to the picked piece’s sheet",
+      "makeWith": "Make a piece with this sheet",
+      "update": "Update from the picked piece",
+      "updateWith": "Update from “{{name}}” on the table",
+      "updateRoom": "Update from this room",
+      "sheetWhole": "Whole sheet",
+      "sheetPart": "Part of a sheet",
+      "usage": "{{count}} kept, {{size}} used",
+      "writeOut": "Export shelf",
+      "readIn": "Import",
+      "fileName": "my-shelf",
+      "dropHere": "Let go here to put it on the shelf",
+      "kept": "Put “{{name}}” on the shelf",
+      "keptAll": "Put {{count}} on the shelf",
+      "updated": "Updated “{{name}}” on the shelf",
+      "updatedAll": "Updated {{count}} on the shelf",
+      "someRefused": " ({{count}} could not be put there)",
+      "removed": "Took “{{name}}” off the shelf",
+      "refused": {
+        "withheld": "It is face down to you and its contents never arrived, so it cannot go on the shelf",
+        "faceHidden": "You cannot see its face, so it cannot go on the shelf",
+        "sealed": "A sealed die cannot go on the shelf, as its face is in this browser alone. Reveal it first",
+        "undisclosed": "Its contents are not disclosed to you, so it cannot go on the shelf",
+        "notYours": "You may not handle this piece, so it cannot go on the shelf"
+      },
+      "unusable": "This browser cannot keep a shelf. Save pieces to a file with “Save” on their sheet, and the room with “Save” under Save & Load in the menu",
+      "full": "Could not be kept. The browser may be out of room. Delete what you do not need from the shelf and try again",
+      "unreadable": "“{{name}}” on the shelf could not be read",
+      "notShelf": "This is not a zip of an exported shelf, so it was not imported",
+      "takenIn": "Imported {{count}} to the shelf",
+      "copied": "Copied “{{name}}”. Paste with Ctrl+V",
+      "copiedAll": "Copied {{count}}. Paste with Ctrl+V",
+      "nothingCopied": "Nothing has been copied. Pick a piece and press Ctrl+C",
+      "guest": "You cannot place anything while watching",
+      "sheetNoPiece": "Pick a piece on the table to add the sheet to",
+      "sheetAdded": "Added “{{sheet}}” to the sheet of “{{name}}”",
+      "twin": {
+        "ask": "“{{name}}” is on the shelf already. What should happen?",
+        "askAll": "{{count}} of the same names are on the shelf already. What should happen?",
+        "update": "Update the shelf",
+        "add": "Add separately",
+        "leave": "Cancel"
+      }
+    },
+    "documents": {
+      "title": "PDF documents",
+      "about": "Reads PDFs such as rulebooks and scenarios. The files stay in this browser and are never sent to anyone",
+      "add": "Open a PDF",
+      "empty": "Nothing here yet. Choose a file with “Open a PDF”, or drop one here",
+      "note": "Page {{page}} of {{pages}} · {{size}}",
+      "notPdf": "That is not a PDF file, so it could not be opened",
+      "unkept": "This browser could not keep the file, so it can be read only until this page is closed",
+      "unkeptMark": "not kept",
+      "unreadable": "“{{name}}” could not be read as a PDF",
+      "gone": "The file of “{{name}}” is no longer in this browser. Please choose it again with “Open a PDF”",
+      "removeTitle": "Delete the document",
+      "removeAsk": "“{{name}}” and its bookmarks will be deleted from this browser. The original file is not deleted. Is that all right?",
+      "passwordAsk": "Password to open “{{name}}”",
+      "passwordWrong": "That password is wrong. Password to open “{{name}}”",
+      "openIt": "Open",
+      "list": "List",
+      "contents": "Contents",
+      "marks": "Bookmarks",
+      "search": "Search",
+      "searchFor": "Words to look for",
+      "searching": "Looking at page {{page}} of {{pages}}",
+      "found": "{{count}} found",
+      "noWords": "Nothing found. A PDF with no words in it, only pictures, cannot be searched",
+      "pageOf": "Page {{page}}",
+      "pageNumber": "Page number",
+      "previous": "Previous page",
+      "next": "Next page",
+      "smaller": "Zoom out",
+      "larger": "Zoom in",
+      "fit": "Fit to the width",
+      "markHere": "Bookmark this page",
+      "markName": "Name of the bookmark",
+      "noMarks": "No bookmarks yet. The bookmark button at the lower left marks the open page",
+      "show": "Show this page",
+      "shown": "Page {{page}} is now on everyone’s screen",
+      "notShown": "Page {{page}} could not be shown",
+      "shownName": "{{name}} p.{{page}}"
     },
     "soundSettings": {
+      "noticeHeading": "Notices while you look elsewhere",
+      "notice": {
+        "hint": "Only while you look at another tab or application. Yours alone, kept in this browser.",
+        "title": "Count new lines in the page title",
+        "browser": "Show browser notifications",
+        "unsupported": "This browser cannot show notifications. The count in the title still works.",
+        "denied": "Notifications are blocked in the browser. Allow them for this site from the icon left of the address.",
+        "kindsLabel": "What to be told of",
+        "kind": {
+          "turn": "Your character's turn",
+          "whisper": "Whispers (without the words)",
+          "called": "Lines with your or your character's name",
+          "asked": "Roll calls, votes and alarms",
+          "lines": "Every line"
+        }
+      },
       "ownHeading": "Your volume",
       "ownHint": "Only you hear these, and they are saved in this browser. Turn each kind off with the button on the left.",
       "chatHeading": "Chat notification",
@@ -8743,6 +9363,25 @@
       "sky_0": "Night (0:00)",
       "sky_3": "Small hours (3:00)"
     },
+    "progressClock": {
+      "title": "Progress clocks",
+      "setting": "Make and change clocks",
+      "defaultName": "Clock",
+      "label": "{{name}} {{filled}}/{{segments}}",
+      "full": "Full",
+      "none": "There are no clocks yet. They show once the GM makes one",
+      "color": "Colour",
+      "name": "Name",
+      "segments": "Segments",
+      "newName": "Name of a new clock",
+      "add": "Make",
+      "masterOnly": "Show to the GM only",
+      "masterOnlyLater": "Available once the room server is updated",
+      "openToPlayers": "Players may move it too",
+      "announces": "Say it in the chat when moved",
+      "announce": "{{name}}: {{filled}}/{{segments}}",
+      "announceFull": "{{name}}: {{filled}}/{{segments}}, full"
+    },
     "scene": {
       "title": "Scenes",
       "create": "From the board",
@@ -8968,12 +9607,13 @@
     "featureGuide": {
       "title": "Feature guide",
       "intro": "Everything Axe can do, gathered by the scene of play. An entry with a button opens from here. Press Ctrl+K anywhere to search by name.",
+      "introTouch": "Everything Axe can do, gathered by the scene of play. An entry with a button opens from here. The box above finds one by name or by what you want to do.",
       "searchPlaceholder": "Find a feature (its name, or what you want to do)",
       "count": "{{count}}",
       "sections": "Scenes of play",
       "allSections": "All",
       "notFound": "No feature answers that",
-      "manual": "Manual",
+      "manual": "Manual (in Japanese)",
       "unplaced": "The button below is on no menu of this device. It opens from here",
       "placeInside": "{{menu}}, under “{{group}}”",
       "showPlace": "Show where it is",
@@ -8996,7 +9636,7 @@
         "gameMaster": {
           "room": {
             "title": "Make a room and invite the others",
-            "body": "Open the connection panel from “Connection” in the menu, and make a room from “Show lobby (room list)”. Once you are in, the connection panel shows an invitation link to send the others."
+            "body": "Open the connection panel from “Connection” in the menu and press “Create a room”. Once you are in, press “Copy the invite link” and send it to the others."
           },
           "table": {
             "title": "Put a background on the table",
@@ -9004,7 +9644,8 @@
           },
           "pieces": {
             "title": "Put pieces on the table",
-            "body": "Carry “Character” from the Place dock to the table. Pressing the tile and then the table puts one down too."
+            "body": "Carry “Character” from the Place dock to the table. Pressing the tile and then the table puts one down too.",
+            "bodyTouch": "Choose “Character” under “Place” in the menu, then press the table where it should stand."
           },
           "music": {
             "title": "Play some music",
@@ -9018,11 +9659,12 @@
         "player": {
           "name": {
             "title": "Choose your name",
-            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens."
+            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens. In a room, press the pencil on your own row for it."
           },
           "piece": {
             "title": "Make or bring in your piece",
-            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu."
+            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu.",
+            "bodyTouch": "Choose “Character” under “Place” in the menu and press the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu."
           },
           "dice": {
             "title": "Roll dice in chat",
@@ -9030,21 +9672,24 @@
           },
           "move": {
             "title": "Move your piece",
-            "body": "Drag the piece. The handle that shows when the pointer is over it turns it."
+            "body": "Drag the piece. The handle that shows when the pointer is over it turns it.",
+            "bodyTouch": "Drag the piece with a finger. The handle that shows once it is pressed turns it."
           },
           "resource": {
             "title": "Change your HP",
-            "body": "On the card that comes up when the pointer is over the piece, press − or + beside HP. Typing a number changes it too."
+            "body": "On the card that comes up when the pointer is over the piece, press − or + beside HP. Typing a number changes it too.",
+            "bodyTouch": "On the card that comes up when the piece is pressed, press − or + beside HP. Typing a number changes it too."
           }
         },
         "guest": {
           "name": {
             "title": "Choose your name",
-            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens."
+            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens. In a room, press the pencil on your own row for it."
           },
           "view": {
             "title": "Move the view",
-            "body": "Drag with the left button to move across, and with the right button to turn and tilt. The wheel moves in and out."
+            "body": "Drag with the left button to move across, and with the right button to turn and tilt. The wheel moves in and out.",
+            "bodyTouch": "Drag with one finger to move across, and turn two fingers to turn and tilt. Spread them to move in, and pinch to move out."
           },
           "talk": {
             "title": "Talk in chat",
@@ -9121,9 +9766,15 @@
         },
         "viewpoint": {
           "name": "View and table",
-          "summary": "Looking round the table, moving in on it, and looking straight down on it (the 2D view).",
+          "summary": "Looking round the table and moving in on it.",
           "way": "Drag an empty spot with the left button to slide the view, with the right button to turn it, and roll the wheel to move in.",
           "keywords": "camera zoom 2D 3D view top-down pan rotate"
+        },
+        "seatView": {
+          "name": "How you see the table",
+          "summary": "Choose whether this screen shows the table in 3D, in 2D or as a tabletop display. Choose nothing and you see it as the GM suggests.",
+          "way": "Press one of the three pictures. \"Back to the suggestion\" has your screen go by what the GM suggests again. The small bar over the table switches in one press as well.",
+          "keywords": "2D 3D isometric view top-down flat switch recommended suggested"
         },
         "panels": {
           "name": "Handling panels",
@@ -9174,6 +9825,11 @@
           "summary": "Light or dark, the colours of the panels (the skin), and whether effects move.",
           "keywords": "dark mode light colours colors palette animation reduced motion background"
         },
+        "wordSize": {
+          "name": "Text size of the screen",
+          "summary": "Draws the words of the panels and menus small, standard, large or extra large, on this device only.",
+          "keywords": "font text size larger smaller zoom readable accessibility"
+        },
         "denseLayout": {
           "name": "Dense layout",
           "summary": "Makes the menu column, the buttons of the GM and PL tools and the faces in the chat log smaller, so more of the table shows. Kept in this browser alone.",
@@ -9191,8 +9847,8 @@
         },
         "language": {
           "name": "Language",
-          "summary": "Switches the words on screen between Japanese, English and Korean.",
-          "keywords": "Japanese English Korean 日本語 한국어 translation locale"
+          "summary": "Chooses the words on screen from Japanese, English, Korean and Chinese, Simplified or Traditional.",
+          "keywords": "Japanese English Korean Chinese Simplified Traditional 日本語 한국어 中文 translation locale"
         },
         "pieceOverlays": {
           "name": "What is shown over pieces",
@@ -9202,13 +9858,20 @@
         "tabletopDisplay": {
           "name": "Tabletop display",
           "summary": "For a screen laid flat with everyone sat round it: turns names and panels to face each seat.",
-          "keywords": "tablet flat screen rotate 90 in person offline session"
+          "keywords": "tablet flat screen rotate 90 in person offline session",
+          "way": "Press \"Tabletop display\" under \"How you see the table\". Speeds and the real size are in the finer settings below."
         },
         "topDownLook": {
           "name": "Looking straight down",
           "summary": "While the table is in 2D, keep north at the top, hide piece pedestals and shadows, and show names and bars under pieces, on this screen alone.",
-          "way": "Switch each of the three on or off under \"Looking straight down\" in \"Tabletop display\".",
+          "way": "Choose 2D or the tabletop display under \"How you see the table\", and switch each of the three in the finer settings.",
           "keywords": "2D top down north lock rotation pedestal base shadow names bars below under"
+        },
+        "installApp": {
+          "name": "Install as an app, open offline",
+          "summary": "Opens from your home screen or desktop like an app. Once opened, it also lets you prepare a table without a connection.",
+          "way": "After opening it once with a connection, the same address opens offline too.",
+          "keywords": "install home screen offline pwa app"
         },
         "mobile": {
           "name": "On a phone",
@@ -9224,7 +9887,7 @@
         "roles": {
           "name": "Roles (GM, PL, guest)",
           "summary": "Who is the game master, who plays and who watches. What a seat sees and may touch goes by its role.",
-          "way": "In the connection panel, choose under “Role”, below your name. Invite links are made in the same panel.",
+          "way": "Choose under “Role” in the connection panel; in a room, press the pencil on your own row for it. The role of those an invite link lets in is set by the gear beside “Copy the invite link”.",
           "keywords": "game master player guest spectator permissions invite link"
         },
         "disclosure": {
@@ -9241,8 +9904,14 @@
         "connection": {
           "name": "When the connection drops",
           "summary": "What to do when a link drops, or your screen and somebody else’s no longer agree.",
-          "way": "Press “Re-sync room data” or “Reconnect” in the connection panel. The “Connection quality” widget shows how each link stands.",
+          "way": "Open “Having trouble?” in the connection panel and press “Re-sync room data” or “Reconnect”. The “Connection quality” widget shows how each link stands.",
           "keywords": "disconnect reconnect sync desync lag trouble network"
+        },
+        "handheld": {
+          "name": "Phone as your own screen",
+          "summary": "Puts your hand, HP, palette and handouts on a phone that scans a QR code. It also suits a group sitting around one screen.",
+          "way": "The phone button beside “Copy the invite link” in the Connection panel",
+          "keywords": "phone mobile qr code hand controller second screen in person"
         },
         "character": {
           "name": "Character pieces",
@@ -9255,6 +9924,12 @@
           "summary": "Holds a piece’s abilities, resources and notes, with lines whose kind and order you arrange yourself.",
           "way": "Right-click the piece and choose “Show details”, or double-click the piece with the mouse.",
           "keywords": "details stats abilities HP MP status data elements check table template"
+        },
+        "portraits": {
+          "name": "Ordering portraits and folders",
+          "summary": "Drag portraits into order and sort them into folders for each form or outfit. Switching folders changes the portraits a character speaks with all at once.",
+          "way": "Drag the portraits on the character sheet, or press “Arrange” below them. To switch folders, press the name above the face in the chat box.",
+          "keywords": "portrait expression face order sort arrange folder transform outfit costume form"
         },
         "characterImport": {
           "name": "Importing characters",
@@ -9408,6 +10083,11 @@
           "summary": "Moves the hour of the story on, and turns the sky with the time of day.",
           "keywords": "game clock time day night dawn dusk sky"
         },
+        "progressClock": {
+          "name": "Progress clocks",
+          "summary": "Circles parted into segments, filled one at a time for all to see, such as “guards arrive: 6”. The GM can keep some to themselves.",
+          "keywords": "clock progress countdown threat segments blades gauge"
+        },
         "switch": {
           "name": "Switches",
           "summary": "A thing on the table that, pressed, does what the GM set it to: says a line, plays an effect, brings things out.",
@@ -9471,6 +10151,12 @@
           "way": "Rest the pointer on a line and press the bookmark button on the row of tools that comes out.",
           "keywords": "bookmark mark pin save"
         },
+        "chatTranslation": {
+          "name": "Translated lines",
+          "summary": "Shows a small translation under each line that is not in the language of your screen. It is made on your device and sent nowhere.",
+          "keywords": "translate translation language Japanese Korean Chinese foreign multilingual",
+          "way": "Open “Chat settings” from the gear in the chat and tick “Translate lines in other languages”."
+        },
         "stamps": {
           "name": "Stamps",
           "summary": "Puts a picture stamp into a line and sends it.",
@@ -9499,7 +10185,7 @@
           "name": "Chat palette",
           "summary": "Keeps the lines and rolls a character uses most, each sent with one press.",
           "way": "Right-click the piece and choose “Show chat palette”.",
-          "keywords": "macros presets skills quick lines"
+          "keywords": "macros presets skills quick lines compact wrap tabs rows"
         },
         "vote": {
           "name": "Votes and roll calls",
@@ -9558,7 +10244,7 @@
         "streamingOverlay": {
           "name": "Streaming overlay",
           "summary": "A screen for streaming software: the latest lines and whose turn it is, over a transparent background.",
-          "way": "In the connection panel, turn on “For streaming (transparent)” under “Invite link”, and give the link it makes to the streaming software as a browser source.",
+          "way": "In the connection panel, press the gear beside “Copy the invite link”, turn on “For streaming (transparent)”, and give the link you copy to the streaming software as a browser source.",
           "keywords": "OBS stream overlay transparent broadcast"
         },
         "objectList": {
@@ -9612,6 +10298,21 @@
           "summary": "Makes the room as it stands the one this browser opens Axe on.",
           "keywords": "start room default template initial sample"
         },
+        "scenarioPack": {
+          "name": "Scenario parts",
+          "summary": "Writes the tables, scenes, characters and more you pick into one zip, and adds them to another room without taking anything away.",
+          "keywords": "export import pack add distribute parts episode"
+        },
+        "shelf": {
+          "name": "My shelf",
+          "summary": "Keeps pieces, sheets, terrain, rooms and more in this browser to bring out in another room. Pieces can be pasted with Ctrl+C and Ctrl+V as well.",
+          "keywords": "shelf library copy paste reuse template storage another room"
+        },
+        "documents": {
+          "name": "PDF documents",
+          "summary": "Reads rulebooks and scenarios beside the table, and shows everyone only the page you choose. The file itself is never sent to anyone.",
+          "keywords": "pdf rulebook scenario handout document book read bookmark contents search show"
+        },
         "roomSnapshot": {
           "name": "Auto-save and restore",
           "summary": "Puts the room back as it was, from the copies this browser keeps by itself.",
@@ -9619,8 +10320,14 @@
         },
         "replay": {
           "name": "Session log (replay)",
-          "summary": "Records what happens at the table, to read back, play again, edit and write out as a video.",
-          "keywords": "replay log record video MP4 playback"
+          "summary": "Records what happens at the table, to read back, play again, edit, write out as a video or show by a link.",
+          "keywords": "replay log record video MP4 playback share publish link"
+        },
+        "mapImport": {
+          "name": "Bringing in map files",
+          "summary": "Drop a file from a map drawing tool (.dd2vtt, .uvtt, .df2vtt) on the table to make a table with its walls, doors and lights.",
+          "keywords": "map dd2vtt uvtt df2vtt universal vtt walls import",
+          "way": "Drop the map file on the table, or pick it from “Load a map” over the list of the table settings"
         },
         "roomImport": {
           "name": "Importing a Ccfolia room",
@@ -9649,6 +10356,64 @@
           "name": "Dungeon adventure",
           "summary": "Goes down into a dungeon at a press, against foes that move by themselves. No game master is needed.",
           "keywords": "dungeon crawl adventure explore monsters auto battle solo no GM"
+        },
+        "bugReport": {
+          "name": "Report a problem",
+          "summary": "When something goes wrong, writes a report with the version, your setup and recent errors in it. No name of the room or anyone in it goes along.",
+          "keywords": "bug error report issue broken contact github feedback"
+        },
+        "scenarioLink": {
+          "name": "Scenario links",
+          "summary": "Writes this room out as a scenario and makes a link that starts it. Nothing said and nobody’s ownership goes in.",
+          "way": "“Hand round” in the panel of scenario parts",
+          "keywords": "share distribute publish start template scenario zip url"
+        },
+        "yoki": {
+          "name": "Set up from Yoki",
+          "summary": "Takes a session settled in the scheduler Yoki and sets up the room name, date, handouts and pieces in one go.",
+          "way": "Press the button to set up a room in Axe on the session’s page in Yoki.",
+          "keywords": "yoki schedule session prepare sheet handout"
+        },
+        "scenarioList": {
+          "name": "Find a scenario",
+          "summary": "Finds scenarios others hand round by players, time and words, and starts one straight away.",
+          "keywords": "find list browse official scenario play first session"
+        },
+        "schedule": {
+          "name": "Next session",
+          "summary": "Offers dates, has everyone answer ○, △ or ×, and settles when to play next. Goes to a calendar or Discord too.",
+          "way": "“Next session” under roll call and vote, above the chat",
+          "keywords": "schedule date calendar plan when next session poll"
+        },
+        "safety": {
+          "name": "Safety signal",
+          "summary": "Tells everyone you want to stop, without your name. Things to leave out can be agreed on beforehand.",
+          "way": "“Safety signal” under Game resources in the menu",
+          "keywords": "safety stop pause break lines veils x-card consent limits"
+        },
+        "campaign": {
+          "name": "Campaign book",
+          "summary": "Keeps the record of a campaign in one book. Closing a session keeps its room and drafts a recap, and the next one goes on from where it ended.",
+          "way": "“Campaign book” under Save & load in the menu",
+          "keywords": "campaign recap session log journal growth threads series"
+        },
+        "handout": {
+          "name": "Handouts",
+          "summary": "Write a front everybody reads and a back only its player reads for each role, and hand them over, with pieces and cards. Works for murder mysteries too.",
+          "way": "“Handouts” under Game resources in the menu",
+          "keywords": "handout secret role envelope murder mystery"
+        },
+        "stagePlan": {
+          "name": "Session plan",
+          "summary": "Runs a session in steps by the clock. As a step begins, a scene, a text, a vote or a switch goes off by itself, and players may talk in private.",
+          "way": "“Session plan” under Game resources in the menu",
+          "keywords": "plan timetable timer phase step private talk murder mystery"
+        },
+        "playByPost": {
+          "name": "Play over days",
+          "summary": "Give each turn a deadline, and see on one card what was said and whose turn passed while you were away. With a server that supports it, notifications reach you even while the page is closed.",
+          "way": "“Deadline of a turn” on the Battle tab of the room settings",
+          "keywords": "play by post asynchronous deadline notification push away days long"
         }
       }
     },
@@ -15981,6 +16746,659 @@
         "unact": "Unmark as acted"
       },
       "sideMoves": "Change where {{name}} comes in the round"
+    },
+    "bugReport": {
+      "title": "Report a problem",
+      "what": "What went wrong",
+      "whatHint": "e.g. After placing terrain, I could no longer pick up a piece",
+      "how": "How to bring it about",
+      "howHint": "e.g. Stack three pieces of terrain and put a piece on top",
+      "sent": "Told along with it",
+      "again": "Look again now",
+      "leftOut": "The names of the room and the people in it, chat, pictures, invite links and passwords are left out. Any name or address in an error is turned into “●●”. Untick any line you would rather not tell.",
+      "facts": "Environment",
+      "faults": "Recent warnings and errors",
+      "noFaults": "No warnings or errors since this page was opened.",
+      "fact": {
+        "version": "Axe version",
+        "connection": "Connection",
+        "browser": "Browser",
+        "screen": "Screen and drawing",
+        "language": "Language"
+      },
+      "transport": {
+        "skyway": "SkyWay",
+        "server": "Room server"
+      },
+      "alone": "Not in a room",
+      "seats": "{{count}} people",
+      "github": "Report on GitHub",
+      "elsewhere": "Open the report page (copies the text too)",
+      "copy": "Copy the text",
+      "copied": "Copied",
+      "faultsShort": "It was too long, so the {{count}} oldest errors were left out. Use “Copy the text” to tell everything.",
+      "cut": "It was too long, so the end of what you wrote was left out. Use “Copy the text” to tell everything.",
+      "neverSends": "Axe sends nothing itself. Look over the page that opens, then send it yourself."
+    },
+    "scenarioShare": {
+      "title": "Scenario",
+      "askTitle": "Open this scenario?",
+      "failedTitle": "The scenario could not be opened",
+      "ask": "This scenario is on {{site}}.",
+      "askSized": "This scenario is on {{site}}. It is {{size}}.",
+      "nothingYet": "Nothing is loaded from that site until you press “Look inside”.",
+      "fetching": "Loading ({{received}})",
+      "unchanged": "Your table is as it was.",
+      "forMaster": "This is for the game master. If you are going to play, ask your game master for an invite link.",
+      "masterOnly": "Only the game master can start it in this room.",
+      "look": "Look inside",
+      "start": "Start as game master",
+      "starting": "Setting up…",
+      "add": "Add to this room",
+      "putBack": "Put my table back",
+      "putBackAsk": "This puts the scenario away and brings back the table from before. Anything changed since it started is lost.",
+      "steps": "First steps",
+      "step": {
+        "read": "Read the scenario",
+        "room": "Make a room and share the invite link",
+        "scenes": "Pick scenes to move on"
+      },
+      "fact": {
+        "players": "Players",
+        "time": "Time",
+        "system": "System",
+        "author": "Author",
+        "warnings": "Contains",
+        "terms": "Terms of use"
+      },
+      "span": "{{min}}–{{max}}",
+      "people": "{{count}}",
+      "hours": "{{count}} h",
+      "minutes": "{{count}} min",
+      "problem": {
+        "blocked": "That site does not let other pages load the file, or cannot be reached. Ask whoever put it there to use somewhere like GitHub Pages.",
+        "gone": "The scenario is no longer there. Ask whoever gave you the link.",
+        "refused": "The site did not hand over the file. Try again in a while.",
+        "tooLarge": "The scenario is too large. Up to 100 MB can be loaded.",
+        "release": "A browser cannot load a file from GitHub Releases. Ask whoever gave you the link to put it on GitHub Pages or in the repository itself.",
+        "unusable": "The link is not in the right form. Check that it was not cut short.",
+        "noScenario": "There is no scenario in the file. It has to be the zip of a saved room, or one written out as a scenario.",
+        "unread": "The scenario could not be loaded. The file may be broken."
+      },
+      "stepShort": {
+        "read": "Read",
+        "room": "Make a room",
+        "scenes": "Set a scene"
+      },
+      "list": {
+        "title": "Find a scenario",
+        "words": "Search",
+        "players": "Players",
+        "minutes": "Time to play",
+        "any": "Any",
+        "upTo": "up to {{count}} min",
+        "fetching": "Loading the list…",
+        "failed": "The list could not be loaded",
+        "again": "Load again",
+        "none": "There are no scenarios yet",
+        "noFit": "No scenario fits",
+        "noFitHint": "Try taking off the number of players or the time.",
+        "open": "Open",
+        "where": "{{site}} · {{size}}",
+        "about": "Scenarios for a game master to start. “Open” loads one from where it lies."
+      },
+      "changed": "The file is not the one that was put on the list. Its author may have mended it, but do not start it if you were not expecting that."
+    },
+    "schedule": {
+      "panel": "Next session",
+      "usualTitle": "Next session",
+      "title": "Title",
+      "time": "Starts at",
+      "timeOf": "Start time of {{date}}",
+      "monthBefore": "Previous month",
+      "monthAfter": "Next month",
+      "picked": "Dates ({{count}}/{{most}})",
+      "pickHint": "Press a day on the calendar to offer it.",
+      "takeOff": "Take off {{date}}",
+      "weekly": "Offer the last one for {{weeks}} weeks running",
+      "zone": "Times are in your own zone ({{zone}}).",
+      "noneYet": "Nobody has asked about dates yet.",
+      "ask": "Ask everyone",
+      "again": "Ask anew",
+      "againAsk": "The dates now offered and everyone’s answers will be gone. Ask anew?",
+      "date": "Date",
+      "you": "You",
+      "count": "Tally",
+      "suitsAll": "Everyone can come",
+      "yourMark": "Your answer for {{date}}: {{mark}}",
+      "mark": {
+        "yes": "Can come",
+        "maybe": "Might come",
+        "no": "Cannot come",
+        "none": "Not answered"
+      },
+      "settle": "Settle",
+      "bestFirst": "Best dates first",
+      "restYes": "Mark the rest ○",
+      "reopen": "Open it again",
+      "fromBefore": "You answered before as “{{name}}”.",
+      "goOn": "Go on from it",
+      "calendarFile": "Add to my calendar",
+      "google": "Open in Google Calendar",
+      "discord": "Copy for Discord",
+      "copied": "Copied. Everyone will see it in their own time zone",
+      "keptHint": "The date is saved with the room, and shown in the connection panel next time.",
+      "today": "Today",
+      "inNights": "in {{count}} days",
+      "over": "This day has gone by",
+      "asked": "Dates are offered for “{{title}}”. Answer under “Next session” in the menu",
+      "settledSaid": "“{{title}}” is on {{date}}",
+      "next": "Next: {{date}} ({{until}})"
+    },
+    "safety": {
+      "title": "Safety signal",
+      "mark": "Signal",
+      "button": "Give a safety signal",
+      "give": {
+        "stop": "I want to stop for now",
+        "soften": "Please go more lightly",
+        "rest": "I want a break"
+      },
+      "said": {
+        "stop": "Let’s stop for now",
+        "soften": "Let’s go a little more lightly",
+        "rest": "Let’s take a break"
+      },
+      "saidHint": {
+        "stop": "Somebody gave a signal. Move away from this scene without asking why.",
+        "soften": "Somebody gave a signal. Pass over this scene lightly, or move on.",
+        "rest": "Somebody gave a signal. Take a break at a good moment."
+      },
+      "noName": "Nobody’s screen shows who pressed it.",
+      "seeLines": "See the lines we drew",
+      "resume": "Go on",
+      "wait": "You can give another signal after 30 seconds",
+      "use": "Use the safety signal in this room",
+      "useHint": "Puts a “Signal” button at the edge of the screen of the GM and the players. The GM decides.",
+      "lines": "Lines drawn beforehand",
+      "linesHint": "Write what you would rather not meet, without your name. The GM and any player may write, and everyone can read.",
+      "treatmentLabel": "How to treat it",
+      "treatment": {
+        "avoid": "Leave out",
+        "veil": "Only hint at"
+      },
+      "wordsLabel": "What",
+      "wordsHint": "e.g. swarms of insects",
+      "add": "Add",
+      "none": "Nothing yet",
+      "takeOff": "Remove “{{words}}”",
+      "limits": "What cannot be hidden",
+      "limitsHint": "The name of whoever pressed it is on no screen, in no chat and in no recording. Somebody able to look into the network traffic could still find out, and at a table of two it is plain who did.",
+      "askToRead": "Ask everyone to read them",
+      "asked": "Please read the lines drawn beforehand",
+      "askedRead": "Read",
+      "askedAll": "Everyone was asked to read the lines",
+      "unaware": "{{names}} will see neither the button nor a signal, as they are on an older version of Axe.",
+      "limitsHintServer": "The name of whoever pressed it is on no screen, in no chat and in no recording, and is not sent to the others at all. At a table of two it is plain who did."
+    },
+    "campaign": {
+      "title": "Campaign book",
+      "unusable": "This browser is set to keep no data of this site, so a campaign book cannot be used.",
+      "toList": "Back to the books",
+      "name": "Name of the campaign",
+      "nameHint": "e.g. The Foggy Harbour",
+      "create": "Make a book",
+      "none": "Keeps the record of a campaign in one book. Give it a name, and it holds a recap of each session with the room it was closed on.",
+      "played": "{{count}} sessions",
+      "remove": "Delete “{{name}}”",
+      "removeConfirm": "Delete “{{name}}” with every session and room in it. This cannot be undone.",
+      "keptHere": "Books are kept in this browser alone. They are sent neither to the room nor to anybody.",
+      "now": "This session (no. {{number}})",
+      "jot": "Your own memo on this session",
+      "jotHint": "Your own memo (nobody else gets it)",
+      "closeSession": "Close the session",
+      "part": {
+        "sessions": "Sessions so far",
+        "notes": "People and threads"
+      },
+      "noSessions": "No session has been closed yet.",
+      "handRound": "Make a zip to hand round",
+      "writeOut": "Write out the whole book",
+      "handRoundHint": "A zip to hand round holds the recaps, who was there, and the people and threads. Your memos, whatever is marked as yours, the rooms and the numbers of the sheets stay out of it.",
+      "readIn": "Read in from a zip",
+      "read": "“{{name}}” was added to your books",
+      "notRead": "This is no zip of a campaign book, or it could not be kept",
+      "closed": "The session was closed",
+      "sessionTitle": "Title",
+      "sessionTitleHint": "e.g. Under the lighthouse",
+      "day": "Played on",
+      "members": "Who was there",
+      "memberJoin": ", ",
+      "recapLabel": "Recap",
+      "recapHint": "What happened in this session",
+      "reading": "Reading the recording…",
+      "drafted": "Drafted from the recording, without anything only the GM or some of you saw. Write on from here.",
+      "notRecorded": "This session has no recording (replay), so there is no draft.",
+      "withRoom": "Keep the room as it is now (to go on from next time)",
+      "keep": "Put it in the book",
+      "keeping": "Putting it in…",
+      "problem": {
+        "noSpace": "This browser has too little room left to close the session. Delete the room of an earlier one, or leave the room out.",
+        "unusable": "This browser could not be written to, so the session was not closed.",
+        "replay": "A session cannot be closed while a replay is on the table."
+      },
+      "recap": {
+        "elapsed": "Played for {{hours}} h {{minutes}} min",
+        "elapsedMinutes": "Played for {{minutes}} min",
+        "fought": "The fight went on to round {{rounds}}.",
+        "opened": "■ The beginning",
+        "closed": "■ At the end",
+        "line": "{{name}}: “{{text}}”"
+      },
+      "number": "No. {{number}}",
+      "noRecap": "No recap yet.",
+      "memo": "Your memo",
+      "growth": "Numbers changed since the session before",
+      "more": "and {{count}} more",
+      "goOn": "Go on from here",
+      "wentOn": "Session {{number}} begins where the last one ended",
+      "tell": "Say the recap in the chat",
+      "lastTime": "Last time",
+      "notTold": "You cannot speak in the tab you are reading",
+      "writeAgain": "Rewrite",
+      "written": "Done",
+      "letGo": "Delete only the room",
+      "letGoConfirm": "Delete the room of session {{number}} to make space. The recap stays, but you can no longer go on from this session.",
+      "removeSession": "Delete this session",
+      "removeSessionConfirm": "Delete session {{number}} with its room. This cannot be undone.",
+      "noteKind": {
+        "person": "People",
+        "thread": "Threads"
+      },
+      "noteHint": {
+        "person": "e.g. Johan, keeper of the lighthouse",
+        "thread": "e.g. The torn page of the journal"
+      },
+      "addNote": "Add",
+      "noteState": "How “{{name}}” stands",
+      "state": {
+        "person": {
+          "open": "In the story",
+          "settled": "Part played",
+          "gone": "Gone"
+        },
+        "thread": {
+          "open": "Still open",
+          "settled": "Settled",
+          "gone": "Dropped"
+        }
+      },
+      "takeOut": "Delete “{{name}}”",
+      "word": "A word on “{{name}}”",
+      "wordHint": "A word",
+      "secret": "Mine alone (not handed round)",
+      "menu": "Add to the campaign book",
+      "noted": "“{{name}}” was added to “{{book}}”",
+      "notNoted": "It could not be added to the book",
+      "goOnConfirm": "This opens the room as session {{number}} was closed on. It takes the place of the table you have now.",
+      "tookOut": "“{{name}}” was deleted"
+    },
+    "handout": {
+      "title": "Handouts",
+      "add": "Add a role",
+      "newName": "Role {{number}}",
+      "draw": "Draw lots",
+      "drew": "{{count}} players were given a role by lot",
+      "drewNone": "There is nobody or no role left to give",
+      "letChoose": "Let them choose",
+      "stopChoosing": "Stop choosing",
+      "dealAll": "Hand all over ({{count}})",
+      "unaware": "{{names}} will receive nothing, as they are on an older version of Axe.",
+      "none": "Add a role and write its front and back. Give it to somebody and hand it over, and the back reaches their screen alone.",
+      "whoReads": "Everybody can read the front. The back is read by the GM and whoever it was handed to.",
+      "seat": "Who gets “{{name}}”",
+      "nobody": "Nobody yet",
+      "planned": "Nobody yet (meant for {{name}})",
+      "plannedSeat": "{{name}} (same name as planned)",
+      "gone": "{{name}} (away)",
+      "goneHint": "{{name}} is not in the room. If they came back anew, give the role to them again and hand it over.",
+      "deal": "Hand over",
+      "dealAgain": "Hand over again",
+      "name": "Name of the role",
+      "front": "Front (for everybody)",
+      "back": "Back (for its player and the GM)",
+      "picture": "Choose a picture",
+      "pictureHint": "The picture stands in the room’s list of pictures, where others may find it.",
+      "things": "Pieces and cards that go with it",
+      "addChosen": "Add what is selected ({{count}})",
+      "thingsHint": "Select pieces or cards on the table first. Handed over, a piece becomes theirs and a card goes to their hand.",
+      "takeOut": "Take “{{name}}” out",
+      "tell": "Show the back to everybody",
+      "untell": "Hide the back again",
+      "tellConfirm": "Everybody will be able to read the back of “{{name}}”.",
+      "remove": "Delete this role",
+      "removeConfirm": "Delete “{{name}}”. It goes from the screen of whoever has it as well.",
+      "mine": "Your handout",
+      "mineNone": "Nothing has come yet. An envelope shows on your screen when it does.",
+      "others": "The other roles",
+      "choose": "Take this role",
+      "chose": "You chose “{{name}}”. It is yours once the GM’s screen settles it.",
+      "backMine": "The back, for you alone",
+      "backTold": "The back, shown to everybody",
+      "awaited": "The back has not come yet. It comes while the GM is in the room.",
+      "arrived": "A handout has come",
+      "arrivedHint": "The handout for “{{name}}” has come.",
+      "open": "Break the seal",
+      "openHint": "Press to open. Nobody else’s screen shows it.",
+      "readAgain": "You can read it again under “Handouts” in the menu."
+    },
+    "stagePlan": {
+      "title": "Session plan",
+      "none": "For sessions run in steps by the clock. Line the steps up and begin, and everybody’s screen shows the step at hand and how much time is left.",
+      "noneYet": "There is no plan yet.",
+      "fromModel": "Start from a model",
+      "model": {
+        "murderMystery": "Murder mystery",
+        "secretHandouts": "Secret handouts",
+        "rivals": "Rival sides"
+      },
+      "step": {
+        "read": "Reading",
+        "introduce": "Introductions",
+        "search1": "Search 1",
+        "talk1": "Private talks 1",
+        "search2": "Search 2",
+        "talk2": "Private talks 2",
+        "discuss": "Discussion",
+        "vote": "Vote",
+        "solution": "Solution",
+        "explore": "Exploration",
+        "climax": "Climax",
+        "epilogue": "Epilogue",
+        "camp": "Making plans",
+        "move": "Moves",
+        "clash": "Showdown"
+      },
+      "whoDidIt": "Who did it?",
+      "add": "Add a step",
+      "newName": "Step {{number}}",
+      "clear": "Delete all",
+      "clearConfirm": "Delete every step of the plan.",
+      "start": "Begin at the first",
+      "stop": "End the plan",
+      "whole": "{{minutes}} minutes in all",
+      "name": "Name of the step",
+      "minutes": " min",
+      "minutesOf": "Minutes of “{{name}}” (0 for no limit)",
+      "begin": "From here",
+      "again": "Begin again",
+      "more": "More on “{{name}}”",
+      "asItBegins": "As it begins",
+      "whileItLasts": "While it lasts",
+      "does": {
+        "scene": "Put on a scene",
+        "text": "Say a scenario text",
+        "press": "Work a switch",
+        "vote": "Begin a vote"
+      },
+      "nothing": "Nothing",
+      "gone": "Not found ({{name}})",
+      "pressHint": "Sounds, dealing cards, opening doors and the like are set on a switch, which is worked from here.",
+      "voteTitle": "What is voted on",
+      "voteChoices": "Choices, one a line (yes and no if left empty)",
+      "voteSecret": "Hide the answers until it is over",
+      "talks": "Players may talk in private",
+      "rings": "Sound when the time is up",
+      "earlier": "Earlier",
+      "later": "Later",
+      "remove": "Delete this step",
+      "tellsTalks": "Say in a system line who talks in private with whom",
+      "whoSees": "Players see the names and minutes of the steps. What happens as one begins shows on the GM’s screen alone.",
+      "mayTalk": "Private talks",
+      "paused": "Stopped",
+      "pause": "Stop the clock",
+      "goOnRunning": "Let the clock run",
+      "longer": "+1 min",
+      "next": "Next: {{name}}",
+      "finish": "End the plan",
+      "talk": "Talk in private",
+      "talkBegin": "Talk with them",
+      "talkEnd": "End the private talk",
+      "busy": "Talking",
+      "nobody": "There is nobody to talk with",
+      "talkTab": "Private: {{names}}",
+      "talkBegan": "{{names}} began to talk in private",
+      "missing": "Passed over, as not found: {{names}}",
+      "join": ", ",
+      "noVoters": "The vote was not begun, as there is no player to answer it"
+    },
+    "watch": {
+      "ask": "Watch this replay?",
+      "askHint": "It is read from {{site}}. Nothing is connected to until you press.",
+      "show": "Watch",
+      "fetching": "Reading… {{size}} MB",
+      "failed": "The replay could not be opened",
+      "play": "Play",
+      "pause": "Pause",
+      "time": "Position",
+      "speed": "Speed",
+      "marks": "Marks",
+      "sound": "Sound",
+      "full": "Full screen",
+      "style": {
+        "novel": "Novel",
+        "tabletop": "Table"
+      },
+      "problem": {
+        "blocked": "{{site}} does not let other sites read it, or cannot be reached.",
+        "gone": "{{site}} no longer has this file.",
+        "refused": "{{site}} did not hand the file over.",
+        "tooLarge": "The file is too large.",
+        "none": "This file is no replay made to be shown.",
+        "newer": "This replay was made by a newer version of Axe. Load this page again.",
+        "unusable": "The link is not right.",
+        "release": "A browser cannot read a file in a GitHub release. Ask its maker to put it on GitHub Pages or the like.",
+        "broken": "The file was cut short or is damaged."
+      }
+    },
+    "yoki": {
+      "title": "Set up a room for a Yoki session",
+      "done": "The room is ready",
+      "failed": "Could not take in the Yoki session",
+      "waiting": "Waiting for Yoki to answer…",
+      "from": "“{{title}}” from {{site}}.",
+      "room": "Room name",
+      "date": "Date",
+      "noDate": "No date and time settled yet",
+      "handouts": "Handouts",
+      "handoutCount": "{{count}} ({{secrets}} with a secret)",
+      "none": "None",
+      "pieces": "Pieces",
+      "pieceCount": "{{count}} character sheets",
+      "noSheet": "No sheet yet",
+      "byHand": "{{site}} (cannot be read by its address)",
+      "anew": "Set up a new room",
+      "onto": "Open a saved room and add what it lacks",
+      "unreadRoom": "This file could not be read as a saved room.",
+      "asks": "Pressing “Set up” connects to {{sites}} to read the sheets. Nothing is connected to before that.",
+      "asksNobody": "Nothing is made until you press “Set up”.",
+      "and": " and ",
+      "prepare": "Set up",
+      "preparing": "Setting up…",
+      "laid": "Handouts written: {{roles}}.",
+      "next": "The GM hands the handouts over once everybody is in. Who has which in Yoki is written as a plan. A piece becomes its player’s when their handout is dealt.",
+      "again": "Read again",
+      "openRoom": "Create the room",
+      "seeHandouts": "See the handouts",
+      "came": {
+        "made": "Made a piece for {{member}}",
+        "kept": "{{member}}’s piece was here already",
+        "unsupported": "{{member}}’s sheet cannot be read by its address. Export the piece on the sheet’s site and drop it on the table",
+        "fetch-failed": "Could not connect to {{member}}’s sheet",
+        "unrecognized": "{{member}}’s sheet is not in a form that can be read",
+        "failed": "Could not make {{member}}’s piece"
+      },
+      "problem": {
+        "closed": "The Yoki page is closed. Open this again from Yoki.",
+        "silent": "Yoki did not answer. Open this again from Yoki.",
+        "unusable": "The link is not right. Open this again from Yoki.",
+        "newer": "This session comes from a newer Yoki. If reloading this page does not help, wait for Axe to be updated.",
+        "unread": "The session could not be read. Open this again from Yoki."
+      },
+      "datedThere": "The date of “{{title}}” is settled in Yoki.",
+      "settleThere": "Settle it in Yoki",
+      "logThere": "The address can also be put in the record of the session in Yoki.",
+      "openThere": "Open the session in Yoki"
+    },
+    "installApp": {
+      "title": "Install as an app",
+      "why": "Opens straight from your home screen, without the address bar taking room from the table.",
+      "step": {
+        "share": "Press Share in Safari",
+        "add": "Choose “Add to Home Screen”",
+        "open": "Open Axe from your home screen"
+      },
+      "kept": "The Axe on your home screen keeps settings and autosaves of its own, apart from Safari."
+    },
+    "handheld": {
+      "connect": "Connect a phone",
+      "joining": "Entering “{{room}}”…",
+      "asking": "In “{{room}}”. Waiting for the screen you scanned…",
+      "again": "Try again",
+      "inTouch": "Connected",
+      "outOfTouch": "Reconnecting",
+      "pages": "Phone screens",
+      "page": {
+        "pieces": "Piece",
+        "hand": "Hand",
+        "palette": "Palette",
+        "notes": "Handouts"
+      },
+      "away": {
+        "used": "Another phone has already read this code. Ask for a new one on the large screen.",
+        "unknown": "This code can no longer be used. Ask for a new one on the large screen.",
+        "letGo": "The large screen has let go of this phone.",
+        "noRoom": "The room could not be found. Check that it is open.",
+        "unreadable": "The code could not be read properly. Scan it again."
+      },
+      "step": "Change by",
+      "by": "By {{count}}",
+      "less": "Lower {{name}}",
+      "more": "Raise {{name}}",
+      "noNumbers": "There are no numbers to change.",
+      "states": "States",
+      "rounds": "{{count}}R left",
+      "noPiece": "You have no piece yet. It shows here once you are its owner.",
+      "noCards": "Your hand is empty.",
+      "playUp": "Play face up",
+      "playDown": "Play face down",
+      "backToHand": "Back to the hand",
+      "noLines": "Nothing has been said yet.",
+      "noPalette": "The chat palette of {{name}} is empty.",
+      "noNotes": "You have no handouts and no notes to read.",
+      "untitled": "Untitled note",
+      "ownTab": "My phone",
+      "dealTab": "Seats for players",
+      "what": "Makes your phone a screen of your own for your hand, HP, palette and handouts. It does not count as another participant. While it is connected, your hand and handouts are not shown on this screen.",
+      "show": "Show the QR code",
+      "readOwn": "Scan it with your phone’s camera. One phone can connect within {{minutes}} minutes.",
+      "readDealt": "Have {{name}} scan it with their phone’s camera. One phone can enter within {{minutes}} minutes.",
+      "code": "QR code to connect a phone",
+      "copy": "Copy the link",
+      "copied": "Copied the link",
+      "notCopied": "Could not copy",
+      "ownIn": "Your phone is connected",
+      "dealtIn": "{{name}} is in",
+      "putDown": "Disconnect the phone",
+      "dealWhat": "Gives a seat to somebody who only has a phone, for when everyone sits around one screen.",
+      "dealName": "Name",
+      "dealPieces": "Pieces to give",
+      "here": "In",
+      "gone": "Away",
+      "unread": "Not scanned yet",
+      "needsRoom": "This works inside a room. Create one first, even to play alone.",
+      "notHere": "The server of this room does not support phone screens yet.",
+      "inHand": "Shown on the phone in your hand",
+      "showHere": "Show on this screen",
+      "hideHere": "Hide on this screen",
+      "mark": "Phone",
+      "new": "Something new",
+      "aroundHint": "With a phone in hand, each player sees their hand and handout on it alone."
+    },
+    "awayDigest": {
+      "title": "While you were away",
+      "since": "What went on since {{when}}.",
+      "lines": "Messages",
+      "rolls": "Rolls",
+      "whispers": "Whispers to you",
+      "count": "{{count}}",
+      "turn": "Turn",
+      "read": "Read on from where you were"
+    },
+    "turnDue": {
+      "left": "{{time}} left",
+      "over": "{{time}} late",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} d",
+      "late": "The turn of {{name}} is past its deadline.",
+      "setting": "Deadline of a turn",
+      "none": "None",
+      "hint": "The turn never moves on by itself. The time left changes colour, and the GM is notified."
+    },
+    "push": {
+      "on": "Get notifications from this room while the page is closed",
+      "hint": "Only for your turn, whispers, calls by name and votes. The kinds are those chosen above.",
+      "unsupported": "This browser cannot notify you while the page is closed. On an iPhone or iPad, use Axe from the Home Screen.",
+      "denied": "The browser is set to refuse notifications. Allow them in the settings of the site.",
+      "quiet": "Quiet hours",
+      "from": "Quiet from",
+      "to": "Quiet until",
+      "hour": "{{count}}:00",
+      "words": "Show what was said as well",
+      "wordsHint": "It also shows on a locked screen.",
+      "told": {
+        "turn": "It is your turn ({by})",
+        "whisper": "{by} whispered to you",
+        "called": "{by} called you by name",
+        "asked": "A vote or roll call has begun ({by})",
+        "late": "The turn of {by} is past its deadline",
+        "more": "And {count} more",
+        "stop": "Stop notifications of this room"
+      }
+    },
+    "keptRoom": {
+      "make": "Keep the room for play over days ({{days}} days)",
+      "hint": "For a game played over days, each player at a time that suits them. The room stays for {{days}} days after the last one leaves, counted anew whenever somebody comes in.",
+      "is": "This room is kept for {{days}} days after the last one leaves.",
+      "notices": "Notification settings",
+      "full": "There is no room for another kept room. An ordinary room can still be made."
+    },
+    "voice": {
+      "connecting": "Voice: connecting",
+      "open": "Voice: connected",
+      "closed": "Voice: disconnected",
+      "replaced": "Voice: taken over by another page"
+    },
+    "automation": {
+      "active": "AI control: active",
+      "inactive": "AI control: stopped",
+      "stop": "Stop",
+      "enable": "Enable",
+      "sessionHint": "Grants last for this session only and reset on reload, connection or role changes.",
+      "scope": {
+        "read_visible": "Read visible information",
+        "move_piece": "Move pieces",
+        "send_chat": "Send chat",
+        "edit_resource": "Adjust the speaking character’s resources (e.g. :HP-5)",
+        "use_palette": "Use chat palettes (references, targets and resource edits included)",
+        "edit_buff": "Edit buffs and debuffs",
+        "create_piece": "Create pieces, change who can read them and clear them away",
+        "prepare_room": "Prepare the room (generate and switch tables, add chat tabs and shared notes), GM only"
+      },
+      "ownedOnly": "Limit AI control to pieces owned by this user",
+      "roomHint": "This setting applies to the room. Only the GM can change it. When off, the GM’s AI can edit any piece or note, including concealed ones.",
+      "audit": "Recent operations (up to 100)"
     }
   },
   "app": {
@@ -15989,7 +17407,6 @@
       "pieces": "Loading the pieces and pictures…"
     },
     "fab": {
-      "manual": "Manual",
       "menuOpen": "Open menu",
       "menuHint": "Open the menu (right click to arrange or put back)",
       "menuClose": "Close menu",
@@ -16010,6 +17427,7 @@
       "media": "Media",
       "clock": "Clock",
       "gameClock": "Time in the story",
+      "progressClocks": "Progress clocks",
       "compass": "Compass",
       "turnBar": "Turn order bar",
       "connectionQuality": "Connection quality",
@@ -16040,6 +17458,7 @@
       "startRoomKeep": "Start on this room",
       "startRoomForget": "Start on the sample room again",
       "roomSnapshot": "Auto save / restore",
+      "scenarioPack": "Scenario parts (write out / add)",
       "createObject": "Create a piece",
       "replay": "Replay",
       "recording": "Recording",
@@ -16061,12 +17480,6 @@
       "switchMarksHidden": "Switch marks: hidden (click to show)",
       "faintConcealedShown": "Faint hidden things: shown (click to hide)",
       "faintConcealedHidden": "Faint hidden things: hidden (click to show)",
-      "viewFlat": "Flat view (click for auto)",
-      "viewPerspective": "Table in depth (click for isometric)",
-      "viewIsometric": "Isometric view (click to flatten)",
-      "viewAutoFlat": "View: auto (2D)",
-      "viewAutoPerspective": "View: auto (3D)",
-      "tabletopDisplay": "Tabletop display",
       "skin": "Skin",
       "display": "Display",
       "widgets": "Widgets",
@@ -16089,7 +17502,7 @@
       "denseOff": "Dense layout: off (click to turn on)",
       "dockingOn": "Docking: on (click to turn off)",
       "dockingOff": "Docking: off (click to turn on)",
-      "sheetSearch": "Search for a feature",
+      "sheetSearch": "Find a feature",
       "sheetRecent": "Used lately",
       "sheetFavorites": "Favourites",
       "sheetEdit": "Arrange",
@@ -16099,7 +17512,42 @@
       "sheetPin": "Keep it open",
       "sheetUnpin": "Close it after a press",
       "buttonGuide": "Show every button's name (? key)",
-      "soundSettings": "Sound settings"
+      "soundSettings": "Sound settings",
+      "toolsMore": "Tools that did not fit",
+      "overPieces": "Over the pieces",
+      "toolShort": {
+        "battleCutIn": "Battle cut-in",
+        "buffIconSize": "Buff size",
+        "buffManager": "Buffs",
+        "dungeonGenerator": "Map maker",
+        "firstPerson": "First person",
+        "firstPersonShare": "Shared view",
+        "groundBrush": "Ground",
+        "importCharacter": "Import",
+        "jukebox": "Jukebox",
+        "mapEditor": "Map editor",
+        "nameLabels": "Names",
+        "objectList": "Objects",
+        "ownedCharacters": "My pieces",
+        "persona": "See as",
+        "rangeShortcut": "Range",
+        "releaseOwnership": "Release",
+        "resourceBars": "Resources",
+        "scenarioText": "Scenario",
+        "speechBubbles": "Speech",
+        "targetList": "Targets",
+        "visualNovel": "Novel mode"
+      },
+      "sceneSwitch": "Scene of play",
+      "seatView": "How you see the table",
+      "seatViewPerspective": "See it in 3D",
+      "seatViewFlat": "See it in 2D",
+      "seatViewTabletop": "Make this a tabletop display",
+      "seatViewIsometric": "See it isometrically",
+      "seatViewFollow": "See it as suggested",
+      "seatViewWidget": "View switch",
+      "installApp": "Install as an app",
+      "manual": "Manual"
     },
     "restoreWhileReplayBoard": "The last table cannot be restored while a recording's board is shown. Choose \"Give it back\" first.",
     "saveWhileReplayBoard": "The room cannot be saved while a recording's board is shown. Choose \"Give it back\" first (while staging, insert or discard what was staged first).",
@@ -16191,6 +17639,7 @@
     "defaultTitle": "Timer",
     "title": "Title",
     "time": "Time",
+    "minuteUnit": "min",
     "timeUnit": "s",
     "includeSelf": "Include myself",
     "sound": "Sound",
@@ -16259,7 +17708,9 @@
     "voteStartSecret": "Vote started! ({{title}}, answers hidden until it closes)",
     "secretAnswered": "Answered ({{voted}}/{{total}})",
     "answered": "Answered",
-    "secretNotice": "Who chose what stays hidden until the vote closes"
+    "secretNotice": "Who chose what stays hidden until the vote closes",
+    "away": "Not here now",
+    "awayHint": "They can answer when they come back. The vote stays open until everyone has answered."
   },
   "feature.dataElement": {
     "placeholderName": "Name",
@@ -16425,6 +17876,7 @@
       "addTable": "Add a table",
       "duplicate": "Duplicate",
       "saveTemplate": "Save as template",
+      "keepOnShelf": "Put on my shelf",
       "addFromTemplate": "Add from template",
       "deleteTemplate": "Delete template",
       "moveTo": "Move to…"
@@ -16688,14 +18140,6 @@
     },
     "panel": {
       "menuTitle": "Menu",
-      "dock": "Dock at screen edge",
-      "dockLeft": "Dock left",
-      "dockRight": "Dock right",
-      "undock": "Undock",
-      "dockWidth": "Resize dock width",
-      "dockSplit": "Resize stacked panels",
-      "dockCollapse": "Collapse dock",
-      "dockExpand": "Expand dock",
       "rotate90": "Rotate 90° clockwise",
       "minimize": "Minimize",
       "restore": "Restore",
@@ -16704,6 +18148,9 @@
       "transparency": "Transparency",
       "ghost": "Ghost mode",
       "tabClose": "Close this panel",
+      "undock": "Undock",
+      "dockLeft": "Dock left",
+      "dockRight": "Dock right",
       "dockTop": "Dock at the top",
       "dockBottom": "Dock at the bottom",
       "dockColumnWidth": "Width of the docked column",
@@ -16718,7 +18165,12 @@
       "dockToolUnfold": "Unfold {{name}}",
       "dockToolMenu": "{{name}} menu",
       "dockToolClose": "Close {{name}}",
-      "hideTool": "Hide"
+      "hideTool": "Hide",
+      "dock": "Dock at screen edge",
+      "dockWidth": "Resize dock width",
+      "dockSplit": "Resize stacked panels",
+      "dockCollapse": "Collapse dock",
+      "dockExpand": "Expand dock"
     },
     "iconPicker": {
       "open": "{{name}} (click to choose a mark)",
@@ -16733,7 +18185,12 @@
       "open": "{{name}} (click to choose a portrait)",
       "previous": "Previous portrait",
       "next": "Next portrait",
-      "unnamed": "Portrait {{index}}"
+      "unnamed": "Portrait {{index}}",
+      "all": "All",
+      "arrange": "Arrange",
+      "emptyFolder": "No portraits in this folder",
+      "drawOut": "Drag to resize (double-click to reset)",
+      "folder": "Portrait folder"
     },
     "stamp": {
       "families": {
@@ -17517,6 +18974,10 @@
         "count": "{{ticked}} of {{shown}} selected",
         "elsewhere": "{{count}} more under other tags"
       }
+    },
+    "portraitSize": {
+      "all": "All",
+      "reset": "Back to 100%"
     }
   },
   "error": {}

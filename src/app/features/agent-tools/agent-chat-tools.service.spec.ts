@@ -68,7 +68,10 @@ describe('AgentChatTools', () => {
     main.initialize();
     ChatTabList.instance.addChatTab(main);
     new DiceBot('DiceBot').initialize();
-    vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(DICE);
+    vi.spyOn(DiceBot, 'loadGameSystemAsync').mockResolvedValue(DICE);
+    // What stands in for a system until its code is fetched rolls nothing, so a tool may not go by it.
+    const standIn = { ...DICE, COMMAND_PATTERN: null, eval: () => null } as unknown as GameSystemClass;
+    vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(standIn);
     tools = TestBed.inject(AgentChatTools);
   });
 
@@ -108,6 +111,18 @@ describe('AgentChatTools', () => {
 
     expect(result.lines[0]).toMatchObject({ speaker: expect.stringContaining('ゴブリン'), to: ['AI GM'] });
     expect(said()[0].sendTo).toEqual(['ai-gm-user']);
+  });
+
+  it('says a line as a piece in the colour it speaks in', async () => {
+    const goblin = GameCharacter.create('ゴブリン', 1, '');
+    goblin.location = { name: 'table', x: 0, y: 0 };
+    goblin.chatColorCode = ['#111111', '#222222', '#333333'];
+    goblin.chatColorSlot = 1;
+    goblin.update();
+
+    await call('send_chat', { text: 'ギギッ', as: 'ゴブリン' });
+
+    expect(said()[0].messColor).toBe('#222222');
   });
 
   it('says a line as a piece in the bubble of its first colour, or in the bubble written in the line', async () => {

@@ -96,6 +96,58 @@ describe('ChatPreferencesService', () => {
     expect(make().compactDisplay()).toBe(true);
   });
 
+  describe('where palettes stand', () => {
+    it('leaves them out of the chat until the reader asks for them', () => {
+      expect(make().paletteShown()).toBe(false);
+    });
+
+    it('keeps the choice either way for the next visit', () => {
+      make().setPaletteShown(true);
+      TestBed.tick();
+      expect(make().paletteShown()).toBe(true);
+
+      make().setPaletteShown(false);
+      TestBed.tick();
+      expect(make().paletteShown()).toBe(false);
+    });
+
+    it('leaves them out for anything kept that is not a plain yes', () => {
+      localStorage.setItem(STORAGE_KEYS.chatPreferences, '{"paletteUnderInput": "yes"}');
+      expect(make().paletteShown()).toBe(false);
+    });
+
+    it('goes on with the choice a version before kept, of a palette under the input', () => {
+      localStorage.setItem(STORAGE_KEYS.chatPreferences, '{"paletteUnderInput": true}');
+
+      const read = make();
+
+      expect([read.paletteShown(), read.palettesApart(), read.paletteWidth()]).toEqual([true, false, null]);
+    });
+
+    it('keeps whether they stand apart from the chat, and how wide they were drawn beside the log', () => {
+      const kept = make();
+      kept.setPalettesApart(true);
+      kept.setPaletteWidth(301.6);
+      TestBed.tick();
+
+      expect(make().palettesApart()).toBe(true);
+      expect(make().paletteWidth()).toBe(302);
+    });
+  });
+
+  describe('whether lines in another language are translated', () => {
+    it('is not until the reader asks for it, and keeps the choice either way for the next visit', () => {
+      expect(make().translate()).toBe(false);
+      make().setTranslate(true);
+      TestBed.tick();
+      expect(make().translate()).toBe(true);
+
+      make().setTranslate(false);
+      TestBed.tick();
+      expect(make().translate()).toBe(false);
+    });
+  });
+
   describe('whether a portrait hops as its speaker speaks', () => {
     it('hops until the reader turns it off', () => {
       expect(make().portraitHop()).toBe(true);

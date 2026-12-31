@@ -10,6 +10,7 @@
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{ 'feature.tabletop.maskSheet.name' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.tabletop.maskSheet.name' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border min-w-0 flex-1 border px-2 py-1 text-[13px]"
           type="text"
           data-field="name"
@@ -19,6 +20,7 @@
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{ 'feature.tabletop.maskSheet.width' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.tabletop.maskSheet.width' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-17.5 flex-none border px-2 py-1 text-[13px]"
           type="number"
           min="1"
@@ -32,6 +34,7 @@
           'feature.tabletop.maskSheet.height' | transloco
         }}</label>
         <input
+          [attr.aria-label]="'feature.tabletop.maskSheet.height' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-17.5 flex-none border px-2 py-1 text-[13px]"
           type="number"
           min="1"
@@ -44,8 +47,17 @@
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{
           'feature.tabletop.maskSheet.opacity' | transloco
         }}</label>
-        <input class="accent-ui-accent min-w-0 flex-1" type="range" min="0" max="100" step="1" [(ngModel)]="opacity" />
         <input
+          [attr.aria-label]="'feature.tabletop.maskSheet.opacity' | transloco"
+          class="accent-ui-accent min-w-0 flex-1"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          [(ngModel)]="opacity"
+        />
+        <input
+          [attr.aria-label]="'feature.tabletop.maskSheet.opacity' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-17.5 flex-none border px-2 py-1 text-[13px]"
           type="number"
           min="0"
@@ -80,6 +92,7 @@
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{ 'feature.tabletop.maskSheet.color' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.tabletop.maskSheet.color' | transloco"
           #maskColorPicker
           class="border-ui-border-panel rounded-ui-sm box-border h-7 w-12 flex-none cursor-pointer border bg-transparent p-0.5"
           type="color"
@@ -103,6 +116,7 @@
           'feature.tabletop.maskSheet.text' | transloco
         }}</label>
         <textarea
+          [attr.aria-label]="'feature.tabletop.maskSheet.text' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border min-h-16 min-w-0 flex-1 resize-y border px-2 py-1 font-sans text-[13px]"
           data-field="mask-text"
           [placeholder]="'feature.tabletop.maskSheet.textPlaceholder' | transloco"
@@ -121,6 +135,7 @@
           'feature.tabletop.maskSheet.textSize' | transloco
         }}</label>
         <input
+          [attr.aria-label]="'feature.tabletop.maskSheet.textSize' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-17.5 flex-none border px-2 py-1 text-[13px]"
           type="number"
           min="8"
@@ -136,6 +151,7 @@
           'feature.tabletop.maskSheet.textColor' | transloco
         }}</label>
         <input
+          [attr.aria-label]="'feature.tabletop.maskSheet.textColor' | transloco"
           #textColorInput
           class="border-ui-border-panel rounded-ui-sm box-border h-7 w-12 flex-none cursor-pointer border bg-transparent p-0.5"
           type="color"
@@ -180,6 +196,7 @@
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{ 'feature.tabletop.maskSheet.color' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.tabletop.maskSheet.color' | transloco"
           #scratchedColorInput
           class="border-ui-border-panel rounded-ui-sm box-border h-7 w-12 flex-none cursor-pointer border bg-transparent p-0.5"
           type="color"
@@ -192,7 +209,7 @@
         }}</span>
         @if (scratchedColor) {
           <button
-            class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text ml-auto inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.25 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+            class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text ml-auto inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.25 py-0.75 text-[11px]/[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
             type="button"
             data-action="clear-scratched-color"
             (click)="clearScratchedColor()"
@@ -207,7 +224,7 @@
 
     <section class="flex justify-end gap-2">
       <button
-        class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text mr-auto inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+        class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text mr-auto inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px]/[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
         type="button"
         data-action="open-data-sheet"
         (click)="openDataSheet()"
@@ -218,7 +235,7 @@
       </button>
       @if (mayCopy()) {
         <button
-          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px]/[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
           type="button"
           (click)="clone()"
         >
@@ -227,7 +244,7 @@
         </button>
       }
       <button
-        class="bg-ui-accent-solid border-ui-accent rounded-ui-sm inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap text-white transition-[background] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+        class="bg-ui-accent-solid border-ui-accent rounded-ui-sm inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1.5 py-0.75 text-[11px]/[1.2] whitespace-nowrap text-white transition-[background] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
         type="button"
         [disabled]="isSaving()"
         (click)="saveToXML()"

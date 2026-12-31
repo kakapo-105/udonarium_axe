@@ -14,10 +14,12 @@ import { addShownPortrait } from '@axe/domain/character/shown-portrait';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DataElement } from '@axe/domain/data/data-element';
+import { registerBuiltinMaterials } from '@axe/domain/media/builtin-materials';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { ImageTagLock } from '@axe/domain/media/image-tag-lock';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { SafetyLine } from '@axe/domain/safety/safety-line';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GridType } from '@axe/domain/tabletop/grid-type';
@@ -102,7 +104,7 @@ describe('AgentReadTools', () => {
     resetPeerContextProvider();
     vi.useRealTimers();
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
-    ImageStorage.instance.images.forEach((image) => ImageStorage.instance.delete(image.identifier));
+    [...ImageStorage.instance.images].forEach((image) => ImageStorage.instance.delete(image.identifier));
   });
 
   it('describes the room as the seat sees it: the seat, the table and its grid, and the chat tabs', () => {
@@ -124,6 +126,17 @@ describe('AgentReadTools', () => {
     expect(call('get_room')).toMatchObject({
       hands: [{ id: 'ai-gm-user', name: 'AI GM', mine: true, cards: [{ id: card.identifier, name: '剣' }] }],
     });
+  });
+
+  it('tells what the table agreed to leave out, and nothing of it where nothing was agreed', () => {
+    expect(call('get_room')).not.toHaveProperty('safety_lines');
+    const line = new SafetyLine();
+    line.words = '虫の大群';
+    line.treatment = 'veil';
+    line.initialize();
+
+    expect(call('get_room')).toMatchObject({ safety_lines: [{ words: '虫の大群', treatment: 'veil' }] });
+    line.destroy();
   });
 
   it('tells the game master the hands left behind by those gone, and nobody else', () => {
@@ -340,6 +353,16 @@ describe('AgentReadTools', () => {
     ImageTagLock.lock('ボス', 'someone-else');
 
     expect((call('list_assets', { kind: 'images' }) as { id: string }[]).map((image) => image.id)).toEqual(['mine']);
+  });
+
+  it('lists a picture just added, which nobody has filed, ahead of all that the tool came with', () => {
+    [...ImageStorage.instance.images].forEach((image) => ImageStorage.instance.delete(image.identifier));
+    registerBuiltinMaterials(ImageStorage.instance);
+    ImageStorage.instance.add('fresh');
+
+    const listed = call('list_assets', { kind: 'images', limit: 2 }) as { id: string }[];
+
+    expect(listed.map((image) => image.id === 'fresh')).toEqual([true, false]);
   });
 
   it('lists the tables and the scenes, and refuses a kind of thing it does not know', () => {

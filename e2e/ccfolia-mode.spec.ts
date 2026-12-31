@@ -1,21 +1,10 @@
 import { expect, Page, test } from '@playwright/test';
 
-import {
-  closeFabMenu,
-  closePanels,
-  openFabMenu,
-  openPanel,
-  openSaveLoad,
-  openSeatDisplay,
-  tableMenuSpot,
-  waitAppReady,
-} from './helpers';
+import { closePanels, openFabMenu, openPanel, openSaveLoad, tableMenuSpot, takeSeat, waitAppReady } from './helpers';
 import { piece, pointsOnPicture, settle } from './see-through-helpers';
 
 async function takeRole(page: Page, role: 'GM' | 'PL' | '見学') {
-  const connection = page.locator('peer-menu');
-  if (!(await connection.isVisible())) await openPanel(page, '接続');
-  await connection.getByRole('button', { name: role, exact: true }).click();
+  await takeSeat(page, role);
   await closePanels(page);
 }
 
@@ -67,9 +56,9 @@ test('centers the name and resource bars below the picture in 2D and 3D', async 
   };
 
   await expectLabelBelowPicture();
-  await openSeatDisplay(page);
-  await page.getByTestId('seat-view').click();
-  await closeFabMenu(page);
+  await openPanel(page, '画面の見かた');
+  await page.getByTestId('seat-view-perspective').click();
+  await closePanels(page);
   await expect.poll(() => page.evaluate(() => window.__axeTable.camera()?.rotateX ?? 0)).toBeGreaterThan(0);
   await expectLabelBelowPicture();
 
@@ -94,7 +83,7 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await openFabMenu(page);
   await expect(page.getByTestId('fab-entry-roomSettings')).toHaveCount(0);
   await page.getByTestId('fab-entry-table').click();
-  await expect(page.getByTestId('fab-entry-tabletopDisplay')).toBeVisible();
+  await expect(page.getByTestId('seat-view')).toBeVisible();
   await expect(page.getByTestId('fab-entry-tableSetting')).toHaveCount(0);
   await page.getByTestId('fab-entry-media').click();
   await expect(page.getByTestId('fab-entry-images')).toBeVisible();
@@ -108,10 +97,10 @@ test('applies the room mode by role, moves a piece by its transparent image area
   for (const key of ['save', 'load', 'start-room-keep', 'start-room-forget']) {
     await expect(page.getByTestId('save-load-' + key)).toHaveCount(0);
   }
-  await openSeatDisplay(page);
-  const view = page.getByTestId('seat-view');
-  await expect(view).toHaveAccessibleName('視点: 自動（2D）');
-  await closeFabMenu(page);
+  await openPanel(page, '画面の見かた');
+  const view = page.getByTestId('seat-view-state');
+  await expect(view).toContainText('おすすめ（2D）で見ています');
+  await closePanels(page);
 
   const camera = () => page.evaluate(() => window.__axeTable.camera());
 
@@ -119,27 +108,24 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await dragToRotate(page);
   expect(await camera()).toMatchObject({ rotateX: 0, rotateY: 0, rotateZ: 0 });
 
-  await openSeatDisplay(page);
-  await view.click();
-  await openSeatDisplay(page);
-  await expect(view).toHaveAccessibleName('3D 表示（クリックでアイソメ）');
-  await closeFabMenu(page);
+  await openPanel(page, '画面の見かた');
+  await page.getByTestId('seat-view-perspective').click();
+  await expect(view).toContainText('自分で選んだ見かた（3D）');
+  await closePanels(page);
   await expect.poll(async () => (await camera())?.rotateX ?? 0).toBeGreaterThan(0);
   const oblique = (await camera())!;
   await dragToRotate(page);
   const rotated = (await camera())!;
   expect(rotated.rotateZ).toBeLessThan(oblique.rotateZ);
   await expect(character.locator('[data-part="pedestal"]')).toHaveCount(0);
-  // Back to auto through the isometric and 2D views.
-  await openSeatDisplay(page);
-  await view.click();
-  await openSeatDisplay(page);
-  await view.click();
-  await openSeatDisplay(page);
-  await view.click();
-  await openSeatDisplay(page);
-  await expect(view).toHaveAccessibleName('視点: 自動（2D）');
-  await closeFabMenu(page);
+  // Back to the recommendation through the isometric and 2D views.
+  await openPanel(page, '画面の見かた');
+  await page.getByTestId('seat-view-fine').locator('summary').click();
+  await page.getByTestId('isometric').check();
+  await page.getByTestId('seat-view-flat').click();
+  await page.getByTestId('seat-view-follow').click();
+  await expect(view).toContainText('おすすめ（2D）で見ています');
+  await closePanels(page);
 
   await expect(character.locator('[data-part="pedestal"]')).toHaveCount(0);
   await expect(character.getByTestId('turn-ring')).toHaveCount(0);
@@ -173,8 +159,8 @@ test('applies the room mode by role, moves a piece by its transparent image area
   await takeRole(page, 'PL');
   await openFabMenu(page);
   await expect(page.getByTestId('fab-entry-roomSettings')).toBeVisible();
-  await openSeatDisplay(page);
-  await expect(view).toHaveAccessibleName('視点: 自動（3D）');
+  await openPanel(page, '画面の見かた');
+  await expect(view).toContainText('おすすめ（3D）で見ています');
   await expect(character.locator('[data-part="pedestal"]')).not.toHaveCount(0);
   await expect.poll(camera).toMatchObject({ rotateX: rotated.rotateX, rotateZ: rotated.rotateZ });
 });

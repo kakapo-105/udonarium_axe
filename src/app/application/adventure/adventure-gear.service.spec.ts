@@ -25,7 +25,7 @@ const NEVER_ROLLS: Draw = () => {
   throw new Error('nothing is to be rolled');
 };
 
-const PENDANT = 'grim-pendant';
+const PENDANT = 'adventure-grim-pendant';
 
 withHouseGear({
   [PENDANT]: {

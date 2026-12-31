@@ -10,6 +10,7 @@
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{ 'feature.dice.symbolSheet.name' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.dice.symbolSheet.name' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border min-w-0 flex-1 border px-2 py-1 text-[13px]"
           type="text"
           [(ngModel)]="name"
@@ -18,6 +19,7 @@
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{ 'feature.dice.symbolSheet.size' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.dice.symbolSheet.size' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-17.5 flex-none border px-2 py-1 text-[13px]"
           type="number"
           min="1"
@@ -29,7 +31,11 @@
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{
           'feature.dice.symbolSheet.hideName' | transloco
         }}</label>
-        <input type="checkbox" [(ngModel)]="hideName" />
+        <input
+          [attr.aria-label]="'feature.dice.symbolSheet.hideName' | transloco"
+          type="checkbox"
+          [(ngModel)]="hideName"
+        />
       </div>
     </section>
 
@@ -41,7 +47,7 @@
         {{ 'feature.dice.symbolSheet.description' | transloco }}
       </h3>
       <textarea
-        class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border block min-h-20 w-full resize-y border px-2 py-1 font-[inherit] text-[13px] leading-[1.6]"
+        class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border block min-h-20 w-full resize-y border px-2 py-1 font-[inherit] text-[13px]/[1.6]"
         data-testid="dice-sheet-description"
         spellcheck="false"
         [attr.aria-label]="'feature.dice.symbolSheet.description' | transloco"
@@ -62,7 +68,11 @@
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{
           'feature.dice.symbolSheet.specifyHeight' | transloco
         }}</label>
-        <input type="checkbox" [(ngModel)]="specifyKomaImageFlag" />
+        <input
+          [attr.aria-label]="'feature.dice.symbolSheet.specifyHeight' | transloco"
+          type="checkbox"
+          [(ngModel)]="specifyKomaImageFlag"
+        />
       </div>
       @if (specifyKomaImageFlag) {
         <div class="mb-2 flex items-center gap-2 pl-3 last:mb-0">
@@ -70,6 +80,7 @@
             'feature.dice.symbolSheet.komaImageHeight' | transloco
           }}</label>
           <input
+            [attr.aria-label]="'feature.dice.symbolSheet.komaImageHeight' | transloco"
             class="accent-ui-accent min-w-0 flex-1"
             type="range"
             min="50"
@@ -77,6 +88,7 @@
             [(ngModel)]="komaImageHeight"
           />
           <input
+            [attr.aria-label]="'feature.dice.symbolSheet.komaImageHeight' | transloco"
             class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-17.5 flex-none border px-2 py-1 text-[13px]"
             type="number"
             min="50"
@@ -106,13 +118,16 @@
         @for (face of faceImages(); track face.faceName) {
           <div
             class="border-ui-border-panel rounded-ui-sm bg-ui-panel hover:border-ui-accent flex cursor-pointer flex-col items-center gap-1 border-2 px-1.5 py-2 transition-[border-color,box-shadow] hover:shadow-[0_0_0_2px_color-mix(in_srgb,var(--ui-accent)_20%,transparent)]"
-            [class.border-ui-accent]="face.isCurrent"
+            [class.border-ui-accent!]="face.isCurrent"
             [class.bg-[color-mix(in_srgb,var(--ui-accent)_12%,var(--ui-panel-bg))]]="face.isCurrent"
             [class.cursor-default!]="!turnsFace()"
             [attr.aria-disabled]="turnsFace() ? null : 'true'"
+            [appKeyPress]="turnsFace()"
+            role="button"
+            [attr.aria-pressed]="face.isCurrent"
             (click)="selectFace(face.faceName)"
           >
-            <div class="text-ui-text text-[12px] leading-none font-bold" [class.text-ui-accent!]="face.isCurrent">
+            <div class="text-ui-text text-[12px]/none font-bold" [class.text-ui-accent!]="face.isCurrent">
               {{ face.faceName }}
             </div>
             <div
@@ -132,7 +147,7 @@
             </div>
             <div class="flex w-full items-center justify-center gap-1">
               <button
-                class="bg-ui-accent-solid border-ui-accent rounded-ui-sm inline-flex min-w-0 flex-1 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap text-white transition-[background] hover:brightness-110 [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+                class="bg-ui-accent-solid border-ui-accent rounded-ui-sm inline-flex min-w-0 flex-1 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1.5 py-0.75 text-[11px]/[1.2] whitespace-nowrap text-white transition-[background] hover:brightness-110 [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
                 type="button"
                 (click)="openFaceImageModal(face.faceName); $event.stopPropagation()"
                 [title]="'feature.dice.symbolSheet.setImage' | transloco"
@@ -142,7 +157,7 @@
               </button>
               @if (face.imageUrl || hasDiceDefault()) {
                 <button
-                  class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.25 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+                  class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.25 py-0.75 text-[11px]/[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
                   type="button"
                   (click)="clearFaceImage(face.faceName); $event.stopPropagation()"
                   [title]="'feature.dice.symbolSheet.resetDefault' | transloco"
@@ -159,7 +174,7 @@
     <section class="flex justify-end gap-2">
       @if (mayCopy()) {
         <button
-          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px]/[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
           type="button"
           (click)="clone()"
         >
@@ -168,7 +183,7 @@
         </button>
       }
       <button
-        class="bg-ui-accent-solid border-ui-accent rounded-ui-sm inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap text-white transition-[background] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+        class="bg-ui-accent-solid border-ui-accent rounded-ui-sm inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1.5 py-0.75 text-[11px]/[1.2] whitespace-nowrap text-white transition-[background] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
         type="button"
         [disabled]="isSaving()"
         (click)="saveToXML()"

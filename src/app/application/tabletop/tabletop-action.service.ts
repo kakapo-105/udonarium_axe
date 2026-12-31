@@ -183,7 +183,7 @@ export class TabletopActionService {
     textNote.posZ = position.z;
     // The seat's own view decides, as it does everywhere else: a reader who asked for
     // perspective on a table that recommends flat is looking at a standing board.
-    textNote.isUpright = !this.tabletopService.mode2d();
+    textNote.isUpright = !this.tabletopService.looksDownNow();
     this.applyCreationDefaults(textNote);
     return textNote;
   }
@@ -204,7 +204,7 @@ export class TabletopActionService {
     const width = clamp(Math.ceil(longest / 12), 3, 8);
     const height = clamp(Math.ceil(lines.length / 3), 2, 8);
     const note = TextNote.create(title, text, 14, width, height);
-    note.isUpright = !this.tabletopService.mode2d();
+    note.isUpright = !this.tabletopService.looksDownNow();
     note.location.x = Math.floor(Math.random() * 200 - 100);
     note.location.y = Math.floor(Math.random() * 200 - 100);
     return note;
@@ -413,7 +413,7 @@ export class TabletopActionService {
    * a note made here would be.
    */
   makeDefaultTabletopObjects() {
-    const standing = !this.tabletopService.mode2d();
+    const standing = !this.tabletopService.looksDownNow();
     _makeDefaultTabletopObjects(this.imageStorage, this.t, standing, (work) => this.startupLoading.hold(work));
   }
 

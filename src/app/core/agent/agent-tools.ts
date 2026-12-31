@@ -154,7 +154,8 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
       'Describe the room as this seat sees it: the seat (name, role, and whether the AI may change things), ' +
       'the tables and the one in view (grid kind, size in squares, and the length of a square with its unit, ' +
       'null where the room counts in squares), ' +
-      'the round and whose turn it is, the chat tabs and the dice system, and events_cursor: pass it to the first ' +
+      'the round and whose turn it is, the chat tabs and the dice system, safety_lines where the table drew any ' +
+      '(what never to bring up, "avoid", or only to hint at, "veil"; keep to them and never ask who wrote one), and events_cursor: pass it to the first ' +
       'wait_for_events to miss nothing from now on. Call this first.',
     input: input({}),
   },
@@ -483,12 +484,16 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     description:
       'Have a piece show another of its pictures on the table, as the pictures on its sheet do, saying nothing in ' +
       'chat. Give either `number`, counted from 1 as `@2` at the end of a chat line counts them, or the `name` given ' +
-      'to the picture. get_piece lists the pictures. Refused for a piece whose sheet this seat may not open.',
+      'to the picture. Or give `folder` alone: the piece takes that folder of its portraits into use, as when it ' +
+      'changes its shape, so it speaks with those, a name after `@` is looked for among them first, and it shows the ' +
+      'picture the folder has for it, if any. get_piece lists the pictures and the folders. Refused for a piece whose ' +
+      'sheet this seat may not open.',
     input: input(
       {
         piece: PIECE,
         number: { type: 'integer', description: 'Which picture, counted from 1.', minimum: 1 },
         name: { type: 'string', description: 'The name given to the picture.', minLength: 1 },
+        folder: { type: 'string', description: 'A folder of its portraits, by name; empty for all of them.' },
       },
       ['piece']
     ),
@@ -1053,6 +1058,13 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
           type: 'boolean',
           description:
             'For a battlefield: whether woods, hills and water cost more of a move to cross. Leave out for yes.',
+        },
+        climb: {
+          type: 'string',
+          enum: ['own', 'all', 'none'],
+          description:
+            'For a field or a battlefield: whether pieces get up on top of its houses, walls, trees and rocks. ' +
+            'own goes by each thing, all lets them onto everything, none onto nothing. Leave out for own.',
         },
         grid: { type: 'string', enum: ['square', 'hex_vertical', 'hex_horizontal'] },
         seed: { type: 'integer', minimum: 0 },

@@ -7,6 +7,28 @@
       "off": "OFF"
     },
     "hiddenName": "???",
+    "colour": {
+      "red": "빨강",
+      "orange": "주황",
+      "brown": "갈색",
+      "yellow": "노랑",
+      "green": "초록",
+      "cyan": "하늘색",
+      "blue": "파랑",
+      "purple": "보라",
+      "pink": "분홍",
+      "white": "흰색",
+      "gray": "회색",
+      "black": "검정"
+    },
+    "seat": {
+      "viewOnly": "관전 중에는 보기만 할 수 있습니다",
+      "cannotMakeCharacter": "이 자리에서는 캐릭터를 만들 수 없습니다. 관전 자리이거나 GM이 만들기를 막아 둔 경우입니다"
+    },
+    "confirm": {
+      "delete": "\"{{name}}\"을(를) 삭제합니다. 방에서 사라지며 되돌릴 수 없습니다. 계속하시겠습니까?"
+    },
+    "copyFailed": "복사할 수 없었습니다. 글자를 선택해 직접 복사하세요",
     "button": {
       "ok": "확인",
       "cancel": "취소",
@@ -17,7 +39,8 @@
       "copy": "복사",
       "yes": "예",
       "no": "아니요",
-      "back": "뒤로"
+      "back": "뒤로",
+      "undo": "되돌리기"
     },
     "dialog": {
       "confirmTitle": "확인",
@@ -33,7 +56,9 @@
       "ja": "日本語",
       "en": "English",
       "ko": "한국어",
-      "switchTooltip": "언어 전환"
+      "zh-Hans": "简体中文",
+      "zh-Hant": "繁體中文",
+      "switchTooltip": "언어 선택"
     },
     "chat": {
       "systemName": "시스템 메시지",
@@ -44,6 +69,12 @@
       "auto": "테마: 자동",
       "dark": "테마: 다크",
       "light": "테마: 라이트"
+    },
+    "wordSize": {
+      "standard": "글자 크기: 표준",
+      "large": "글자 크기: 크게",
+      "extraLarge": "글자 크기: 아주 크게",
+      "small": "글자 크기: 작게"
     },
     "motion": {
       "auto": "애니메이션: 자동",
@@ -78,6 +109,7 @@
       "characterRoster": "테이블 위의 캐릭터",
       "handOverview": "모두의 패",
       "roomSnapshot": "자동 저장",
+      "scenarioPack": "시나리오 부품",
       "replay": "리플레이",
       "popOut": "별도 창으로 열기",
       "joinWindow": "열려 있는 다른 창에 탭으로 넣기",
@@ -175,6 +207,7 @@
       "sewer_bricks": "하수도의 젖은 벽돌",
       "oak_parquet": "나무 쪽모이 바닥",
       "dock_concrete": "창고 콘크리트",
+      "neon_deck": "네온이 비치는 바닥",
       "wall_facade_concrete": "콘크리트 빌딩 외벽",
       "wall_sf_glass": "빛줄기 흑유리",
       "wall_sf_panel": "빛나는 이음새 흰 패널",
@@ -194,6 +227,7 @@
       "wall_tower_tile": "타일 상가 빌딩",
       "wall_tower_flats": "발코니가 있는 공동주택",
       "wall_sf_neon": "네온 간판의 상가 빌딩",
+      "wall_neon_bar": "네온 술집 벽",
       "ladder_up": "올라가는 사다리"
     },
     "reorder": {
@@ -217,32 +251,6 @@
     }
   },
   "feature": {
-    "voice": {
-      "connecting": "음성: 연결 대기",
-      "open": "음성: 연결됨",
-      "closed": "음성: 연결 안 됨",
-      "replaced": "음성: 다른 페이지로 전환됨"
-    },
-    "automation": {
-      "active": "AI 조작: 활성",
-      "inactive": "AI 조작: 중지",
-      "stop": "중지",
-      "enable": "활성화",
-      "sessionHint": "허용은 현재 세션에만 적용됩니다. 새로고침, 연결 또는 역할 변경 시 초기화됩니다.",
-      "scope": {
-        "read_visible": "보이는 정보 읽기",
-        "move_piece": "말 이동",
-        "send_chat": "채팅 보내기",
-        "edit_resource": "발언 캐릭터의 리소스 증감 (예: :HP-5)",
-        "use_palette": "채팅 팔레트 사용(참조·대상·리소스 조작 포함)",
-        "edit_buff": "버프·디버프 조작",
-        "create_piece": "말 생성·공개 범위 변경·정리",
-        "prepare_room": "방 준비 (탁 생성·전환, 채팅 탭·공유 메모 작성) GM만"
-      },
-      "ownedOnly": "자신이 소유한 말만 AI가 조작할 수 있도록 제한",
-      "roomHint": "방 전체에 적용되는 설정이며 GM만 변경할 수 있습니다. 끄면 GM의 AI가 소유자와 관계없이 숨겨진 말을 포함한 모든 말과 메모를 편집할 수 있습니다.",
-      "audit": "최근 조작 기록 (최대 100개)"
-    },
     "aiGm": {
       "title": "AI GM",
       "hint": "이 컴퓨터의 브리지에 둔 API 키로 AI에게 이 GM 자리를 맡깁니다. 처음에는 Claude로 움직이고, 브리지를 시작하는 방법에 따라 다른 AI로도 바꿀 수 있습니다. 키는 브라우저에 들어가지 않습니다. AI의 발언에는 표시가 붙고, 언제든지 멈출 수 있습니다.",
@@ -296,7 +304,7 @@
         "tabsHint": "아무것도 고르지 않으면 모든 탭을 듣습니다. 고르면 다른 탭의 발언은 AI에 닿지 않으며, 부르는 이름을 써도 움직이지 않습니다(AI 자리로의 귓속말은 닿습니다)",
         "pieces": "AI가 움직이는 말",
         "noPieces": "아직 없습니다",
-        "piecesHint": "NPC 표시가 있는 말과 이 자리가 주인인 말입니다. NPC 표시는 말의 오른쪽 클릭 메뉴에서 붙입니다"
+        "piecesHint": "NPC 표시가 있는 말과 이 자리가 주인인 말입니다. NPC 표시는 말의 메뉴에서 붙입니다"
       },
       "instructions": {
         "heading": "AI GM에게 주는 지시",
@@ -739,7 +747,8 @@
         "gatherWithAway": "{{name}}（테이블 밖 {{count}}명도 내보내기）",
         "allies": "동맹:",
         "players": "플레이어:",
-        "playersHint": "체크한 플레이어는 이 파티의 말의 시야를 공유하고, 1인칭에서도 그 말에서 볼 수 있습니다. 하나의 말을 함께 움직이는 탁에서는 그 말을 파티에 넣고 플레이어를 체크합니다."
+        "playersHint": "체크한 플레이어는 이 파티의 말의 시야를 공유하고, 1인칭에서도 그 말에서 볼 수 있습니다. 하나의 말을 함께 움직이는 탁에서는 그 말을 파티에 넣고 플레이어를 체크합니다.",
+        "partyName": "파티 이름"
       }
     },
     "hotbar": {
@@ -796,7 +805,7 @@
         "soundOnly": "소리만 재생",
         "dock": "말에 따라붙기",
         "takesInCaster": "범위 안을 대상으로 할 때 내 말도 포함",
-        "takesInCasterHint": "범위의 오른쪽 클릭 메뉴 「범위 안을 대상으로」에서 따라가는 말 자신도 대상으로 합니다",
+        "takesInCasterHint": "범위의 메뉴 「범위 안을 대상으로」에서 따라가는 말 자신도 대상으로 합니다",
         "unchosen": "(선택하세요)",
         "iconAuto": "내용에서 자동 결정",
         "colorAuto": "종류의 색 사용",
@@ -829,7 +838,7 @@
         "appearancePortrait": "서 있는 그림",
         "appearanceSize": "크기",
         "appearanceKeep": "그대로",
-        "appearanceHint": "비워 둔 항목은 그대로입니다. 말 그림과 서 있는 그림은 캐릭터가 가진 이미지의 번호이며 1부터 셉니다. 크기는 칸 수입니다. 서 있는 그림은 이 화면에만 적용됩니다.",
+        "appearanceHint": "빈칸은 그대로 둡니다. 번호는 1부터 세며, 오른쪽 버튼을 누르면 견본에서 고를 수 있습니다. 크기는 칸 수입니다. 스탠딩 번호는 내 화면에만, 나머지는 방 전체에 적용됩니다.",
         "pictureEffect": "이미지 효과",
         "pictureEffectOwn": "조합: {{look}}",
         "pictureEffectFromPiece": "말의 지금 효과 가져오기",
@@ -891,7 +900,46 @@
       },
       "lock": "위치 고정",
       "pageTitle": "{{page}} 페이지",
-      "shortcutHint": "1〜0 으로 칸 / Shift＋숫자 로 페이지 / [ ] 로 페이지 넘김"
+      "shortcutHint": "1〜0 으로 칸 / Shift＋숫자 로 페이지 / [ ] 로 페이지 넘김",
+      "deed": {
+        "turn": {
+          "next": "다음 차례로",
+          "prev": "이전 차례로",
+          "reset": "행동 순서 초기화"
+        },
+        "focus": "말로 시점 이동",
+        "firstPerson": "말의 시점으로 보기",
+        "diceDeploy": "소지 주사위 꺼내기",
+        "diceRoll": "소지 주사위 다시 굴리기",
+        "appearance": "겉모습 바꾸기",
+        "group": "멀티 액션"
+      },
+      "note": {
+        "effect": "이펙트",
+        "range": "범위",
+        "diceDeploy": "소지 주사위",
+        "diceRoll": "소지 주사위",
+        "panel": "패널",
+        "menu": "메뉴",
+        "focus": "시점",
+        "firstPerson": "시점",
+        "sound": "효과음",
+        "cutIn": "컷인",
+        "scene": "장면",
+        "prefill": "초안",
+        "turn": "행동 순서",
+        "appearance": "겉모습",
+        "group": "{{count}}칸을 차례로"
+      },
+      "emptyBar": {
+        "press": "칸을 누르면 등록할 수 있습니다.",
+        "carry": "채팅 팔레트의 줄은 끌어서 칸에 놓을 수 있습니다"
+      },
+      "tip": {
+        "actor": "{{actor}}(으)로",
+        "key": "키 {{key}}"
+      },
+      "pageHolding": "{{page}}페이지 (Shift+{{page}}) · {{count}}칸"
     },
     "plTools": {
       "buffView": "버프 표시(전체)",
@@ -901,7 +949,8 @@
         "next": "다음",
         "nextHint": "다음: 내 캐릭터의 차례를 끝내고 다음으로 넘기기",
         "end": "종료",
-        "endHint": "종료: 내 캐릭터의 차례를 끝내기 (다음에 움직일 말은 진영 안에서 고릅니다)"
+        "endHint": "종료: 내 캐릭터의 차례를 끝내기 (다음에 움직일 말은 진영 안에서 고릅니다)",
+        "own": "내 차례"
       },
       "active": {
         "title": "조작 대상 캐릭터",
@@ -1169,7 +1218,8 @@
         "multiDirectionHint": "테이블을 위에서 볼 때만 여러 방향으로 표시합니다.",
         "unknownSpeaker": "???",
         "trySpeaker": "누구로 재생",
-        "trySpeakerNobody": "지정 안 함"
+        "trySpeakerNobody": "지정 안 함",
+        "multiDirectionWhere": "사방의 자리를 향해 낼지는 ‘화면 보기 방식’에서 탁상 디스플레이를 고르면 정할 수 있습니다."
       },
       "cutInEditor": {
         "tabBasic": "기본 설정",
@@ -1448,7 +1498,7 @@
         "brakeHint": "레코드를 멈춘 것처럼 음정째 떨어뜨리며 멈춥니다",
         "resetEffects": "이펙트 모두 끄기",
         "cueSet": "지금 위치에 표시 {{ slot }} 두기",
-        "cueJump": "표시 {{ slot }}(으)로 이동. 우클릭하면 표시를 지웁니다",
+        "cueJump": "표시 {{ slot }}(으)로 이동. 오른쪽 클릭하거나 길게 누르면 표시를 지웁니다",
         "quantize": "퀀타이즈",
         "quantizeHint": "곡 전환은 다음 마디 첫머리까지, 표시로의 이동은 다음 박까지 기다립니다. 표시도 박 위에 둡니다",
         "tab": {
@@ -1457,7 +1507,7 @@
           "mix": "믹스"
         },
         "padEmpty": "빈 패드. GM이 누르면 할당할 음원을 고를 수 있습니다",
-        "padFire": "{{ name }} 재생(효과음은 한 번, 환경음은 켜고 끄기, BGM은 곡 전환). GM은 우클릭으로 해제",
+        "padFire": "{{ name }} 재생(효과음은 한 번, 환경음은 켜고 끄기, BGM은 곡 전환). GM은 오른쪽 클릭하거나 길게 눌러 해제",
         "padPickerTitle": "패드 {{ slot }}에 할당할 음원",
         "beatLight": "비트 라이트",
         "beatLightHint": "곡의 박자에 맞춰 모두의 화면 가장자리를 부드럽게 빛나게 합니다. 1초에 3번보다 빠르게 빛나지 않습니다",
@@ -1592,6 +1642,7 @@
         "handOverConfirm": "{{from}}의 패 {{count}}장을 {{to}}에게 넘깁니다. 카드는 뒷면으로 옮겨집니다(모두 공개인 방에서는 앞면 그대로)."
       },
       "deckDialog": {
+        "title": "이미지로 덱 만들기",
         "hint": "같은 태그가 붙은 이미지 1장당 카드 1장을 만들어 하나의 덱으로 묶습니다.",
         "tag": "이미지 태그",
         "tagUnset": "(선택해 주세요)",
@@ -1748,7 +1799,7 @@
         "saving": "저장 중 {{percent}}%",
         "save": "저장",
         "description": "설명",
-        "descriptionHint": "주사위에 마우스를 올리면 표시됩니다"
+        "descriptionHint": "주사위에 마우스를 올리거나 주사위를 누르면 표시됩니다"
       },
       "tableSetting": {
         "title": "주사위 표 설정",
@@ -2463,7 +2514,8 @@
       "unactedMessage": "다음 말들은 이번 라운드에 아직 차례를 갖지 않았습니다. 이대로 라운드를 넘기면 행동하지 못한 채 다음 라운드로 들어갑니다.",
       "unactedMore": "외 {{n}}개",
       "unactedProceed": "이대로 진행",
-      "commandRefused": "\"{{command}}\"은(는) 효과가 없었습니다 ({{reason}})"
+      "commandRefused": "\"{{command}}\"은(는) 효과가 없었습니다 ({{reason}})",
+      "turnWord": "차례"
     },
     "inventory": {
       "contextMenu": {
@@ -2554,6 +2606,7 @@
         "copyWithheld": "가려진 부분이 있어 복사할 수 없습니다. 방 서버에서 가려진 형태로 받은 부분이 있습니다.",
         "saveWithheld": "가려진 부분이 있어 저장할 수 없습니다. 방 서버에서 가려진 형태로 받은 부분이 있습니다.",
         "saveFaceHidden": "앞면이나 눈이 보이지 않아 저장할 수 없습니다.",
+        "saveUndisclosed": "내용이 공개되지 않아 저장할 수 없습니다",
         "saveSealed": "숨긴 주사위의 눈은 이 브라우저에만 있어 저장할 수 없습니다. 공개한 뒤에 저장하세요.",
         "popupWidth": "팝업 가로 폭",
         "popupMaxHeight": "팝업 세로 최대",
@@ -2662,7 +2715,12 @@
         "portraitsManageTitle": "입화 - {{name}}",
         "sectionJump": "섹션으로 이동",
         "foldSection": "접기",
-        "unfoldSection": "펼치기"
+        "unfoldSection": "펼치기",
+        "portraitsMoved": "스탠딩 순서를 바꿨습니다",
+        "portraitsMovedLines": "스탠딩 순서를 바꿨습니다. 팔레트의 번호 {{lines}}곳도 같은 그림에 맞췄습니다",
+        "arrangePortraitsHint": "스탠딩을 크게 늘어놓고 순서 변경·폴더 분류·일괄 삭제를 합니다",
+        "novelSize": "스탠딩 크기",
+        "novelSizeHint": "방의 모든 화면에서 이 캐릭터가 채팅과 노벨 모드에 서는 크기 (더블클릭하면 100%)"
       },
       "settingsTab": {
         "inventorySetting": "인벤토리 설정",
@@ -2696,7 +2754,7 @@
         "hideName": "이름 숨기기",
         "hideBuff": "버프 숨기기",
         "untargetable": "타깃으로 지정되지 않음",
-        "untargetableHint": "켜면 ta:나 rand의 후보, 타깃 목록, 우클릭 타깃 등 어떤 방법으로도 이 말을 타깃으로 지정할 수 없습니다. 메모나 리소스를 기록하는 말에 씁니다",
+        "untargetableHint": "켜면 ta:나 rand의 후보, 타깃 목록, 말 메뉴의 타깃 등 어떤 방법으로도 이 말을 타깃으로 지정할 수 없습니다. 메모나 리소스를 기록하는 말에 씁니다",
         "positionX": "위치 X",
         "positionY": "위치 Y",
         "rotate": "회전",
@@ -2844,7 +2902,11 @@
           "nextTarget": "반대편 말을 가까운 순으로 하나씩 타깃으로 삼기",
           "disclosure": "선택한 말의 공개 범위 전환(GM만 ⇔ 전원)",
           "ruler": "자를 들기・넣기",
-          "enter": "이펙트 대상 선택 확정",
+          "walk": "고른 말을 한 칸 움직이기 (W가 화면 위)",
+          "walkHex": "고른 말을 한 칸 움직이기 (W·S 위아래, A·D·Z·C 비스듬히)",
+          "copy": "고른 것을 복사",
+          "paste": "복사한 것을 붙여넣기 (다른 방에서도)",
+          "enter": "이펙트 대상 선택 확정·그은 길로 걷기",
           "escape": "대상 선택 중지·선택 해제",
           "undo": "내가 한 조작 되돌리기",
           "redo": "되돌린 조작 다시 실행"
@@ -2965,6 +3027,7 @@
         "makeSecretShort": "숨김",
         "clearSecretShort": "해제"
       },
+      "loading": "파일을 불러오는 중입니다…",
       "tooLarge": {
         "one": "「{{name}}」은(는) 너무 커서 불러오지 못했습니다({{limits}})",
         "many": "「{{name}}」 외 {{count}}개는 너무 커서 불러오지 못했습니다({{limits}})",
@@ -2974,6 +3037,8 @@
         "separator": ", ",
         "shrunkOne": "zip 안의 너무 큰 이미지 1개를 {{mb}}MB에 맞게 줄여서 불러왔습니다",
         "shrunkMany": "zip 안의 너무 큰 이미지 {{count}}개를 {{mb}}MB에 맞게 줄여서 불러왔습니다",
+        "unreadOne": "\"{{name}}\"을(를) 불러올 수 없었습니다. 손상되었거나 쓸 수 없는 종류의 파일입니다",
+        "unreadMany": "\"{{name}}\" 외 {{count}}개를 불러올 수 없었습니다. 손상되었거나 쓸 수 없는 종류의 파일입니다",
         "sentenceSeparator": ". "
       },
       "removal": {
@@ -3077,7 +3142,6 @@
         "radialDisclosure": "공개·소유자",
         "radialObject": "말 조작",
         "moveMode": "이동 방법",
-        "showEveryone": "모두에게 보여주기",
         "buffGroup": "버프·연출",
         "sightGroup": "시야와 시점",
         "handlingGroup": "표시와 취급",
@@ -3093,7 +3157,8 @@
         "battleEffect": "공격 연출 선택…",
         "battleSide_left": "왼쪽 편성에 넣기",
         "battleSide_right": "오른쪽 편성에 넣기",
-        "battleSide_none": "편성에 넣지 않기"
+        "battleSide_none": "편성에 넣지 않기",
+        "showEveryone": "모두에게 보여주기"
       },
       "panel": {
         "sheet": "캐릭터 시트",
@@ -3101,7 +3166,8 @@
         "chatPaletteWithName": "{{name}}의 채팅 팔레트",
         "remoteControllerWithName": "{{name}}의 리모컨",
         "buffEditWithName": "{{name}}의 버프 편집",
-        "generator": "말 만들기"
+        "generator": "말 만들기",
+        "portraitsWithName": "스탠딩 정리 - {{name}}"
       },
       "generator": {
         "pickImage": "이미지 고르기",
@@ -3180,7 +3246,7 @@
         "successNoImage": "캐릭터 말을 만들었습니다(이미지를 가져오지 못했으니 나중에 설정해 주세요).",
         "systemUnknown": "가져왔습니다. 창고 데이터는 URL을 붙여넣으면 특기표와 채팅 팔레트도 함께 들어옵니다.",
         "sourceAppspot": "캐릭터 시트 창고(character-sheets.appspot.com): JSON 또는 캐릭터 URL 붙여넣기(자동 취득)",
-        "sourceYtsheet": "유토시트Ⅱ(SW2.5·AR2E): 캐릭터 URL 붙여넣기(자동 취득), 또는 ?mode=json 의 JSON 붙여넣기",
+        "sourceYtsheet": "유토시트Ⅱ: 캐릭터 URL 붙여넣기(자동 취득), 또는 ?mode=json 의 JSON 붙여넣기",
         "unsupported": "지원하지 않는 URL입니다. 코코포리아 말 JSON을 붙여넣어 주세요.",
         "unsupportedCharaxiv": "CharaXiv의 URL 취득은 지원하지 않습니다. CharaXiv의 \"코코포리아용 복사\"로 출력한 JSON을 붙여넣어 주세요.",
         "fetchFailed": "취득에 실패했습니다. 통신 오류이거나 URL이 올바르지 않을 수 있습니다. 원본 JSON 붙여넣기도 시도해 보세요.",
@@ -3188,7 +3254,7 @@
           "title": "지원 현황(서비스×데이터 종류)",
           "systemsTitle": "지원 게임 시스템 목록",
           "legend": "✅지원 / 🔸부분 / 🔁코코포리아 경유 / ✖미지원",
-          "verifiedNote": "★＝전용 프로파일로 최적화 가져오기가 되는 계통. 표시가 없으면 범용 가져오기(이름·주요 항목과 데이터를 구조 그대로 가져옵니다).",
+          "verifiedNote": "★＝리소스·능력치와 굴릴 수 있는 채팅 팔레트까지 가져오는 계통(다이스 굴리는 법을 알 수 없는 계통은 팔레트 없음). 표시가 없으면 시트 페이지와 같은 제목으로 데이터를 가져옵니다.",
           "source": {
             "ccfolia": "코코포리아 형식",
             "charasheet": "캐릭터 보관소",
@@ -3217,9 +3283,9 @@
           },
           "coverage": {
             "ccfolia": "시스템 비의존(출력한 서비스의 시스템에 따름)",
-            "charasheet": "모든 호스팅 시스템을 범용 가져오기(★는 전용 최적화)",
-            "appspot": "모든 호스팅 시스템을 범용 가져오기(★는 전용 최적화·사이코로 픽션 계열은 특기표)",
-            "ytsheet": "소드 월드 2.5·아리안로드 RPG 2E 전용 가져오기",
+            "charasheet": "모든 시스템을 페이지와 같은 제목으로 가져오기(★는 리소스·능력치·팔레트도)",
+            "appspot": "모든 시스템을 페이지와 같은 제목으로 가져오기(★는 리소스·능력치·팔레트도. 사이코로 픽션 계열은 특기표)",
+            "ytsheet": "10개 시스템을 페이지와 같은 제목으로 가져오기(★는 능력치·팔레트도)",
             "charaxiv": "코코포리아용 복사를 거쳐 가져오기"
           }
         }
@@ -3309,6 +3375,33 @@
           "fromAilments": "상태 이상의 외형도 겹쳐 표시 중",
           "fromState": "{{name}}의 외형으로 표시 중"
         }
+      },
+      "portraits": {
+        "title": "스탠딩 정리",
+        "inUse": "사용 중",
+        "use": "이 폴더 사용",
+        "piece": "사용할 때의 말 그림",
+        "pieceKept": "지금 그림 그대로",
+        "pieceChosen": "정한 그림으로 바뀜",
+        "pieceSet": "선택한 그림으로",
+        "pieceSetHint": "이 폴더로 바꾸면 선택한 그림을 테이블의 말에 표시합니다",
+        "pieceClear": "바꾸지 않기",
+        "chosen": "{{count}}장 선택 중",
+        "hint": "눌러서 선택, 드래그로 순서 변경 (Ctrl·Shift로 여러 장 선택)",
+        "hintReadOnly": "보기 전용입니다. 이 말을 다룰 수 있는 사람이 순서를 바꿀 수 있습니다",
+        "add": "이미지 추가",
+        "shown": "말",
+        "shownHint": "테이블의 말에 표시 중인 그림",
+        "show": "말에 표시",
+        "rename": "이름 바꾸기",
+        "replace": "이미지 교체",
+        "toFront": "맨 앞으로",
+        "toBack": "맨 뒤로",
+        "moveTo": "폴더로",
+        "confirmDelete": "스탠딩 {{count}}장을 삭제할까요?",
+        "emptyFolder": "이 폴더는 비어 있습니다. 스탠딩을 드래그해 넣으세요",
+        "earlier": "한 칸 앞으로",
+        "later": "한 칸 뒤로"
       }
     },
     "light": {
@@ -3910,6 +4003,7 @@
         "fogModeHint": "이지는 한 번 걷힌 안개가 돌아오지 않고 계속 밝으며, 발견한 적은 어디로 움직여도 위치를 알 수 있습니다. 노멀은 안개는 돌아오지 않지만 떨어진 곳은 어두워지고, 적이 미탐색 지역으로 가면 놓칩니다. 하드는 시야에서 벗어나면 미탐색으로 돌아갑니다.",
         "fogColor": "안개 색",
         "fogReset": "안개 초기화",
+        "fogResetConfirm": "이 테이블에서 걷힌 안개를 모두 미탐색 상태로 되돌립니다. 되살릴 수 없습니다. 계속하시겠습니까?",
         "openRoomSettings": "방 설정 열기",
         "roomSettingsHint": "이동 범위·ZOC·기본 다이스봇은 방 전체 설정입니다",
         "sectionMoveRange": "이동 범위",
@@ -3930,10 +4024,6 @@
         "zocAlways": "ZOC 상시 표시",
         "zocAlwaysHint": "선택한 말에 대한 ZOC를 계속 표시",
         "zocHint": "NPC 여부가 다른 말을 적으로 보고, 그 주위 칸이 이동을 방해합니다. 자신에게 보이지 않는 말은 ZOC를 만들지 않습니다.",
-        "recommendedView": "권장 뷰",
-        "recommendedView_perspective": "3D (비스듬히 보기)",
-        "recommendedView_flat": "2D (위에서 보기)",
-        "recommendedViewHint": "이 테이블을 어느 쪽으로 보는 것이 좋은지를 나타냅니다. 메뉴의 시점이 \"자동\"인 사람은 이를 따르고, 직접 시점을 고른 사람은 그대로 유지됩니다.",
         "sectionBackgroundLayers": "레이어",
         "backgroundLayerHint": "테이블 이미지의 아래, 또는 위를 흐릅니다. 뒤에서부터 겹쳐지며 아래 레이어가 비쳐 보입니다. 이미지는 상하좌우로 이어 붙이며, 판면 밖으로 나간 부분은 잘립니다. 배치를 뒤쪽으로 하면 탁자 뒤 화면 전체에 가로로 긴 그림을 이어 붙이고, 카메라를 돌리거나 움직이면 조금 따라옵니다. 반응이 작을수록 멀리, 클수록 가까이 보이므로 여러 장 겹치면 깊이가 생깁니다.",
         "backgroundLayerAdd": "+ 레이어 추가",
@@ -3983,6 +4073,7 @@
           "iceCave": "얼음굴",
           "sandTomb": "모래 무덤",
           "illegalBar": "불법 바",
+          "neonBar": "불법 바(SF)",
           "abandonedBuilding": "폐건물",
           "containerWarehouse": "컨테이너 창고",
           "sewer": "하수도",
@@ -4203,7 +4294,6 @@
           "jetty": "잔교",
           "lava": "용암",
           "roofUnit": "옥상 설비",
-          "roof": "지붕",
           "counter": "카운터",
           "stool": "스툴",
           "table": "테이블",
@@ -4331,7 +4421,8 @@
           "hangingChains": "매달린 사슬",
           "bloodSigil": "피의 마법진",
           "throneSigil": "옥좌의 마법진",
-          "summoningCircle": "소환의 마법진"
+          "summoningCircle": "소환의 마법진",
+          "roof": "지붕"
         },
         "summary": {
           "title": "던전 개요",
@@ -4385,7 +4476,8 @@
           "lightMotion": "조명 움직임",
           "lightMotionOwn": "분위기대로",
           "fog": "전장의 안개를 씌운 상태로 시작",
-          "traps": "함정"
+          "traps": "함정",
+          "climb": "지형 위에 오르기"
         },
         "actions": {
           "generate": "생성",
@@ -4572,8 +4664,8 @@
           "village": "농촌",
           "barbarianFort": "야만족의 요새",
           "stoneFort": "돌로 지은 요새",
-          "oldTown": "중세 마을",
-          "castleTown": "성 아래 마을"
+          "castleTown": "성 아래 마을",
+          "oldTown": "중세 마을"
         },
         "season": {
           "none": "지정 안 함",
@@ -4606,6 +4698,16 @@
           "alarm": "경보선",
           "rune": "폭발의 문장",
           "roll": "회피"
+        },
+        "climb": {
+          "own": "물체마다",
+          "all": "모두 오를 수 있음",
+          "none": "모두 오를 수 없음"
+        },
+        "climbHint": {
+          "own": "집이나 성벽 위에는 오를 수 없고, 도시 건물·나무·바위 위에는 오를 수 있습니다",
+          "all": "집 지붕이나 산 위에도 말이 올라갈 수 있습니다",
+          "none": "말이 어떤 물체 위에도 올라가지 않습니다. 다리는 건널 수 있고 나뭇가지 아래는 지나갈 수 있습니다"
         }
       },
       "groundBrush": {
@@ -4691,58 +4793,69 @@
         "fire": "발동",
         "cancel": "중지"
       },
-      "displaySetting": {
-        "title": "탁상 디스플레이",
-        "intro": "큰 디스플레이를 여러 명이 둘러싸고 보는 오프라인 세션용 설정입니다. 위의 권장 설정을 켜면 실측을 제외한 대부분이 들어갑니다.",
-        "sectionView": "시점",
-        "seatView": "내 시점",
-        "viewMode_auto": "자동 (탁자를 따름)",
-        "viewMode_perspective": "3D (비스듬히)",
-        "viewMode_isometric": "아이소메트릭 (비스듬히 위에서, 원근 없음)",
-        "viewMode_flat": "2D (바로 위에서)",
-        "nowFlat": "지금은 2D (바로 위에서) 보고 있습니다",
-        "nowPerspective": "지금은 3D (비스듬히) 보고 있습니다",
-        "nowIsometric": "지금은 아이소메트릭 (비스듬히 위에서, 원근 없음)으로 보고 있습니다",
-        "tableRecommend": "이 탁자의 권장",
-        "tableRecommendsFlat": "2D (바로 위에서 보기)를 권장",
-        "sectionPieces": "말 표시",
-        "pieceImageInCell": "말 이미지를 칸 안에 맞춤",
-        "pieceImageInCellHint": "위에서 내려다보는 동안 키 큰 그림이 칸을 벗어나지 않습니다. 뒤쪽 말이 가려지지 않습니다. 3D로 보는 동안에는 적용되지 않습니다.",
-        "sectionAround": "다방향 표시",
-        "sectionReach": "메뉴와 조작",
-        "sectionRealSize": "실측 표시",
-        "scopeOwn": "이 화면만",
-        "scopeRoom": "방·GM",
-        "scopeTable": "탁자·GM",
-        "whenFlat": "2D일 때",
-        "sectionTopDown": "위에서 내려다볼 때의 표시",
-        "topDown_northUp": "북쪽을 위로 고정",
-        "topDown_bare": "말의 받침대와 그림자 숨기기",
-        "topDown_labelsBelow": "이름과 바를 말 아래에 표시",
-        "topDownHint": "위에서 내려다보는 동안에만 적용되며 이 화면에만 저장됩니다. 1인칭이나 3인칭으로 보는 동안에는 적용되지 않습니다. 받침대를 숨겨도 타깃과 방향 표시는 남습니다.",
+      "seatView": {
+        "title": "화면 보기 방식",
+        "open": "화면 보기 방식 열기",
+        "view_perspective": "3D",
+        "view_flat": "2D",
+        "view_tabletop": "탁상 디스플레이",
+        "viewHint_perspective": "비스듬히 입체로",
+        "viewHint_flat": "바로 위에서 지도처럼",
+        "viewHint_tabletop": "화면을 눕혀 둘러앉기",
+        "name_perspective": "3D",
+        "name_isometric": "3D(아이소메트릭)",
+        "name_flat": "2D",
+        "name_tabletop": "탁상 디스플레이",
+        "recommended": "추천",
+        "follows": "추천({{view}})대로 보고 있습니다. 추천이 바뀌면 함께 바뀝니다.",
+        "chosen": "직접 고른 보기 방식({{view}})입니다. 어느 테이블에서도 그대로입니다.",
+        "follow": "추천({{view}})으로 되돌리기",
+        "throughPiece": "지금은 말의 시점이나 말을 따라가는 시점으로 보고 있습니다. 여기서 고른 방식은 테이블로 돌아오면 적용됩니다.",
+        "fine": "{{view}}의 세부 설정",
+        "isometric": "원근 없애기(아이소메트릭)",
+        "orthographic": "원근 없애기",
+        "forgetFine": "세부 설정을 처음으로 되돌리기",
+        "ownOnly": "바뀌는 것은 이 화면뿐입니다. 다른 사람의 화면은 바뀌지 않습니다.",
+        "recommendation": "이 테이블의 추천",
+        "recommend_perspective": "3D(비스듬히)",
+        "recommend_flat": "2D(바로 위에서)",
+        "recommendHint": "추천에 맞춘 사람의 화면만 바뀝니다. 직접 고른 사람의 화면은 바뀌지 않습니다.",
+        "turnedNotice": "추천 보기 방식이 ‘{{view}}’(으)로 바뀌어 화면을 전환했습니다.",
+        "turnBack": "{{view}}(으)로 되돌리기",
+        "lookNotice": "추천 표시 방식이 ‘{{look}}’(으)로 바뀌었습니다.",
+        "lookBack": "이전 표시 방식으로 되돌리기",
+        "lookPlain": "기본 표시",
+        "around": "사방의 자리를 향하게",
+        "look_northUp": "북쪽을 위로 고정",
+        "look_bare": "말의 받침대와 그림자 숨기기",
+        "look_labelsBelow": "이름과 바를 말 아래에 표시",
+        "reach": "메뉴와 조작",
+        "realSize": "실측 표시",
+        "lookShort_northUp": "북쪽을 위로 고정",
+        "lookShort_bare": "받침대와 그림자 숨기기",
+        "lookShort_labelsBelow": "이름과 바를 아래에",
+        "ownWhereFlat": "2D를 추천하는 테이블에서는 직접 고른 방식({{view}})이 됩니다.",
+        "chosenWhereFlat": "직접 고른 보기 방식({{view}})입니다. 3D를 추천하는 테이블에서는 3D가 됩니다.",
+        "followsLook": "위 세 가지는 테이블의 추천에 맞추기",
+        "advisedLook": "이 테이블의 추천은 ‘{{look}}’입니다.",
+        "advisedNone": "이 테이블에는 추천 표시 방식이 없습니다.",
+        "onlyWhereFlat": "3D를 추천하는 테이블은 3D로 보기",
+        "recommendLook": "바로 위에서 볼 때의 표시 방식도 추천하기",
+        "short_perspective": "3D",
+        "short_flat": "2D",
+        "short_tabletop": "탁상",
+        "hideWidget": "보기 방식 전환 숨기기",
+        "widgetHead": "보기",
+        "followShort": "추천({{view}})",
+        "followHint": "GM이 테이블마다 정한 추천에 맞추기",
+        "followAll": "2D 테이블도 추천에 맞추기",
+        "lookHead": "바로 위에서 본 표시",
         "followFocus": "GM이 가리킨 곳으로 시점 이동",
         "followFocusHint": "GM이 말이나 장소를 가리키면 이 화면의 시점이 그곳으로 움직입니다. 직접 둘러보고 싶을 때는 끄세요."
       },
-      "topDownLook": {
-        "advise": "이 테이블에서 권하는 표시",
-        "adviseHint": "위에서 내려다보는 사람에게만 적용됩니다. 권장 뷰가 3D인 테이블에서도 쓸 수 있습니다. 따를지는 각자가 탁상 디스플레이의 \"테이블의 권장\"에서 고릅니다.",
-        "adviceHere": "이 테이블의 권장: {{look}}",
-        "adviceNone": "이 테이블에는 권장이 없습니다",
-        "following": "권장에 따라 보고 있습니다",
-        "notFollowing": "자신의 표시로 보고 있습니다",
-        "follow": "이 테이블에서 따르기",
-        "stopFollowing": "따르지 않기",
-        "treatment": "테이블의 권장",
-        "treatment_ask": "그때마다 묻기",
-        "treatment_always": "항상 따르기",
-        "treatment_never": "따르지 않기",
-        "treatmentHint": "\"그때마다 묻기\"에서는 권장이 있는 테이블을 위에서 내려다볼 때 따를지를 화면 아래에서 묻습니다. 따르는 것은 그 테이블에 있는 동안뿐이며, 페이지를 다시 읽으면 원래대로 돌아갑니다.",
-        "plain": "셋 다 쓰지 않음",
-        "short_northUp": "북쪽을 위로 고정",
-        "short_bare": "받침대와 그림자 숨기기",
-        "short_labelsBelow": "이름과 바를 아래에",
-        "askNotice": "이 테이블에서는 위에서 내려다볼 때의 표시로 \"{{look}}\"을(를) 권하고 있습니다.",
-        "changedNotice": "이 테이블의 권장이 \"{{look}}\"(으)로 바뀌었습니다. 권장에 따라 표시하고 있습니다."
+      "displaySetting": {
+        "pieceImageInCell": "말 이미지를 칸 안에 맞춤",
+        "pieceImageInCellHint": "위에서 내려다보는 동안 키 큰 그림이 칸을 벗어나지 않습니다. 뒤쪽 말이 가려지지 않습니다. 3D로 보는 동안에는 적용되지 않습니다."
       },
       "trigger": {
         "unnamed": "장치",
@@ -4789,8 +4902,6 @@
       "sectionView2d": "2D 표시",
       "sectionMoveRange": "이동 범위",
       "sectionZoc": "ZOC(지배 영역)",
-      "ccfoliaMode": "코코포리아 모드",
-      "ccfoliaModeHint": "테이블의 권장 시점을 따로 지정하지 않으면 자동 시점은 위에서 내려다봅니다. 말의 받침을 숨기고 메뉴 항목은 역할에 따라 표시합니다.",
       "sectionFacing": "말의 방향",
       "ruledByTable": "지금은 테이블별 설정입니다. 여기서 바꾸면 방 전체 설정이 됩니다.",
       "ruledByRoom": "방 전체 설정입니다. 어느 테이블을 꺼내도 같은 규칙이 적용됩니다.",
@@ -4896,16 +5007,13 @@
       "tab_utility": "유틸리티",
       "uiTab_shared": "공통",
       "uiTab_skin": "스킨",
-      "uiTab_tabletop": "탁상",
+      "uiTab_tabletop": "보기 방식",
       "characterImportHint": "외부 캐릭터 시트 보관소에서 말을 가져옵니다. 가져온 말은 탁자에 놓이고 다른 참가자에게도 전달됩니다.",
       "moveStrict": "엄밀한 이동",
       "moveStrictHint": "말을 집어 올리면 포인터 위치까지의 최단 경로가 선으로 표시됩니다. 말은 그 선을 따라 내려놓이므로 손이 흔들려도 돌아간 것으로 계산하지 않습니다. 벽과 출입 금지 칸은 넘을 수 없고, 이동력이 닿지 않는 곳까지는 선이 뻗지 않습니다. 움직이는 모습은 방의 모든 사람에게 보입니다. 이동력 항목이 없는 말은 지금까지처럼 어디에나 놓을 수 있습니다. GM만은 Shift를 누른 채로 집으면 경로를 그리지 않고 그대로 옮길 수 있습니다. 경로를 그리는 동안 스페이스를 누르면 뛰어넘기로 바뀌어, 오를 수 없는 지형 외에는 높이에 상관없이 목적지로 고를 수 있습니다. 말은 앞 칸에서 뛰어올라 착지합니다.",
-      "flatTableHint": "테이블을 바로 위에서 볼 때만 적용됩니다.",
-      "orthographicProjection": "원근 없애기 (화면을 눕혀 둘러앉을 때)",
       "hoverDetailPlacement": "말 상세 표시",
       "hoverDetailPlacement_piece": "말 근처에 표시(기존)",
       "hoverDetailPlacement_screen-edges": "화면 가장자리에 4방향 표시(편집 불가)",
-      "sectionFlatMenu": "메뉴가 열리는 방식",
       "tabletopMenuStyle": "컨텍스트 메뉴",
       "tabletopMenuStyle_standard": "일반",
       "tabletopMenuStyle_four-way": "4방향",
@@ -4926,8 +5034,6 @@
       "multiAnglePieceRevolutionSeconds": "말 본체의 한 바퀴 회전 시간",
       "multiAnglePauseSeconds": "90° 회전 후 정지 시간",
       "seconds": "초",
-      "sectionRealSize": "실제 크기 표시",
-      "realSizeHint": "화면 실측과 한 칸의 실제 크기, 화면 고정은 이 브라우저에만 적용되며 다른 참가자에게 전달되지 않습니다.",
       "viewLock": "화면 고정 (이동·확대·회전 정지)",
       "realSize": "한 칸을 실제 크기로 표시",
       "realSizeCalibrate": "실측 재조정",
@@ -4939,12 +5045,6 @@
       "realSizeReset": "이 기기의 설정을 초기화",
       "tab_ui": "UI",
       "sharedHint": "방의 모든 사람에게 적용되며 GM만 변경할 수 있습니다.",
-      "aroundTableHint": "이 화면에만 적용됩니다. 큰 디스플레이를 여러 명이 둘러싸고 보는 오프라인 세션용 설정입니다. 탁상 디스플레이의 탁상 모드를 켜면 실측을 제외한 대부분이 들어갑니다.",
-      "tabletopRecommended": "탁상 디스플레이용 권장 설정 켜기",
-      "tabletopRecommendedHint": "아래 항목을 한꺼번에 권장값으로 맞추고 이 화면을 2D 표시로 바꿉니다. 끄면 항목은 기본값으로 돌아가고 시점은 그대로입니다. 실측과 방이 답하는 \"말 이미지를 칸 안에 넣기\"는 포함되지 않습니다.",
-      "sectionPieceLabels": "말을 보여주는 방식",
-      "sectionTicker": "외곽 티커",
-      "sectionScreenAndWindows": "화면과 창",
       "sectionView3d": "3D 표시",
       "imageBillboard": "말 이미지를 항상 카메라 쪽으로",
       "sectionAilmentLooks": "상태 이상의 외형",
@@ -4959,12 +5059,10 @@
       "pieceGaugeNamesHint": "리소스 이름을 쉼표로 구분해 나열하면 그 이름의 항목이 모든 말의 머리 위에 막대로 표시됩니다. 시트의 상세 설정에서 「말에 막대 표시」를 끈 항목은 표시되지 않습니다. 비워 두면 항목마다의 설정만으로 정해집니다.",
       "tickerHint": "채팅 입력란의 \"티커\" 버튼을 켜고 보낸 발언을 화면 네 변으로 흘려보냅니다.",
       "sectionMeasure": "화면 실측",
-      "measureHint": "ID-1 규격 카드를 자로 삼아 이 화면의 실제 크기를 측정합니다. 측정값은 이 화면의 이번 세션에만 남습니다.",
-      "realSizeWhere": "실제 크기로 표시하려면 먼저 유틸리티에서 화면을 측정해 주세요.",
+      "measureHint": "ID-1 규격 카드를 자로 삼아 이 화면의 실제 크기를 측정합니다. 측정값은 이 화면의 이번 세션에만 남습니다. 실측으로 표시되는 것은 탁상 디스플레이로 보는 동안입니다.",
       "realSizeCellMm": "한 칸의 실제 크기",
       "realSizeSummary": "한 칸 = {{mm}}mm ({{inches}}인치) = {{distance}}{{unit}}",
       "realSizeSummaryPlain": "한 칸 = {{mm}}mm ({{inches}}인치)",
-      "forgetOwnDisplay": "이 화면의 설정 지우기",
       "panelRotation": "창을 90°씩 회전할 수 있게 하기",
       "panelRotationHint": "공통 창의 제목 표시줄에 회전 버튼이 나타납니다. 테이블을 둘러싼 각자의 방향으로 돌려 놓을 수 있습니다.",
       "tickerEnabled": "가장자리 티커 표시",
@@ -5033,7 +5131,11 @@
         "kind_adventure": "던전 탐색",
         "kindHint_adventure": "층에 들어갈 때, 전투의 시작과 끝, 명중과 피해의 줄",
         "kind_undo": "조작 되돌리기",
-        "kindHint_undo": "시트의 값을 되돌리거나 다시 실행했을 때"
+        "kindHint_undo": "시트의 값을 되돌리거나 다시 실행했을 때",
+        "kind_schedule": "일정",
+        "kindHint_schedule": "다음 후보 날짜와 정한 날",
+        "kind_stage": "진행 알림",
+        "kindHint_stage": "밀담이 시작된 것"
       },
       "stampUse_line": "스탬프 발언",
       "stampUse_reaction": "리액션",
@@ -5063,7 +5165,10 @@
       "moveKindsPlaceholder": "예: 전력:3:,보통:1:,제한:1:3",
       "moveKindsHint": "「이름:배율:상한(m)」을 쉼표로 구분해 나열합니다. 이동력에 배율을 곱하고, 상한을 적은 종류는 그 거리까지로 합니다. 상한이 필요 없으면 비워 둡니다. 맨 앞 종류가 기본이며, 경로를 정해 움직일 때 띠에서 바꿀 수 있습니다. 비워 두면 이동력대로의 한 종류만 씁니다.",
       "pathMove": "그리드 없는 탁자에서는 경로를 꺾은선으로 긋기",
-      "pathMoveHint": "그리드가 없는 탁자에서는 이동 계획을 칸이 아니라 꺾은선으로 긋고, 길이를 미터로 셉니다. 지형과 교전 구역에서 멈추는 것은 칸 탁자와 같습니다. 칸 탁자의 이동은 바뀌지 않습니다."
+      "pathMoveHint": "그리드가 없는 탁자에서는 이동 계획을 칸이 아니라 꺾은선으로 긋고, 길이를 미터로 셉니다. 지형과 교전 구역에서 멈추는 것은 칸 탁자와 같습니다. 칸 탁자의 이동은 바뀌지 않습니다.",
+      "seatViewWhere": "이 화면에서 테이블을 보는 방식(3D, 2D, 탁상 디스플레이, 사방의 자리를 향한 설정, 실측 표시)은 ‘화면 보기 방식’에 모여 있습니다.",
+      "ccfoliaMode": "코코포리아 모드",
+      "ccfoliaModeHint": "테이블의 권장 시점을 따로 지정하지 않으면 자동 시점은 위에서 내려다봅니다. 말의 받침을 숨기고 메뉴 항목은 역할에 따라 표시합니다."
     },
     "skin": {
       "title": "화면 색(스킨)",
@@ -5219,7 +5324,6 @@
         "changeIcon": "아이콘 변경",
         "nickname": "닉네임",
         "id": "ID:",
-        "roomName": "룸 이름:",
         "password": "비밀번호:",
         "showPassword": "비밀번호 표시",
         "hidePassword": "비밀번호 숨기기",
@@ -5231,6 +5335,7 @@
         "fullSyncRequestedFromServer": "방 서버에 방 데이터 재동기화를 요청했습니다.",
         "timeoutLabel": "초 이상 통신이 없는 참가자 정보를 채팅에 표시",
         "showDetail": "자세히 보기",
+        "myTime": "현재 시각: ",
         "linkDirect": "직접",
         "linkTurn": "중계 서버 경유",
         "linkRelayedOnly": "다른 사람 경유만",
@@ -5247,23 +5352,13 @@
         "gmAssignOnlyByGm": "GM은 GM만 지정할 수 있습니다",
         "showLobby": "로비(룸 목록) 표시",
         "inviteLabel": "초대 링크",
-        "inviteIncludePassword": "암호를 포함",
-        "inviteCopy": "복사",
+        "inviteIncludePassword": "비밀번호 포함",
         "inviteCopied": "복사했습니다",
         "inviteOverlay": "방송용(투명 화면)",
         "inviteOverlayHint": "OBS의 브라우저 소스에 붙일 URL로 만듭니다. 판도 패널도 내보내지 않고 발언과 차례만 투명한 배경 위에 표시합니다",
-        "connectionMode": "접속",
-        "mode_online": "온라인",
-        "mode_offline": "오프라인",
         "modeHint_online": "다른 사람과 연결해서 놉니다. 전환하면 새로고침합니다.",
-        "modeHint_offline": "이 브라우저만으로 동작합니다. SkyWay에도 백엔드에도 연결하지 않고 다른 사람과도 연결되지 않습니다. 전환하면 새로고침합니다.",
         "confirmOffline": "오프라인으로 전환합니다. 새로고침하여 현재 방에서 나갑니다. 계속할까요?",
         "confirmOnline": "온라인으로 전환합니다. 새로고침하여 통신을 시작합니다. 계속할까요?",
-        "offlineNote": "방의 저장과 불러오기는 그대로 가능합니다. 다른 사람과 놀 때는 \"온라인\"으로 전환해 주세요.",
-        "samplePieces": "열 때 샘플 말을 배치",
-        "samplePiecesHint": "다음에 열 때부터 적용됩니다. 방에 이미 있는 샘플은 인벤토리에서 묘지로 보내 삭제하세요.",
-        "voiceTranscriber": "음성 받아쓰기 받기",
-        "voiceTranscriberHint": "이 PC에서 실행 중인 받아쓰기(sw25-voice)가 통화 내용을 채팅에 씁니다. 이 브라우저에 기억됩니다.",
         "roleDecidedByServer": "역할은 방 서버가 정합니다. 방의 GM만 바꿀 수 있습니다.",
         "watchHint": "관전으로 전환합니다. 방에서의 역할은 남아 있으므로 언제든지 돌아올 수 있습니다",
         "comeBackHint": "관전에서 방에서의 역할로 돌아갑니다",
@@ -5272,7 +5367,45 @@
         "inviteExpires": "이 초대는 {{date}}까지 쓸 수 있습니다. 로그인한 사람이 처음 들어올 때의 역할을 정합니다.",
         "deleteRoom": "방 삭제",
         "deleteRoomHint": "방에 있는 모든 사람이 퇴장하고, 방은 서버에서 사라집니다. 방의 GM만 삭제할 수 있습니다.",
-        "serverBehind": "방 서버의 버전이 오래되어 일부 기능을 사용할 수 없습니다. 서버가 업데이트되면 사용할 수 있습니다."
+        "serverBehind": "방 서버의 버전이 오래되어 일부 기능을 사용할 수 없습니다. 서버가 업데이트되면 사용할 수 있습니다.",
+        "offline": "인터넷에 연결되어 있지 않습니다. 테이블 준비와 파일 저장은 할 수 있습니다. 방에는 연결된 뒤에 들어갈 수 있습니다.",
+        "createRoom": "방 만들기",
+        "findRoom": "방 찾기",
+        "comeByLink": "초대 링크를 받은 사람은 링크를 여는 것만으로 들어올 수 있습니다.",
+        "inviteCopyLink": "초대 링크 복사",
+        "inviteCopyAs": "초대 링크 복사（{{role}}）",
+        "inviteCopyOverlay": "방송용 링크 복사",
+        "inviteSettings": "초대 설정",
+        "inviteRole": "들어올 사람의 역할",
+        "roomId": "방 ID：",
+        "keptShort": "{{days}}일 동안 남는 방",
+        "participants": "참가자 {{count}}명",
+        "you": "（나）",
+        "editSelf": "내 이름·아이콘·역할 바꾸기",
+        "trouble": "문제가 있을 때",
+        "troubleAlone": "다른 사람이 있는 방에서는 여기에서 다시 동기화하거나 재접속할 수 있습니다.",
+        "settings": "설정",
+        "goOffline": "오프라인으로 사용",
+        "goOfflineHint": "혼자 방을 준비할 때 사용합니다. 전환하면 페이지를 다시 불러옵니다.",
+        "goOnline": "온라인으로 돌아가기",
+        "offlineNow": "오프라인으로 사용 중입니다. 방의 저장과 불러오기는 할 수 있습니다.",
+        "samplePieces": "열 때 샘플 말을 배치",
+        "samplePiecesHint": "다음에 열 때부터 적용됩니다. 방에 이미 있는 샘플은 인벤토리에서 묘지로 보내 삭제하세요.",
+        "voiceTranscriber": "음성 받아쓰기 받기",
+        "voiceTranscriberHint": "이 PC에서 실행 중인 받아쓰기(sw25-voice)가 통화 내용을 채팅에 씁니다. 이 브라우저에 기억됩니다."
+      },
+      "expel": {
+        "act": "퇴장시키기",
+        "more": "{{name}} 님에 대한 조작",
+        "ask": "“{{name}}” 님을 퇴장시킬까요?",
+        "bar": "이 방에 다시 들어올 수 없게 하기",
+        "barHintPeers": "상대가 페이지를 새로 열면 다른 참가자로 들어올 수 있습니다",
+        "barHintServer": "로그인하지 않은 사람은 다른 참가자로 다시 들어올 수 있습니다",
+        "done": "“{{name}}” 님을 퇴장시켰습니다",
+        "rejected": "퇴장시키지 못했습니다. 이미 방에 없거나 GM이 되었습니다",
+        "listTitle": "입장을 거절한 사람",
+        "listHint": "거절을 그만두면 다시 방에 들어올 수 있습니다. 방 저장에는 들어가지 않습니다",
+        "admit": "거절 그만두기"
       },
       "lobby": {
         "title": "로비",
@@ -5365,6 +5498,7 @@
         "roomServerRefused": "방 서버가 연결을 거부했습니다({{code}})",
         "roomServerUnauthorized": "로그인이 만료되었거나 다른 계정으로 다시 로그인했습니다. 방에 다시 들어가 주세요.",
         "roomServerDeleted": "방의 GM 또는 방 서버 운영자가 방을 삭제했습니다",
+        "expelled": "GM이 이 방에서 퇴장시켰습니다",
         "roomServerBanned": "방 서버 운영자가 이 계정 또는 회선을 차단했으므로 방에 들어갈 수 없습니다."
       },
       "deleteRoom": {
@@ -5466,7 +5600,23 @@
         "peer-to-peer": "페이지를 새로고침하여 현재 방에서 나갑니다. 테이블은 다른 참가자에게 남습니다. 다른 사람이 없으면 방은 해산됩니다.",
         "unsent": "방 서버와의 연결이 끊겨 있습니다. 끊기기 전에 다 보내지 못한 변경과 끊긴 뒤의 변경은 서버에 전달되지 않았으며, 지금 나가면 사라집니다.",
         "sending": "아직 방 서버로 다 보내지 않은 변경이 있습니다. 큰 불러오기나 삭제는 조금씩 보냅니다. 지금 나가면 다 보내지 않은 부분은 전달되지 않습니다.",
-        "uploads": "아직 방 서버에 올라가지 않은 이미지나 음성이 있습니다. 지금 나가면 다른 참가자에게 전달되지 않습니다."
+        "uploads": "아직 방 서버에 올라가지 않은 이미지나 음성이 있습니다. 지금 나가면 다른 참가자에게 전달되지 않습니다.",
+        "nothing": "페이지를 다시 불러와 지금 방에서 나갑니다. 방은 그대로 남아 다시 들어올 수 있습니다."
+      },
+      "tableEntry": {
+        "title": "지금 열려 있는 테이블을 어떻게 할까요?",
+        "message": "이 화면에는 저장 데이터에서 연 테이블이 나와 있습니다. 이 테이블은 방에 있는 사람에게 보이지 않습니다.",
+        "close": "이 테이블을 닫고 방의 테이블만 표시",
+        "closeNote": "지난번에 이어서 플레이하거나 참가만 할 때는 이쪽입니다. 저장 데이터는 지워지지 않습니다.",
+        "pick": "이 테이블에서 고른 것을 방에 추가",
+        "pickNote": "고른 것이 방에 있는 모두의 화면에 늘어납니다. 방에 이미 있는 것을 고르면 두 개씩 생깁니다.",
+        "other": "그 밖",
+        "allOfKind": "{{name}} ({{count}})",
+        "pickFirst": "추가할 것을 고르세요",
+        "picked": "{{count}}개를 골랐습니다",
+        "go": "방에 들어가기",
+        "leftBehind": "열려 있던 테이블을 닫고 방의 테이블로 바꾸었습니다",
+        "takenAlong": "고른 {{count}}개를 방에 추가하고 열려 있던 테이블을 닫았습니다"
       },
       "withheldEntry": {
         "title": "가려진 형태의 물건이 있는 테이블입니다",
@@ -5508,9 +5658,6 @@
       },
       "window": {
         "scrollNewCount": "새 메시지 {{count}}건",
-        "showPalette": "채팅 팔레트 표시",
-        "hidePalette": "채팅 팔레트 숨기기",
-        "paletteEmpty": "이 화자의 채팅 팔레트에 보낼 명령이 없습니다.",
         "scrollLatest": "최신 메시지로 이동",
         "tabScrollLeft": "왼쪽으로 스크롤",
         "tabScrollRight": "오른쪽으로 스크롤",
@@ -5523,11 +5670,9 @@
         "titleWithTab": "채팅 창 - {{tab}}",
         "writingOthers": "외 {{count}}명 입력 중",
         "titleWithCount": "{{title}} ({{count}})",
-        "paletteUnderInput": "입력란 아래의 채팅 팔레트",
-        "showPaletteUnderInput": "입력란 아래에 팔레트 표시",
-        "hidePaletteUnderInput": "입력란 아래의 팔레트 숨기기",
-        "paletteUnderInputNoSpeaker": "캐릭터로 말하면 그 채팅 팔레트가 여기에 나옵니다",
-        "paletteUnderInputEmpty": "이 캐릭터의 채팅 팔레트에는 줄이 없습니다"
+        "palette": "팔레트",
+        "paletteTooltip": "채팅 팔레트 표시·숨기기",
+        "paletteEdge": "로그와 팔레트의 경계"
       },
       "search": {
         "button": "검색",
@@ -5581,7 +5726,11 @@
         "recentSpeakers": "방금 말한",
         "otherSpeakers": "다른 캐릭터",
         "toEveryone": "전원에게",
-        "whisperTo": "{{name}}에게 귓속말",
+        "whisperTo": "귓속말: {{name}}",
+        "recentGroups": "최근 그룹",
+        "whisperSeats": "참가자",
+        "keptFromGameMaster": "GM에게는 보이지 않습니다",
+        "addGameMaster": "GM도 넣기",
         "viewOnly": "이 탭은 열람만 가능합니다(발언할 수 없습니다)",
         "diceBotNotFound": "※ 다이스봇을 찾을 수 없습니다",
         "colorSetting": "색 설정",
@@ -5612,7 +5761,14 @@
         "targetNumberPresented": "자동: {{total}} ({{by}}이(가) 제시한 목표값)",
         "targetNumberNotFound": "자동: 찾을 수 없음 ({目標値} 그대로 보냅니다)",
         "targetNumberIdle": "{目標値}가 있는 줄에서 씁니다",
-        "targetNumberChoice": "{{total}} ({{by}})"
+        "targetNumberChoice": "{{total}} ({{by}})",
+        "lentLine": "{{name}}의 줄",
+        "lentLineHint": "이 줄은 {{name}}이(가) 말합니다. 보내거나 ×를 누르면 화자와 쓰던 글이 원래대로 돌아옵니다",
+        "lentLineAway": "그만두고 쓰던 글로 돌아가기",
+        "writeAs": "{{name}}(으)로 쓰기",
+        "pickTab": "보낼 채팅 탭",
+        "pickPortrait": "스탠딩 그림 고르기",
+        "diceBotHelp": "다이스봇 사용법"
       },
       "decoration": {
         "bold": "굵게",
@@ -5680,6 +5836,8 @@
         "selectText": "텍스트 선택",
         "afterWhisper": "나중에 귓속말로 바꾸기",
         "afterWhisperTo": "귓속말 상대",
+        "afterWhisperSeveral": "여러 명 선택…",
+        "afterWhisperGo": "귓속말로 바꾸기",
         "afterWhisperNobody": "나중에 귓속말로 바꾸기 (상대가 없습니다)",
         "undoAfterWhisper": "나중에 귓속말을 취소하고 모두에게 보이기",
         "deleteLine": "삭제",
@@ -5749,7 +5907,6 @@
         "readOnly": "읽기 전용",
         "editPlaceholder": "채팅 팔레트",
         "noDisplayInfo": "표시할 정보가 없습니다",
-        "noCharacterSelected": "캐릭터가 선택되지 않았습니다",
         "inputHint": "줄을 클릭하면 입력, 두 번이면 전송",
         "indexTitle": "인덱스",
         "headingBullet": "◆",
@@ -5765,11 +5922,77 @@
         "searchNoMatch": "일치하는 줄이 없습니다",
         "searchClear": "검색 지우기",
         "untitledTab": "메인",
-        "tabsLabel": "팔레트 탭"
+        "tabsLabel": "팔레트 탭",
+        "pieces": "팔레트를 연 말",
+        "onTurn": "차례",
+        "addPiece": "말 추가·제외",
+        "sayAsAllOf": "{{name}}(전원)",
+        "putPieceAway": "{{name}}의 팔레트 닫기",
+        "speak": "말하기",
+        "speakAs": "{{name}}(으)로 쓰기",
+        "speakAsHint": "{{name}}(으)로 쓰기. 팔레트를 바꾸면 바꾼 말로 씁니다",
+        "speakAsSelf": "자신으로 돌아가 쓰기",
+        "empty": "이 말의 팔레트에는 아직 줄이 없습니다",
+        "emptyToWrite": "아직 줄이 없습니다. 연필 버튼으로 쓸 수 있습니다",
+        "sayNow": "바로 보내기",
+        "sayNowOf": "‘{{name}}’ 바로 보내기",
+        "rolledBy": "굴리는 말",
+        "everyoneOfKind": "전원",
+        "sayAsAllTitle": "{{count}}명이 각각 굴림",
+        "editingAll": "{{count}}명분 편집 중",
+        "stripEdge": "팔레트 높이",
+        "putAway": "팔레트 숨기기",
+        "noPiecesOut": "＋에서 말을 고르면 그 채팅 팔레트가 여기에 나옵니다",
+        "saidIn": "보낼 곳",
+        "saidInChat": "누른 줄은 채팅 입력란에 들어갑니다.",
+        "backToChat": "채팅으로 되돌리기",
+        "letOut": "별도 창으로 떼기",
+        "panelTitleMany": "{{name}} 외 {{count}}개의 채팅 팔레트",
+        "close": "닫기",
+        "closeOthers": "다른 팔레트 닫기",
+        "closeAll": "모두 닫기",
+        "look": {
+          "title": "팔레트 표시",
+          "open": "팔레트 표시 바꾸기",
+          "layout": "배치",
+          "layout_named": "표준",
+          "layoutHint_named": "이름을 왼쪽에, 식을 오른쪽에 표시합니다",
+          "layout_dense": "컴팩트",
+          "layoutHint_dense": "줄을 적은 그대로 촘촘하게 표시합니다",
+          "wraps": "긴 줄 바꿈",
+          "sendMark": "줄 오른쪽에 보내기 버튼 표시",
+          "sendMarkHint": "숨겨도 같은 줄을 연달아 두 번 누르면 보낼 수 있습니다",
+          "wrapsTabs": "탭 줄 바꿈",
+          "followsScreen": "글자를 화면에 맞추기",
+          "fontSize": "글자 크기",
+          "pieceWidth": "말 이름의 너비",
+          "tabWidth": "탭과 제목의 너비",
+          "width_auto": "자동",
+          "width_small": "소",
+          "width_medium": "중",
+          "width_large": "대",
+          "widthHint": "소·중·대는 고정 너비입니다. 이름의 길이가 달라도 세로로 맞춰집니다."
+        },
+        "startTabRow": "이 탭부터 다음 줄로",
+        "endTabRow": "윗줄로 되돌리기",
+        "more": "이 창의 설정",
+        "showBox": "입력란 붙이기",
+        "putBoxAway": "입력란 치우기",
+        "moveFirst": "맨 앞으로",
+        "moveLast": "맨 뒤로",
+        "part": "별도 창으로 꺼내기",
+        "joinWindow": "다른 팔레트 창과 합치기",
+        "editScope": "편집할 범위",
+        "editTab": "「{{name}}」만",
+        "editAll": "전체",
+        "findInText": "편집 중인 글에서 찾기",
+        "findInTextHint": "Enter로 다음, Shift+Enter로 이전, Esc로 편집으로 돌아가기",
+        "mendLine": "이 줄 고치기",
+        "mendHint": "Enter로 확정, Esc로 취소"
       },
       "messageSetting": {
         "sectionChatTools": "채팅 도구",
-        "chatToolsHint": "발언에 마우스를 올렸을 때 나오는 버튼의 배열입니다. 이 기기만의 배열로, 추가·제거·순서 변경을 할 수 있습니다.",
+        "chatToolsHint": "발언에 마우스를 올리거나 발언을 길게 누르면 나오는 버튼의 배열입니다. 이 기기만의 배열로, 추가·제거·순서 변경을 할 수 있습니다.",
         "arrangeChatTools": "채팅 도구 배열하기",
         "sectionText": "글자",
         "fontSize": "글자 크기",
@@ -5821,12 +6044,15 @@
         "ruby_size_normal": "표준",
         "ruby_size_large": "크게",
         "rubyHint": "채팅, 노벨 모드, 공유 메모, 내보내는 로그의 루비에 적용됩니다. 이 설정은 이 기기에만 적용됩니다",
-        "compactDisplay": "간결하게 표시",
-        "compactDisplayTooltip": "초상화와 조작 버튼을 작게 모아 메시지와 입력란을 넓힙니다. 이 브라우저에만 적용됩니다",
         "richInput": "서식 입력란 사용",
         "richInputTooltip": "채팅 입력란에서 굵은 글씨, 색, 루비를 보낸 뒤의 모습 그대로 쓰고, 표기를 종류별로 색으로 구분하며, 효과가 없는 표기에 표시를 합니다. 끄면 표기를 그대로 입력하는 입력란이 됩니다. 이 화면만의 설정입니다",
-        "paletteUnderInput": "화자의 채팅 팔레트를 입력란 아래에 표시",
-        "paletteUnderInputTooltip": "채팅 창의 입력란 아래에 지금 말하고 있는 캐릭터의 채팅 팔레트를 표시합니다. 화자를 바꾸면 팔레트도 바뀝니다. 줄을 누르면 입력란에 들어가고, 이어서 한 번 더 누르면 보냅니다. 이 화면만의 설정입니다"
+        "paletteInChat": "채팅에 채팅 팔레트 표시",
+        "paletteInChatTooltip": "채팅 창에 말의 채팅 팔레트를 표시합니다. 줄을 누르면 그 말의 발언으로 입력란에 들어가고, 줄 오른쪽 끝의 버튼을 누르면 한 번에 보냅니다. 이 화면만의 설정입니다",
+        "characterSize": "캐릭터별 크기",
+        "characterSizeHint": "위 크기에 곱해집니다. 노벨 모드와 같은 배율이며 이 기기의 화면에만 적용됩니다",
+        "paletteFontSize": "채팅 팔레트의 글자",
+        "compactDisplay": "간결하게 표시",
+        "compactDisplayTooltip": "초상화와 조작 버튼을 작게 모아 메시지와 입력란을 넓힙니다. 이 브라우저에만 적용됩니다"
       },
       "systemAvatar": {
         "title": "시스템쨩",
@@ -5841,6 +6067,14 @@
         "changeImage": "{{kind}} 이미지 교체",
         "resetImage": "기본 이미지로 되돌리기"
       },
+      "tabReaders": {
+        "band": "이 탭을 읽을 수 있는 사람: {{names}}",
+        "mark": "고른 사람만 읽을 수 있는 탭",
+        "master": "GM",
+        "tab": "「{{name}}」",
+        "wasReader": "{{name}} 님은 {{tabs}}을(를) 읽을 수 있던 사람입니다",
+        "letBack": "읽을 수 있게 하기"
+      },
       "tabSetting": {
         "deleteTurnedDown": "방 서버가 탭 삭제를 되돌렸습니다. 서버가 굴린 주사위 결과(자신에게 보이지 않는 귓속말 포함)가 있는 탭은 GM만 삭제할 수 있습니다.",
         "panelTitle": "채팅 탭 설정",
@@ -5851,6 +6085,17 @@
         "createTab": "탭 만들기",
         "tabNameLabel": "탭 이름",
         "tabNamePlaceholder": "탭 이름 입력",
+        "readers": {
+          "label": "볼 수 있는 사람",
+          "byRole": "역할로 정하기",
+          "byChoice": "사람 고르기",
+          "chosenNote": "고른 사람과 GM만 읽고 말할 수 있습니다. 다른 사람의 화면에는 탭 자체가 나타나지 않습니다.",
+          "noneYet": "한 명을 고를 때까지는 지금의 역할 설정이 그대로 적용됩니다.",
+          "masterOnly": "지금은 GM만 읽을 수 있습니다.",
+          "nobodyHere": "고를 수 있는 사람이 방에 없습니다",
+          "gone": "나간 사람: {{name}}",
+          "handOver": "넘겨주기…"
+        },
         "permissionLabel": "열람·발언 권한",
         "permView": "열람",
         "permSpeak": "발언",
@@ -5891,6 +6136,8 @@
         "previewSample": "아직 발언이 없어 견본 대화로 표시하고 있습니다.",
         "omitDeleted": "삭제한 발언은 로그에 넣지 않기",
         "omitDeletedHint": "삭제한 발언을 저장하는 로그에서 뺍니다",
+        "withTranslations": "번역도 넣기",
+        "turning": "번역하는 중({{done}}/{{all}})",
         "styles": {
           "standard": {
             "name": "표준",
@@ -6066,7 +6313,7 @@
           "tooMany": "굴릴 다이스가 너무 많아 다이스봇이 굴리지 않습니다",
           "noRepeat": "0번은 굴려지지 않습니다",
           "cannotCheck": "다이스봇을 불러올 수 없어 확인할 수 없습니다",
-          "tooManyDice": "다이스는 한 항에 200개까지입니다. 넘으면 0이 됩니다",
+          "tooManyDice": "이렇게 쓴 항은 다이스 200개까지입니다. 넘으면 0이 됩니다",
           "tooManySides": "다이스의 면은 10000까지입니다. 넘으면 0이 됩니다",
           "tooManyRepeats": "반복은 100번까지입니다"
         },
@@ -6285,7 +6532,19 @@
         "clearBubble": "말풍선 색 빼기",
         "bubbleOf": "말풍선을 {{color}}(으)로",
         "clearBubbleInk": "글자를 발언 색으로 되돌리기",
-        "bubbleInkOf": "말풍선 안의 글자를 {{color}}(으)로"
+        "bubbleInkOf": "말풍선 안의 글자를 {{color}}(으)로",
+        "insert": "주사위·참조·버프 등 넣기"
+      },
+      "translation": {
+        "section": "번역",
+        "show": "다른 언어의 발언을 번역",
+        "hint": "내 화면의 언어가 아닌 발언 아래에 번역을 작게 보여 줍니다. 번역은 이 브라우저 안에서 만들며 어디에도 보내지 않습니다. 처음 쓰는 언어는 브라우저가 필요한 부품을 받아 옵니다",
+        "notHere": "이 브라우저에는 번역 기능이 없습니다. 컴퓨터의 최신 Chrome이나 Edge에서 쓸 수 있습니다",
+        "cannot": "이 브라우저에서 번역할 수 없는 언어가 있었습니다: {{languages}}",
+        "from": "{{language}}에서 번역",
+        "fetch": "{{language}} 번역 보기",
+        "fetchHint": "브라우저가 번역에 필요한 부품을 받아 옵니다. 다음부터는 바로 번역이 나옵니다",
+        "fetching": "{{language}} 번역을 준비하는 중({{percent}}%)"
       }
     },
     "visualNovel": {
@@ -6312,7 +6571,8 @@
         "background": "배경(GM)",
         "layout": "표시 레이아웃",
         "asides": "플레이어의 잡담",
-        "balloonPlace": "말풍선 위치"
+        "balloonPlace": "말풍선 위치",
+        "portraitSize": "스탠딩 크기"
       },
       "direction": {
         "title": "진행",
@@ -6419,7 +6679,6 @@
       "flipOn": "반전 중",
       "flipOff": "보통",
       "palette": "채팅 팔레트",
-      "paletteEmpty": "팔레트가 비어 있습니다",
       "playbackSpeed": "재생 속도",
       "sheet": "캐릭터 시트 열기",
       "inputPlaceholderCompact": "메시지를 입력하세요",
@@ -6688,6 +6947,57 @@
         "role_object": "3D 오브젝트",
         "terrainModel": "3D 모델로 그리는 지형입니다",
         "terrainModelClear": "모델 해제"
+      },
+      "stamps": {
+        "door-single": "문",
+        "door-double": "양쪽으로 여는 문",
+        "door-open": "열린 문",
+        "door-portcullis": "내리닫이 창살문",
+        "door-secret": "숨은 문",
+        "door-archway": "아치 통로",
+        "stair-up": "올라가는 계단",
+        "stair-down": "내려가는 계단",
+        "stair-spiral": "나선 계단",
+        "stair-ladder": "사다리",
+        "stair-ramp": "경사로",
+        "furniture-table": "탁자",
+        "furniture-chair": "의자",
+        "furniture-bed": "침대",
+        "furniture-chest": "보물 상자",
+        "furniture-bookshelf": "책장",
+        "furniture-barrel": "통",
+        "furniture-fireplace": "벽난로",
+        "furniture-throne": "왕좌",
+        "furniture-crate": "나무 상자",
+        "furniture-desk": "책상",
+        "nature-tree": "나무",
+        "nature-pine": "침엽수",
+        "nature-bush": "덤불",
+        "nature-rock": "바위",
+        "nature-boulder": "큰 바위",
+        "nature-well": "우물",
+        "nature-pond": "연못",
+        "nature-mushroom": "버섯",
+        "nature-stump": "그루터기",
+        "dungeon-pillar": "기둥",
+        "dungeon-statue": "석상",
+        "dungeon-altar": "제단",
+        "dungeon-brazier": "화로",
+        "dungeon-trap": "함정",
+        "dungeon-lever": "레버",
+        "dungeon-cage": "우리",
+        "dungeon-sarcophagus": "석관",
+        "dungeon-rubble": "잔해",
+        "marker-pin": "핀",
+        "marker-x": "×표",
+        "marker-star": "별",
+        "marker-arrow": "화살표",
+        "marker-skull": "해골",
+        "marker-flag": "깃발",
+        "marker-exclamation": "느낌표",
+        "marker-question": "물음표",
+        "marker-target": "과녁",
+        "marker-footprints": "발자국"
       },
       "stampCategories": {
         "door": "문",
@@ -7075,6 +7385,40 @@
         "model_roof_garden": "옥상 정원"
       }
     },
+    "mapImport": {
+      "title": "지도로 테이블 만들기",
+      "name": "테이블 이름",
+      "size": "{{cols}} × {{rows}}칸",
+      "noPicture": "이 파일에는 그림이 없습니다. 바닥 이미지는 만든 테이블 설정에서 고를 수 있습니다",
+      "skipped": "읽을 수 없는 벽·문·광원 {{count}}개를 건너뛰었습니다",
+      "bring": "넣을 것",
+      "part": {
+        "walls": "벽",
+        "things": "물건의 윤곽 (기둥·나무 등)",
+        "doors": "문",
+        "lights": "광원"
+      },
+      "blocks": "벽은 지형 {{count}}장이 됩니다 (일직선으로 이어지는 선은 한 장으로 합칩니다)",
+      "many": "지형이 1,000개를 넘습니다. 느려질 수 있습니다",
+      "look": "벽 보이는 방식",
+      "asPicture": "그림 그대로 (보이지 않는 벽이 이동·시야·빛을 막습니다)",
+      "standing": "입체 벽 세우기",
+      "dark": "어둡게 하고 광원으로 비추기",
+      "make": "테이블 만들기",
+      "making": "“{{name}}” 만드는 중",
+      "made": "테이블 “{{name}}”을 만들었습니다",
+      "goTo": "전환하기",
+      "unreadable": "“{{name}}”은 지도로 읽을 수 없습니다",
+      "pictureTooLarge": "지도 그림을 2MB까지 줄일 수 없었습니다",
+      "failed": "테이블을 만들지 못했습니다",
+      "tag": "지도",
+      "button": "지도 불러오기",
+      "piece": {
+        "wall": "벽",
+        "door": "문",
+        "light": "광원"
+      }
+    },
     "roomArchive": {
       "banner": {
         "message": "지난번 탁상 데이터가 이 브라우저에 남아 있습니다",
@@ -7112,7 +7456,8 @@
         "backAfterJoin": "방에 들어가지 못해 시작 방을 다시 불러왔습니다. 저장하지 않은 변경은 돌아오지 않았습니다.",
         "whileJoining": "방에 들어가는 도중에는 시작 방으로 할 수 없습니다."
       },
-      "restoreUnreadable": "이 스냅숏의 방을 불러오지 못했습니다."
+      "restoreUnreadable": "이 스냅숏의 방을 불러오지 못했습니다.",
+      "captureFailed": "스냅숏을 저장할 수 없었습니다. 브라우저의 여유 공간이 부족할 수 있습니다. 메뉴의 \"저장\"으로 방을 파일로 남길 수 있습니다"
     },
     "mobile": {
       "menu": "메뉴",
@@ -7161,9 +7506,13 @@
         },
         "export": "내보내기",
         "import": "불러오기",
+        "openedEmpty": "이 기록에는 아무것도 없어 열 수 없습니다",
+        "openedLive": "아직 기록하는 중입니다. 기록을 멈추면 열 수 있습니다",
+        "exportFailed": "기록을 내보낼 수 없었습니다. 다시 시도해 주세요",
+        "importFailed": "기록을 불러올 수 없었습니다. 리플레이 zip인지 확인해 주세요",
         "withAssets": "이미지도 포함",
         "noRecordings": "저장된 기록이 없습니다",
-        "noRecordingsHint": "화면의 “기록 없음”을 누르고 “기록 시작하기”를 고르면 기록이 시작됩니다.",
+        "noRecordingsHint": "“기록 시작하기”를 누르면 발언과 말의 움직임을 기록합니다. 화면의 “기록 없음”에서도 시작할 수 있습니다.",
         "soloRoom": "혼자인 탁상",
         "showIncidental": "딸린 소리도 내기",
         "showSystem": "입퇴장과 설정 변경도 표시",
@@ -7253,6 +7602,7 @@
         "begin": "편집",
         "hint": "행을 누르면 끼워 넣을 자리를 고를 수 있습니다. 순서 바꾸기·삭제·대사 수정도 여기서. 원래 기록은 그대로 남습니다.",
         "save": "다른 기록으로 저장",
+        "saveFailed": "편집한 기록을 저장할 수 없었습니다. 브라우저의 여유 공간이 부족할 수 있습니다",
         "revert": "전부 되돌리기",
         "cancel": "그만두기",
         "up": "하나 위로",
@@ -7286,7 +7636,9 @@
         "removeCount": "{{count}}행 지우기",
         "insertAfter": "{{time}} 행 뒤에 들어갑니다",
         "insertAtEnd": "맨 끝에 들어갑니다",
-        "keysHint": "Delete로 지우기 · Alt+↑↓로 옮기기 · Enter로 다시 쓰기"
+        "keysHint": "Delete로 지우기 · Alt+↑↓로 옮기기 · Enter로 다시 쓰기",
+        "insertKind": "끼워 넣을 기록의 종류",
+        "actor": "기록에 남길 참가자"
       },
       "surface": {
         "floor": "바닥",
@@ -7458,6 +7810,25 @@
           "save": "정리 내보내기",
           "hint": "이 화면의 정리를 Markdown으로 저장합니다"
         }
+      },
+      "watch": {
+        "title": "보여 주기",
+        "hint": "링크 하나로 누구나 볼 수 있는 페이지로 만듭니다",
+        "what": "관전하는 사람에게 보이는 것만 넣은 파일을 만듭니다. 귓속말, GM만의 것, 숨긴 것은 들어가지 않습니다. 어딘가에 두고 링크를 건네면 Axe를 쓰지 않는 사람도 그대로 볼 수 있습니다.",
+        "renaming": "참가자의 이름 바꾸기",
+        "toldAs": "“{{name}}” 대신 쓸 이름",
+        "guest": "관전",
+        "withSound": "소리도 넣기",
+        "soundHint": "BGM과 효과음 파일이 그대로 들어갑니다. 배포해도 되는 음원만 사용해 주세요.",
+        "write": "파일 만들기",
+        "writing": "만드는 중… {{percent}}%",
+        "written": "만들었습니다({{size}}MB). GitHub Pages 등에 올려 주세요.",
+        "failed": "보여 줄 파일을 만들지 못했습니다",
+        "address": "올린 곳의 URL",
+        "badAddress": "https://로 시작하는 URL을 입력해 주세요",
+        "copy": "보기 위한 링크 복사",
+        "copied": "링크를 복사했습니다",
+        "notCopied": "복사하지 못했습니다"
       }
     },
     "ambience": {
@@ -7633,7 +8004,7 @@
       "buffCount": "{{n}}건",
       "groupCount": "버프 {{n}}건",
       "selectHint": "막대를 고르면 이름이나 남은 라운드를 여기서 고칠 수 있습니다",
-      "emptyHint": "말을 우클릭해 버프를 붙이거나, 채팅에 &!이름/스테이터스/+/2/3 이라고 입력해 주세요",
+      "emptyHint": "말을 오른쪽 클릭(스마트폰은 길게 누르기)해 버프를 붙이거나, 채팅에 &!이름/스테이터스/+/2/3 이라고 입력해 주세요",
       "overflow": "{{n}}R 이상",
       "nowMarker": "지금",
       "zoomIn": "넓히기",
@@ -7652,7 +8023,8 @@
       "sweepRoundsWhat": "남은 {{n}}R 버프",
       "sweepNameWhat": "「{{name}}」",
       "sweepConfirm": "테이블 전체에서 {{what}}을(를) 해제합니다({{characters}}명·{{buffs}}건). 계속할까요?",
-      "sweepDone": "테이블 전체에서 {{what}}을(를) 해제했습니다({{characters}}명·{{buffs}}건)"
+      "sweepDone": "테이블 전체에서 {{what}}을(를) 해제했습니다({{characters}}명·{{buffs}}건)",
+      "amount": "값"
     },
     "controller": {
       "input": {
@@ -7740,6 +8112,7 @@
       "defaultTitle": "타이머",
       "title": "제목",
       "time": "시간",
+      "minuteUnit": "분",
       "timeUnit": "초",
       "includeSelf": "자신을 포함",
       "sound": "소리",
@@ -7808,7 +8181,9 @@
       "voteStartSecret": "투표 시작!({{title}}, 마감할 때까지 내용 비공개)",
       "secretAnswered": "응답했습니다({{voted}}/{{total}})",
       "answered": "응답 완료",
-      "secretNotice": "마감할 때까지 누가 무엇을 골랐는지는 숨겨집니다"
+      "secretNotice": "마감할 때까지 누가 무엇을 골랐는지는 숨겨집니다",
+      "away": "지금 없는 사람",
+      "awayHint": "돌아왔을 때 답할 수 있습니다. 모두 답할 때까지 투표는 열려 있습니다."
     },
     "dataElement": {
       "placeholderName": "이름",
@@ -7974,6 +8349,7 @@
         "addTable": "표 추가",
         "duplicate": "복제",
         "saveTemplate": "템플릿으로 저장",
+        "keepOnShelf": "내 선반에 넣기",
         "addFromTemplate": "템플릿에서 추가",
         "deleteTemplate": "템플릿 삭제",
         "moveTo": "이동할 곳 고르기…"
@@ -8133,7 +8509,7 @@
         "path": "꺾은선"
       },
       "editor": {
-        "ink": "잉크 색",
+        "ink": "잉크",
         "width": "굵기",
         "fontSize": "글자 크기",
         "clear": "모두 지우기",
@@ -8415,7 +8791,8 @@
       "readIn": "불러오기",
       "readFailed": "메뉴 배열로 읽을 수 없는 파일입니다",
       "checklist": "목록에서 고르기",
-      "checklistHint": "체크를 해제하면 툴바에서 빠지고, 체크하면 끝에 들어갑니다. 순서는 목록을 닫고 손잡이로 옮깁니다."
+      "checklistHint": "체크를 해제하면 툴바에서 빠지고, 체크하면 끝에 들어갑니다. 순서는 목록을 닫고 손잡이로 옮깁니다.",
+      "itemName": "항목 이름"
     },
     "boardSwitch": {
       "panelTitle": "스위치 - {{name}}",
@@ -8473,6 +8850,7 @@
         "deal": "카드 나눠주기",
         "handout": "자료",
         "clock": "게임 내 시간",
+        "progress": "진행도 시계 진행",
         "focus": "화면 이동",
         "turn": "차례",
         "timer": "타이머",
@@ -8703,6 +9081,7 @@
         "uses": "쓰는 스위치",
         "add": "추가",
         "resetAll": "모두 0으로",
+        "resetAllConfirm": "모든 플래그를 0으로 되돌립니다. 지금 값은 되살릴 수 없습니다. 계속하시겠습니까?",
         "remove": "이 플래그 지우기",
         "empty": "아직 플래그가 없습니다. 스위치가 처음 바꿀 때도 만들어집니다.",
         "nameTaken": "그 이름의 플래그가 이미 있습니다"
@@ -8811,6 +9190,8 @@
       },
       "clockSteps": "진행할 구간(음수는 되돌리기)",
       "clockHint": "방의 시계 설정대로 움직이고, 알리는 설정이면 채팅에 표시합니다. 하늘이 「게임 내 시간으로 바뀌는 하늘」인 테이블에서는 하늘도 바뀝니다. 시각으로 세는 시계에서는 시간대를, 시간대로 세는 시계에서는 시각을 바꾸지 않습니다.",
+      "progressBy": "진행할 칸 수 (마이너스는 되돌리기)",
+      "progressHint": "이름으로 고른 시계를 진행합니다. GM에게만 보이는 시계는 GM이 눌렀을 때만 진행합니다.",
       "focusOn": {
         "host": "스위치로",
         "presser": "누른 사람의 말로",
@@ -8841,9 +9222,252 @@
       "timerStopPlaceholder": "멈출 타이머의 제목",
       "timerStopHint": "이 제목으로 돌고 있는 타이머를 모두 멈춥니다. 멈춘 타이머의 「끝났을 때」 동작은 하지 않습니다.",
       "timersFull": "방에서 동시에 도는 타이머는 {{max}}개까지입니다",
-      "timerPanel": "타이머"
+      "timerPanel": "타이머",
+      "actionKind": "동작 종류"
+    },
+    "awayNotice": {
+      "whisper": {
+        "title": "{{speaker}}의 귓속말",
+        "body": "열면 읽을 수 있습니다"
+      },
+      "line": {
+        "title": "{{speaker}} ({{tab}})"
+      },
+      "turn": {
+        "title": "차례입니다",
+        "body": "{{name}}의 차례가 왔습니다 (라운드 {{round}})"
+      },
+      "rollCall": {
+        "title": "점호"
+      },
+      "vote": {
+        "title": "투표: {{title}}",
+        "body": "답해 주세요"
+      },
+      "alarm": {
+        "title": "알람: {{title}}",
+        "body": "시간이 되었습니다"
+      },
+      "late": {
+        "title": "차례의 마감"
+      }
+    },
+    "scenarioPack": {
+      "tabExport": "내보내기",
+      "tabAdd": "추가",
+      "exportHint": "고른 것만 하나의 zip으로 만듭니다. 씬을 고르면 사용하는 테이블·등장 캐릭터·컷인도 들어갑니다.",
+      "addHint": "내보낸 zip이나 방의 zip에서 고른 것을 이 방에 추가합니다. 지금 있는 것은 사라지지 않습니다.",
+      "kind": {
+        "scene": "씬",
+        "table": "테이블",
+        "character": "캐릭터",
+        "card": "카드",
+        "note": "메모",
+        "scenarioText": "시나리오 텍스트",
+        "cutIn": "컷인",
+        "effect": "이펙트",
+        "diceTable": "다이스 표"
+      },
+      "unnamed": "(이름 없음)",
+      "usedBy": "「{{name}}」에서 사용",
+      "leftOut": "「{{name}}」에서 사용하고 있습니다",
+      "sameName": "같은 이름이 있습니다",
+      "sounds": "곡 파일도 넣기",
+      "soundsHint": "배포해도 되는지 확인하세요 ({{count}}곡)",
+      "fileName": "파일 이름",
+      "fileDefault": "시나리오",
+      "total": "{{count}}개, 약 {{size}}",
+      "save": "zip으로 내보내기",
+      "saving": "내보내는 중… {{percent}}%",
+      "nothingToExport": "내보낼 것이 아직 없습니다",
+      "choose": "zip 고르기",
+      "contents": "「{{name}}」의 내용",
+      "keeps": "지금 있는 것은 사라지지 않습니다",
+      "cancel": "취소",
+      "add": "이 방에 추가",
+      "adding": "추가하는 중…",
+      "added": "{{count}}개를 추가했습니다. 말은 공유 인벤토리에, 카드와 메모는 숨긴 것에 들어 있습니다",
+      "unreadable": "「{{name}}」에는 추가할 수 있는 것이 없습니다",
+      "notAllowed": "이 방에서는 GM만 데이터를 가져올 수 있습니다",
+      "all": "모두",
+      "way": {
+        "title": "방 데이터 불러오기",
+        "ask": "방을 바꾸면 지금 방의 것이 모두 사라지고 불러온 방이 됩니다.",
+        "replace": "방 바꾸기",
+        "pick": "골라서 추가",
+        "leave": "취소"
+      },
+      "tabRound": "배포",
+      "round": {
+        "hint": "지금 방을 다른 사람이 시작할 수 있는 시나리오로 내보냅니다. 채팅, 참가자, 말과 카드의 소유자, 손패는 들어가지 않습니다.",
+        "title": "제목(필수)",
+        "cover": "표지",
+        "chooseCover": "표지 고르기",
+        "players": "인원(GM 제외)",
+        "minutes": "시간(분)",
+        "min": "최소",
+        "max": "최대",
+        "summary": "소개",
+        "author": "작가",
+        "system": "게임 시스템",
+        "warnings": "주의할 내용",
+        "firstScene": "첫 장면",
+        "noScene": "없음",
+        "terms": "이용 조건(방송 가능 여부 등)",
+        "save": "시나리오로 내보내기",
+        "packing": "내보내는 중…",
+        "tooLarge": "{{size}}입니다. 100MB까지 배포할 수 있습니다. 이미지나 음악을 줄이세요",
+        "linkTitle": "링크 만들기",
+        "linkHint": "내보낸 zip을 GitHub Pages 등에 올리고 그 URL을 붙여 넣으면, 여는 것만으로 시작되는 링크가 됩니다. GitHub Releases에 올린 파일은 읽을 수 없습니다.",
+        "place": "zip을 올린 URL",
+        "makeLink": "링크 만들기",
+        "trying": "확인하는 중…",
+        "copy": "복사",
+        "copied": "링크를 복사했습니다",
+        "wanting": {
+          "title": "제목을 쓰면 내보낼 수 있습니다.",
+          "cover": "표지가 없습니다.",
+          "firstScene": "첫 장면이 없습니다. 시작하면 지금 테이블이 나옵니다.",
+          "sounds": "음악 파일이 들어갑니다. 배포 허가가 있는지 확인하세요."
+        }
+      }
+    },
+    "shelf": {
+      "title": "내 선반",
+      "open": "내 선반 열기",
+      "told": "{{name}} ({{savedAt}}·{{size}})",
+      "unnamed": "이름 없음",
+      "kind": {
+        "piece": "말",
+        "sheet": "시트 양식",
+        "thing": "테이블의 물건",
+        "room": "방"
+      },
+      "menu": {
+        "keep": "선반에 넣기",
+        "keepAll": "{{count}}개를 선반에 넣기"
+      },
+      "search": "이름으로 찾기",
+      "notFound": "찾지 못했습니다",
+      "empty": {
+        "piece": "아직 말이 없습니다. 테이블의 말을 오른쪽 클릭(스마트폰은 길게 누르기)해 “선반에 넣기”를 고르거나 여기로 드래그하면 들어갑니다",
+        "sheet": "아직 양식이 없습니다. 말을 고르고 위의 버튼을 누르면 그 시트가 들어갑니다",
+        "thing": "아직 아무것도 없습니다. 지형이나 카드 등을 오른쪽 클릭(스마트폰은 길게 누르기)해 “선반에 넣기”를 고르거나 여기로 드래그하면 들어갑니다",
+        "room": "아직 방이 없습니다. 이름을 붙이고 “이 방을 선반에 저장”을 누르면 지금 방이 들어갑니다"
+      },
+      "keepChosen": {
+        "piece": "고른 말 넣기",
+        "sheet": "고른 말의 시트 넣기",
+        "thing": "고른 물건 넣기"
+      },
+      "roomName": "방 이름",
+      "keepRoom": "이 방을 선반에 저장",
+      "name": "이름",
+      "folder": "폴더",
+      "noFolder": "없음",
+      "bringOut": "테이블에 놓기",
+      "openRoom": "이 방 열기",
+      "openRoomConfirm": "지금 테이블을 “{{name}}”(으)로 바꿉니다. 지금 테이블에 있는 것은 사라집니다. 열까요?",
+      "fillIn": "고른 말의 시트에 추가",
+      "makeWith": "이 시트로 새 말 만들기",
+      "update": "고른 말로 갱신",
+      "updateWith": "테이블의 “{{name}}”(으)로 갱신",
+      "updateRoom": "지금 방으로 갱신",
+      "sheetWhole": "시트 전체",
+      "sheetPart": "시트의 일부",
+      "usage": "{{count}}개·{{size}} 사용",
+      "writeOut": "선반 내보내기",
+      "readIn": "가져오기",
+      "fileName": "내 선반",
+      "dropHere": "여기에 놓으면 선반에 들어갑니다",
+      "kept": "“{{name}}”을(를) 선반에 넣었습니다",
+      "keptAll": "{{count}}개를 선반에 넣었습니다",
+      "updated": "선반의 “{{name}}”을(를) 갱신했습니다",
+      "updatedAll": "선반의 {{count}}개를 갱신했습니다",
+      "someRefused": " ({{count}}개는 넣지 못했습니다)",
+      "removed": "“{{name}}”을(를) 선반에서 지웠습니다",
+      "refused": {
+        "withheld": "가려져 있어 내용이 도착하지 않았으므로 선반에 넣을 수 없습니다",
+        "faceHidden": "앞면이나 눈이 보이지 않아 선반에 넣을 수 없습니다",
+        "sealed": "숨긴 주사위의 눈은 이 브라우저에만 있어 선반에 넣을 수 없습니다. 공개한 뒤에 넣으세요",
+        "undisclosed": "내용이 공개되지 않아 선반에 넣을 수 없습니다",
+        "notYours": "다룰 수 없는 말이라 선반에 넣을 수 없습니다"
+      },
+      "unusable": "이 브라우저에는 선반을 저장할 수 없습니다. 말은 시트의 “저장”으로, 방은 메뉴의 저장으로 파일에 내보내 주세요",
+      "full": "선반에 저장하지 못했습니다. 브라우저의 공간이 부족할 수 있습니다. 쓰지 않는 것을 선반에서 지운 뒤 다시 넣어 주세요",
+      "unreadable": "선반의 “{{name}}”을(를) 읽지 못했습니다",
+      "notShelf": "선반을 내보낸 zip이 아니라서 가져오지 못했습니다",
+      "takenIn": "{{count}}개를 선반으로 가져왔습니다",
+      "copied": "“{{name}}”을(를) 복사했습니다. Ctrl+V로 붙여넣을 수 있습니다",
+      "copiedAll": "{{count}}개를 복사했습니다. Ctrl+V로 붙여넣을 수 있습니다",
+      "nothingCopied": "복사한 것이 없습니다. 말을 고르고 Ctrl+C를 눌러 주세요",
+      "guest": "견학 중에는 테이블에 물건을 놓을 수 없습니다",
+      "sheetNoPiece": "시트를 추가할 말을 테이블에서 골라 주세요",
+      "sheetAdded": "“{{sheet}}”을(를) “{{name}}”의 시트에 추가했습니다",
+      "twin": {
+        "ask": "선반에 “{{name}}”이(가) 있습니다. 어떻게 할까요?",
+        "askAll": "선반에 같은 이름의 것이 {{count}}개 있습니다. 어떻게 할까요?",
+        "update": "선반의 것을 갱신",
+        "add": "따로 넣기",
+        "leave": "그만두기"
+      }
+    },
+    "documents": {
+      "title": "PDF 자료",
+      "about": "룰북이나 시나리오 PDF를 읽습니다. 파일은 이 브라우저 안에만 있고 다른 사람에게 보내지 않습니다",
+      "add": "PDF 열기",
+      "empty": "아직 자료가 없습니다. ‘PDF 열기’로 고르거나 여기에 파일을 놓으세요",
+      "note": "{{pages}}쪽 중 {{page}}쪽·{{size}}",
+      "notPdf": "PDF 파일이 아니라서 열 수 없었습니다",
+      "unkept": "이 브라우저에 저장할 수 없어서, 페이지를 닫을 때까지만 읽을 수 있습니다",
+      "unkeptMark": "저장되지 않음",
+      "unreadable": "‘{{name}}’은(는) PDF로 읽을 수 없었습니다",
+      "gone": "‘{{name}}’의 파일이 이 브라우저에서 사라졌습니다. ‘PDF 열기’로 다시 골라 주세요",
+      "removeTitle": "자료 삭제",
+      "removeAsk": "‘{{name}}’과(와) 책갈피를 이 브라우저에서 지웁니다. 원래 파일은 지워지지 않습니다. 괜찮습니까?",
+      "passwordAsk": "‘{{name}}’을(를) 여는 비밀번호",
+      "passwordWrong": "비밀번호가 틀립니다. ‘{{name}}’을(를) 여는 비밀번호",
+      "openIt": "열기",
+      "list": "목록",
+      "contents": "목차",
+      "marks": "책갈피",
+      "search": "검색",
+      "searchFor": "찾을 말",
+      "searching": "{{pages}}쪽 중 {{page}}쪽을 찾는 중",
+      "found": "{{count}}곳 찾음",
+      "noWords": "찾지 못했습니다. 글자 데이터가 없는(이미지뿐인) PDF는 검색할 수 없습니다",
+      "pageOf": "{{page}}쪽",
+      "pageNumber": "쪽 번호",
+      "previous": "이전 쪽",
+      "next": "다음 쪽",
+      "smaller": "축소",
+      "larger": "확대",
+      "fit": "너비에 맞추기",
+      "markHere": "이 쪽에 책갈피",
+      "markName": "책갈피 이름",
+      "noMarks": "아직 책갈피가 없습니다. 왼쪽 아래의 책갈피 버튼으로 열린 쪽에 끼웁니다",
+      "show": "이 쪽 보여 주기",
+      "shown": "{{page}}쪽을 모두의 화면에 띄웠습니다",
+      "notShown": "{{page}}쪽을 보여 줄 수 없었습니다",
+      "shownName": "{{name}} {{page}}쪽"
     },
     "soundSettings": {
+      "noticeHeading": "다른 화면을 볼 때의 알림",
+      "notice": {
+        "hint": "다른 탭이나 앱을 보는 동안에만 작동합니다. 자신만의 설정이며 이 브라우저에 저장됩니다.",
+        "title": "제목에 읽지 않은 수 표시",
+        "browser": "브라우저 알림 표시",
+        "unsupported": "이 기기의 브라우저에서는 알림을 표시할 수 없습니다. 제목의 읽지 않은 수만 사용할 수 있습니다.",
+        "denied": "브라우저에서 알림이 차단되어 있습니다. 주소 왼쪽의 아이콘에서 이 사이트의 알림을 허용으로 바꿔 주세요.",
+        "kindsLabel": "알릴 항목",
+        "kind": {
+          "turn": "자신의 말의 차례",
+          "whisper": "귓속말 (내용은 표시하지 않음)",
+          "called": "자신이나 말의 이름이 들어간 발언",
+          "asked": "점호·투표·알람",
+          "lines": "모든 발언"
+        }
+      },
       "ownHeading": "내 음량",
       "ownHint": "나에게만 적용되며 이 브라우저에 저장됩니다. 왼쪽 버튼으로 종류별로 소리를 끌 수 있습니다.",
       "chatHeading": "채팅 알림음",
@@ -9071,7 +9695,7 @@
       "noLineup": "왼쪽과 오른쪽 모두에 말을 두면 재생할 수 있습니다.",
       "playForRoom": "모두에게 재생",
       "playHere": "내 화면에서만 보기",
-      "otherWays": "채팅의 《vs》, 리모컨, 스위치, 말의 우클릭 메뉴에서도 재생할 수 있습니다.",
+      "otherWays": "채팅의 《vs》, 리모컨, 스위치, 말의 메뉴에서도 재생할 수 있습니다.",
       "watcherPlaysHere": "견학 중에는 자신의 화면에서만 재생할 수 있습니다.",
       "lineupHeading": "좌우 편성",
       "lineupHint": "GM이 테이블의 말을 왼쪽과 오른쪽으로 나눕니다. 편성으로 재생하면 차례인 말이 편성에 있을 때 그 말이 공격하고, 반대쪽 말(4개까지)이 공격을 받습니다.",
@@ -9167,6 +9791,25 @@
       "sky_21": "초저녁（21시）",
       "sky_0": "밤（0시）",
       "sky_3": "새벽（3시）"
+    },
+    "progressClock": {
+      "title": "진행도 시계",
+      "setting": "시계 만들기·바꾸기",
+      "defaultName": "시계",
+      "label": "{{name}} {{filled}}/{{segments}}",
+      "full": "가득 찼습니다",
+      "none": "아직 시계가 없습니다. GM이 만들면 나옵니다",
+      "color": "색",
+      "name": "이름",
+      "segments": "칸 수",
+      "newName": "새 시계 이름",
+      "add": "만들기",
+      "masterOnly": "GM에게만 보이기",
+      "masterOnlyLater": "방 서버가 새로워지면 쓸 수 있습니다",
+      "openToPlayers": "PL도 진행할 수 있음",
+      "announces": "진행하면 채팅에 알리기",
+      "announce": "{{name}}: {{filled}}/{{segments}}",
+      "announceFull": "{{name}}: {{filled}}/{{segments}} 가득 찼습니다"
     },
     "scene": {
       "title": "장면",
@@ -9393,12 +10036,13 @@
     "featureGuide": {
       "title": "기능 가이드",
       "intro": "Axe에서 할 수 있는 일을 장면별로 늘어놓았습니다. 버튼이 있는 항목은 여기서 바로 열 수 있습니다. Ctrl+K를 누르면 어디서든 이름으로 찾을 수 있습니다.",
+      "introTouch": "Axe에서 할 수 있는 일을 장면별로 늘어놓았습니다. 버튼이 있는 항목은 여기서 바로 열 수 있습니다. 위의 칸에서 이름이나 하고 싶은 일로 찾을 수 있습니다.",
       "searchPlaceholder": "기능 찾기(이름·하고 싶은 일)",
       "count": "{{count}}건",
       "sections": "장면",
       "allSections": "전체",
       "notFound": "해당하는 기능을 찾을 수 없습니다",
-      "manual": "매뉴얼",
+      "manual": "매뉴얼(일본어)",
       "unplaced": "아래 버튼은 이 기기의 메뉴에는 놓여 있지 않습니다. 여기서 열 수 있습니다",
       "placeInside": "{{menu}}의 「{{group}}」",
       "showPlace": "위치 보기",
@@ -9421,7 +10065,7 @@
         "gameMaster": {
           "room": {
             "title": "방을 만들고 초대하기",
-            "body": "메뉴의 “접속”으로 접속 패널을 열고 “로비(룸 목록) 표시”에서 방을 만듭니다. 방에 들어가면 접속 패널에 초대 링크가 나오므로 참가자에게 보냅니다."
+            "body": "메뉴의 “접속”으로 접속 패널을 열고 “방 만들기”를 누릅니다. 방에 들어가면 “초대 링크 복사”가 나오므로 눌러서 참가자에게 보냅니다."
           },
           "table": {
             "title": "테이블에 배경 놓기",
@@ -9429,7 +10073,8 @@
           },
           "pieces": {
             "title": "말 놓기",
-            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮깁니다. 누른 뒤 테이블을 눌러도 놓을 수 있습니다."
+            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮깁니다. 누른 뒤 테이블을 눌러도 놓을 수 있습니다.",
+            "bodyTouch": "메뉴의 “놓기”에서 “캐릭터”를 고르고, 테이블에서 놓고 싶은 곳을 누릅니다."
           },
           "music": {
             "title": "BGM 틀기",
@@ -9443,11 +10088,12 @@
         "player": {
           "name": {
             "title": "이름 정하기",
-            "body": "접속 패널의 “닉네임”에 테이블에서 쓸 이름을 넣습니다. 접속 패널은 메뉴의 “접속”으로 엽니다."
+            "body": "접속 패널의 “닉네임”에 테이블에서 쓸 이름을 넣습니다. 접속 패널은 메뉴의 “접속”으로 엽니다. 방 안에서는 내 줄의 연필을 누르면 나옵니다."
           },
           "piece": {
             "title": "내 말을 만들거나 가져오기",
-            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮기면 말이 만들어집니다. 캐릭터 시트 사이트에서 가져올 때는 메뉴의 “저장 & 불러오기”에 있는 “캐릭터 가져오기”에 URL을 붙여 넣습니다."
+            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮기면 말이 만들어집니다. 캐릭터 시트 사이트에서 가져올 때는 메뉴의 “저장 & 불러오기”에 있는 “캐릭터 가져오기”에 URL을 붙여 넣습니다.",
+            "bodyTouch": "메뉴의 “놓기”에서 “캐릭터”를 고르고 테이블을 누르면 말이 만들어집니다. 캐릭터 시트 사이트에서 가져올 때는 메뉴의 “저장 & 불러오기”에 있는 “캐릭터 가져오기”에 URL을 붙여 넣습니다."
           },
           "dice": {
             "title": "채팅으로 주사위 굴리기",
@@ -9455,21 +10101,24 @@
           },
           "move": {
             "title": "말 움직이기",
-            "body": "말을 잡아 옮깁니다. 방향은 말에 마우스를 올리면 나오는 손잡이로 바꿉니다."
+            "body": "말을 잡아 옮깁니다. 방향은 말에 마우스를 올리면 나오는 손잡이로 바꿉니다.",
+            "bodyTouch": "말을 손가락으로 잡아 옮깁니다. 방향은 말을 누르면 나오는 손잡이로 바꿉니다."
           },
           "resource": {
             "title": "HP 바꾸기",
-            "body": "말에 마우스를 올리면 나오는 카드에서 HP 옆의 “−” “＋”를 누릅니다. 숫자를 쳐도 바꿀 수 있습니다."
+            "body": "말에 마우스를 올리면 나오는 카드에서 HP 옆의 “−” “＋”를 누릅니다. 숫자를 쳐도 바꿀 수 있습니다.",
+            "bodyTouch": "말을 누르면 나오는 카드에서 HP 옆의 “−” “＋”를 누릅니다. 숫자를 쳐도 바꿀 수 있습니다."
           }
         },
         "guest": {
           "name": {
             "title": "이름 정하기",
-            "body": "접속 패널의 “닉네임”에 테이블에서 쓸 이름을 넣습니다. 접속 패널은 메뉴의 “접속”으로 엽니다."
+            "body": "접속 패널의 “닉네임”에 테이블에서 쓸 이름을 넣습니다. 접속 패널은 메뉴의 “접속”으로 엽니다. 방 안에서는 내 줄의 연필을 누르면 나옵니다."
           },
           "view": {
             "title": "시점 움직이기",
-            "body": "왼쪽 버튼으로 드래그하면 평행으로 움직이고, 오른쪽 버튼으로 드래그하면 돌고 기울어집니다. 휠로 가까이 가고 멀어집니다."
+            "body": "왼쪽 버튼으로 드래그하면 평행으로 움직이고, 오른쪽 버튼으로 드래그하면 돌고 기울어집니다. 휠로 가까이 가고 멀어집니다.",
+            "bodyTouch": "한 손가락으로 드래그하면 평행으로 움직이고, 두 손가락으로 돌리면 돌고 기울어집니다. 두 손가락을 벌리면 가까이 가고, 오므리면 멀어집니다."
           },
           "talk": {
             "title": "채팅으로 말하기",
@@ -9546,9 +10195,15 @@
         },
         "viewpoint": {
           "name": "시점과 테이블 조작",
-          "summary": "테이블을 둘러보고, 다가가고, 바로 위에서 보는(2D 표시) 것을 전환합니다.",
+          "summary": "테이블을 둘러보고 다가가는 조작입니다.",
           "way": "빈 곳을 왼쪽 버튼으로 드래그하면 평행 이동, 오른쪽 버튼으로 드래그하면 회전, 휠로 확대합니다.",
           "keywords": "카메라 줌 2D 3D 시점 내려다보기 확대"
+        },
+        "seatView": {
+          "name": "화면 보기 방식",
+          "summary": "테이블을 3D, 2D, 탁상 디스플레이 중 무엇으로 볼지 이 화면에서만 고릅니다. 고르지 않으면 GM의 추천대로 보입니다.",
+          "way": "세 그림 중 하나를 누릅니다. ‘추천으로 되돌리기’를 누르면 다시 GM의 추천을 따릅니다. 테이블 위의 작은 바에서도 한 번에 전환됩니다.",
+          "keywords": "2D 3D 아이소메트릭 시점 보기 내려다보기 전환 추천"
         },
         "panels": {
           "name": "패널 다루기",
@@ -9599,6 +10254,11 @@
           "summary": "라이트와 다크 전환, 패널 배색(스킨), 연출의 움직임 여부를 정합니다.",
           "keywords": "다크 모드 라이트 배색 색 애니메이션 배경"
         },
+        "wordSize": {
+          "name": "화면 글자 크기",
+          "summary": "패널과 메뉴의 글자를 작게·표준·크게·아주 크게 중에서 고릅니다. 이 기기에만 적용됩니다.",
+          "keywords": "글자 폰트 크기 크게 작게 확대"
+        },
         "denseLayout": {
           "name": "촘촘한 배치",
           "summary": "메뉴 열, GM 도구와 PL 도구의 버튼, 채팅 로그의 얼굴을 작게 해서 테이블을 넓게 씁니다. 이 브라우저에만 적용되는 설정입니다.",
@@ -9616,8 +10276,8 @@
         },
         "language": {
           "name": "언어",
-          "summary": "화면의 말을 일본어·영어·한국어로 전환합니다.",
-          "keywords": "일본어 영어 한국어 English 日本語 language 번역"
+          "summary": "화면의 말을 일본어·영어·한국어·중국어(간체와 번체)에서 고릅니다.",
+          "keywords": "일본어 영어 한국어 중국어 간체 번체 English 日本語 中文 language 번역"
         },
         "pieceOverlays": {
           "name": "말 머리 위 표시",
@@ -9627,13 +10287,20 @@
         "tabletopDisplay": {
           "name": "탁상 디스플레이",
           "summary": "화면을 책상에 눕혀 둘러앉아 노는 방식을 위해 이름과 패널의 방향을 자리에 맞춥니다.",
-          "keywords": "태블릿 회전 90도 대면 오프라인 세션"
+          "keywords": "태블릿 회전 90도 대면 오프라인 세션",
+          "way": "‘화면 보기 방식’에서 ‘탁상 디스플레이’를 누릅니다. 속도와 실측은 아래 세부 설정에서 바꿉니다."
         },
         "topDownLook": {
           "name": "위에서 내려다볼 때의 표시",
           "summary": "2D로 보는 동안 북쪽을 위로 고정, 말의 받침대와 그림자 숨기기, 이름과 바를 말 아래에 표시를 이 화면에서만 고를 수 있습니다.",
-          "way": "'탁상 디스플레이'의 '위에서 내려다볼 때의 표시'에서 세 가지를 따로 켜고 끕니다.",
+          "way": "‘화면 보기 방식’에서 2D나 탁상 디스플레이를 고르고, 세부 설정에서 세 가지를 따로 켜고 끕니다.",
           "keywords": "2D 위 내려다보기 북쪽 고정 회전 받침대 그림자 이름 바 아래"
+        },
+        "installApp": {
+          "name": "앱으로 설치·오프라인으로 열기",
+          "summary": "홈 화면이나 바탕 화면에서 앱처럼 열 수 있습니다. 한 번 열어 두면 연결이 없을 때도 테이블을 준비할 수 있습니다.",
+          "way": "한 번 연결된 상태로 열어 두면 오프라인에서도 같은 주소로 열립니다.",
+          "keywords": "설치 홈 화면 오프라인 PWA 앱"
         },
         "mobile": {
           "name": "스마트폰으로 쓰기",
@@ -9649,7 +10316,7 @@
         "roles": {
           "name": "역할(GM·PL·관전)",
           "summary": "참가자의 역할을 정합니다. 역할마다 보이는 것과 조작할 수 있는 것이 달라집니다.",
-          "way": "접속 패널에서 내 이름 아래의 「역할」을(를) 고릅니다. 초대 링크도 접속 패널에서 만듭니다.",
+          "way": "접속 패널의 「역할」에서 고릅니다. 방 안에서는 내 줄의 연필을 누르면 나옵니다. 초대 링크로 들어올 사람의 역할은 「초대 링크 복사」 오른쪽의 톱니바퀴로 정합니다.",
           "keywords": "역할 게임 마스터 플레이어 관전 권한 초대 링크"
         },
         "disclosure": {
@@ -9666,8 +10333,14 @@
         "connection": {
           "name": "접속이 끊겼을 때",
           "summary": "연결이 끊기거나 다른 사람과 화면이 어긋났을 때 되돌리는 절차입니다.",
-          "way": "접속 패널의 「방 데이터 다시 동기화」 또는 「재접속」을(를) 누릅니다. 회선 상태는 위젯의 「통신 품질」에서 볼 수 있습니다.",
+          "way": "접속 패널의 「문제가 있을 때」를 열고 「방 데이터 다시 동기화」 또는 「재접속」을(를) 누릅니다. 회선 상태는 위젯의 「통신 품질」에서 볼 수 있습니다.",
           "keywords": "끊김 재접속 동기화 어긋남 회선 문제"
+        },
+        "handheld": {
+          "name": "스마트폰을 손안의 화면으로",
+          "summary": "QR 코드를 읽은 스마트폰에 패, HP 증감, 팔레트, 핸드아웃만 표시합니다. 한 화면을 모두 함께 볼 때도 쓸 수 있습니다.",
+          "way": "“접속” 패널에서 “초대 링크 복사” 오른쪽에 있는 스마트폰 버튼",
+          "keywords": "스마트폰 휴대폰 QR 코드 패 컨트롤러 대면"
         },
         "character": {
           "name": "캐릭터 말",
@@ -9680,6 +10353,12 @@
           "summary": "말의 능력치·리소스·메모 등의 항목을 적고 항목의 종류와 순서를 바꿉니다.",
           "way": "말을 우클릭하고 「자세히 보기」을(를) 고릅니다. 마우스로 말을 더블클릭해도 열 수 있습니다.",
           "keywords": "시트 상세 데이터 요소 능력치 HP MP 스테이터스 항목 체크표 템플릿"
+        },
+        "portraits": {
+          "name": "스탠딩 순서와 폴더",
+          "summary": "스탠딩을 드래그해 순서를 바꾸고, 변신이나 의상별 폴더로 나눕니다. 폴더를 바꾸면 말할 때의 스탠딩이 한꺼번에 바뀝니다.",
+          "way": "캐릭터 시트의 스탠딩을 드래그하거나 아래의 “정리”를 누릅니다. 폴더는 채팅 입력란의 얼굴 위에 있는 이름을 눌러 바꿉니다.",
+          "keywords": "스탠딩 표정 차분 순서 정렬 정리 폴더 변신 의상 형태"
         },
         "characterImport": {
           "name": "캐릭터 가져오기",
@@ -9833,6 +10512,11 @@
           "summary": "이야기 속의 시각을 진행시키고 시간대에 맞춰 하늘색을 바꿉니다.",
           "keywords": "시간 시각 낮 밤 아침 저녁 하늘 시계"
         },
+        "progressClock": {
+          "name": "진행도 시계",
+          "summary": "“경비가 올 때까지 6”처럼 원을 나눈 시계를 모두에게 보이며 진행합니다. GM에게만 보이는 시계도 만들 수 있습니다.",
+          "keywords": "시계 진행 카운트다운 게이지 클락"
+        },
         "switch": {
           "name": "스위치",
           "summary": "테이블의 물건을 누르면 GM이 정해 둔 일(발언·연출·물건 꺼내고 넣기)이 일어나는 장치입니다.",
@@ -9896,6 +10580,12 @@
           "way": "발언에 마우스를 올리면 나오는 도구 줄에서 책갈피 버튼을 누릅니다.",
           "keywords": "북마크 책갈피 표시 핀"
         },
+        "chatTranslation": {
+          "name": "발언 번역",
+          "summary": "내 화면의 언어가 아닌 발언 아래에 번역을 작게 보여 줍니다. 번역은 내 기기 안에서 만들며 밖으로 보내지 않습니다.",
+          "keywords": "번역 언어 영어 일본어 중국어 외국어 다국어",
+          "way": "채팅의 톱니바퀴에서 ‘채팅 설정’을 열고 ‘다른 언어의 발언을 번역’에 체크합니다."
+        },
         "stamps": {
           "name": "스탬프",
           "summary": "그림 스탬프를 발언 안에 넣어 보냅니다.",
@@ -9924,7 +10614,7 @@
           "name": "채팅 팔레트",
           "summary": "캐릭터마다 자주 쓰는 발언과 판정을 늘어놓고 누르기만 하면 보냅니다.",
           "way": "말을 우클릭하고 「채팅 팔레트 표시」을(를) 고릅니다.",
-          "keywords": "팔레트 정형문 매크로 기능"
+          "keywords": "팔레트 정형문 매크로 기능 컴팩트 줄바꿈 탭"
         },
         "vote": {
           "name": "투표·점호",
@@ -9983,7 +10673,7 @@
         "streamingOverlay": {
           "name": "방송용 투명 화면",
           "summary": "방송 소프트웨어에 붙이기 위한, 최근 발언과 차례만 투명한 배경에 비추는 화면입니다.",
-          "way": "접속 패널의 「초대 링크」 칸에서 「방송용(투명 화면)」을(를) 켜고, 만들어진 URL을 방송 소프트웨어의 브라우저 소스에 붙입니다.",
+          "way": "접속 패널의 「초대 링크 복사」 오른쪽 톱니바퀴에서 「방송용(투명 화면)」을(를) 켜고, 복사한 URL을 방송 소프트웨어의 브라우저 소스에 붙입니다.",
           "keywords": "방송 OBS 오버레이 투명 스트림"
         },
         "objectList": {
@@ -10037,6 +10727,21 @@
           "summary": "지금의 방을 이 브라우저에서 Axe를 열었을 때 처음 나오는 방으로 삼습니다.",
           "keywords": "시작 초기 기본 템플릿 샘플"
         },
+        "scenarioPack": {
+          "name": "시나리오 부품",
+          "summary": "테이블·씬·캐릭터 등을 골라 하나의 zip으로 내보내고 다른 방에 추가합니다. 지금 있는 것은 사라지지 않습니다.",
+          "keywords": "내보내기 가져오기 추가 배포 팩"
+        },
+        "shelf": {
+          "name": "내 선반",
+          "summary": "말·시트·지형·방 등을 이 브라우저의 선반에 두었다가 다른 방에서 꺼냅니다. 말은 Ctrl+C와 Ctrl+V로도 붙여넣을 수 있습니다.",
+          "keywords": "선반 보관 복사 붙여넣기 재사용 양식 라이브러리"
+        },
+        "documents": {
+          "name": "PDF 자료",
+          "summary": "룰북이나 시나리오 PDF를 테이블 옆에서 읽고, 보여 주고 싶은 쪽만 모두의 화면에 띄웁니다. 파일 자체는 누구에게도 보내지 않습니다.",
+          "keywords": "pdf 룰북 시나리오 핸드아웃 자료 책 읽기 책갈피 목차 검색 보여주기"
+        },
         "roomSnapshot": {
           "name": "자동 저장과 복원",
           "summary": "이 브라우저 안에 자동으로 떠 둔 사본에서 방을 이전 상태로 되돌립니다.",
@@ -10044,8 +10749,14 @@
         },
         "replay": {
           "name": "세션 로그(리플레이)",
-          "summary": "테이블에서 일어난 일을 기록하고, 다시 읽고, 재생하고, 편집해서 동영상으로 내보냅니다.",
-          "keywords": "리플레이 로그 기록 녹화 동영상 MP4"
+          "summary": "테이블에서 일어난 일을 기록하고, 다시 읽고, 재생하고, 편집해서 동영상으로 내보내거나 링크로 보여 줍니다.",
+          "keywords": "리플레이 로그 기록 녹화 동영상 MP4 공개 공유 링크"
+        },
+        "mapImport": {
+          "name": "지도 파일 가져오기",
+          "summary": "지도를 그리는 도구의 파일(.dd2vtt·.uvtt·.df2vtt)을 테이블에 떨어뜨려 벽·문·광원이 있는 테이블을 만듭니다.",
+          "keywords": "지도 맵 dd2vtt uvtt df2vtt 벽 가져오기",
+          "way": "지도 파일을 테이블에 떨어뜨리거나, 테이블 설정 목록 위의 “지도 불러오기”에서 고릅니다"
         },
         "roomImport": {
           "name": "코코포리아 룸 가져오기",
@@ -10074,6 +10785,64 @@
           "name": "던전 탐험",
           "summary": "버튼 하나로 던전에 들어가 저절로 움직이는 적과 싸웁니다. GM이 없어도 놀 수 있습니다.",
           "keywords": "던전 탐험 미궁 모험 자동 전투 적 몬스터 솔로 혼자 GM 없이"
+        },
+        "bugReport": {
+          "name": "문제 신고",
+          "summary": "잘 동작하지 않을 때 버전, 환경, 최근 오류가 들어간 신고 문구를 만듭니다. 방이나 참가자의 이름은 들어가지 않습니다.",
+          "keywords": "버그 오류 신고 문의 동작 안 함 issue github"
+        },
+        "scenarioLink": {
+          "name": "시나리오 링크",
+          "summary": "지금 방을 시나리오로 내보내고, 여는 것만으로 시작되는 링크로 나눌 수 있습니다. 채팅과 소유자는 들어가지 않습니다.",
+          "way": "시나리오 부품 패널의 “배포”",
+          "keywords": "배포 공유 공개 시작 템플릿 시나리오 zip url"
+        },
+        "yoki": {
+          "name": "Yoki 세션으로 준비하기",
+          "summary": "일정 조율 서비스 Yoki에서 정한 세션으로 방 이름, 일정, 핸드아웃, 말을 한꺼번에 준비합니다.",
+          "way": "Yoki의 세션 준비 화면에서 Axe로 방을 준비하는 버튼을 누릅니다.",
+          "keywords": "Yoki 요키 일정 세션 준비 시트 핸드아웃"
+        },
+        "scenarioList": {
+          "name": "시나리오 찾기",
+          "summary": "배포된 시나리오를 인원, 시간, 단어로 찾아 바로 시작할 수 있습니다.",
+          "keywords": "찾기 목록 배포 공식 시나리오 플레이 처음 세션"
+        },
+        "schedule": {
+          "name": "다음 일정",
+          "summary": "후보 날짜를 내고 모두에게 ○△×로 답을 받아 다음에 플레이할 날을 정합니다. 캘린더나 Discord로도 보낼 수 있습니다.",
+          "way": "채팅 위의 점호·투표 안의 “다음 일정”",
+          "keywords": "일정 예정 조율 스케줄 캘린더 다음 언제"
+        },
+        "safety": {
+          "name": "안전 신호",
+          "summary": "계속하기 힘들 때 이름을 밝히지 않고 “멈추고 싶다”를 모두에게 전합니다. 시작 전에 내지 않을 소재도 정해 둘 수 있습니다.",
+          "way": "메뉴의 게임 리소스 안의 “안전 신호”",
+          "keywords": "안전 멈춤 중단 휴식 선 꺼리는 소재 X카드"
+        },
+        "campaign": {
+          "name": "캠페인 노트",
+          "summary": "이어지는 세션의 기록을 한 권에 모읍니다. 회차를 마감하면 방을 남기고 줄거리 초안을 만듭니다. 다음 회는 지난번의 끝에서 시작할 수 있습니다.",
+          "way": "메뉴의 저장 & 불러오기 안의 “캠페인 노트”",
+          "keywords": "캠페인 줄거리 지난회 기록 일지 성장 복선 시리즈"
+        },
+        "handout": {
+          "name": "핸드아웃",
+          "summary": "역할마다 모두가 읽는 앞면과 본인만 읽는 뒷면을 적어 나눠 줍니다. 말과 카드도 함께 줄 수 있습니다. 머더 미스터리에도 쓸 수 있습니다.",
+          "way": "메뉴의 게임 리소스 안의 “핸드아웃”",
+          "keywords": "핸드아웃 비밀 역할 배역 봉투 머더미스터리"
+        },
+        "stagePlan": {
+          "name": "진행표",
+          "summary": "테이블을 단계로 나누어 시간으로 진행합니다. 단계가 바뀌면 신, 낭독, 투표, 스위치가 저절로 시작됩니다. 밀담도 할 수 있습니다.",
+          "way": "메뉴의 게임 리소스 안의 “진행표”",
+          "keywords": "진행표 시간표 타이머 단계 페이즈 밀담 머더미스터리"
+        },
+        "playByPost": {
+          "name": "며칠에 걸쳐 놀기",
+          "summary": "차례에 마감을 정하고, 오랜만에 돌아왔을 때 자리를 비운 동안의 발언과 차례를 한 장으로 볼 수 있습니다. 지원하는 서버에서는 페이지를 닫아도 알림이 옵니다.",
+          "way": "\"방 설정\"의 \"전투\"에 있는 \"한 차례의 마감\"",
+          "keywords": "비동기 마감 기한 알림 푸시 부재 장기 며칠"
         }
       }
     },
@@ -16406,6 +17175,659 @@
         "unact": "행동 완료 해제"
       },
       "sideMoves": "{{name}}의 순서 바꾸기"
+    },
+    "bugReport": {
+      "title": "문제 신고",
+      "what": "무슨 일이 있었나요",
+      "whatHint": "예: 지형을 놓은 뒤 말을 잡을 수 없게 됨",
+      "how": "어떻게 하면 일어나나요",
+      "howHint": "예: 지형을 3개 쌓고 맨 위에 말을 놓음",
+      "sent": "함께 전하는 내용",
+      "again": "지금 상태로 다시 읽기",
+      "leftOut": "방과 참가자의 이름, 채팅, 이미지, 초대 링크, 비밀번호는 넣지 않습니다. 오류 문장에 이름이나 URL이 있으면 “●●”로 바꿉니다. 필요 없는 줄은 체크를 해제하세요.",
+      "facts": "환경",
+      "faults": "최근 경고와 오류",
+      "noFaults": "이 페이지를 연 뒤로 경고나 오류가 없습니다.",
+      "fact": {
+        "version": "Axe 버전",
+        "connection": "연결 방식",
+        "browser": "브라우저",
+        "screen": "화면과 그리기",
+        "language": "언어"
+      },
+      "transport": {
+        "skyway": "SkyWay",
+        "server": "방 서버"
+      },
+      "alone": "방에 들어가 있지 않음",
+      "seats": "{{count}}명",
+      "github": "GitHub에서 신고하기",
+      "elsewhere": "신고 페이지 열기(문구도 복사)",
+      "copy": "문구 복사",
+      "copied": "복사했습니다",
+      "faultsShort": "너무 길어서 오래된 오류 {{count}}건을 뺐습니다. 전부 전하려면 “문구 복사”를 사용하세요.",
+      "cut": "너무 길어서 작성한 글의 뒷부분을 줄였습니다. 전부 전하려면 “문구 복사”를 사용하세요.",
+      "neverSends": "Axe는 아무것도 보내지 않습니다. 열린 페이지에서 내용을 확인한 뒤 직접 보내세요."
+    },
+    "scenarioShare": {
+      "title": "시나리오",
+      "askTitle": "시나리오를 여시겠습니까",
+      "failedTitle": "시나리오를 열 수 없습니다",
+      "ask": "{{site}}에 있는 시나리오입니다.",
+      "askSized": "{{site}}에 있는 시나리오입니다. 크기는 {{size}}입니다.",
+      "nothingYet": "“내용 보기”를 누를 때까지 이 사이트에서 아무것도 불러오지 않습니다.",
+      "fetching": "불러오는 중({{received}})",
+      "unchanged": "테이블은 열기 전 그대로입니다.",
+      "forMaster": "GM용입니다. 플레이어로 참가할 분은 GM에게 초대 링크를 받으세요.",
+      "masterOnly": "이 방에서는 GM만 시작할 수 있습니다.",
+      "look": "내용 보기",
+      "start": "GM으로 시작",
+      "starting": "준비 중…",
+      "add": "지금 방에 추가",
+      "putBack": "이전 테이블로 되돌리기",
+      "putBackAsk": "시나리오를 치우고 열기 전 테이블로 되돌립니다. 시작한 뒤에 바꾼 것은 사라집니다.",
+      "steps": "시작하는 방법",
+      "step": {
+        "read": "시나리오 읽기",
+        "room": "방을 만들고 초대 링크 나누기",
+        "scenes": "장면을 골라 진행하기"
+      },
+      "fact": {
+        "players": "인원",
+        "time": "시간",
+        "system": "시스템",
+        "author": "작가",
+        "warnings": "주의",
+        "terms": "이용 조건"
+      },
+      "span": "{{min}}~{{max}}",
+      "people": "{{count}}명",
+      "hours": "{{count}}시간",
+      "minutes": "{{count}}분",
+      "problem": {
+        "blocked": "이 사이트는 다른 페이지에서 불러오는 것을 허용하지 않거나 연결되지 않습니다. 시나리오를 올린 사람에게 GitHub Pages 같은 곳에 올려 달라고 하세요.",
+        "gone": "시나리오 파일이 더 이상 여기에 없습니다. 링크를 나눠 준 사람에게 확인하세요.",
+        "refused": "시나리오가 있는 사이트가 파일을 돌려주지 않았습니다. 잠시 뒤에 다시 열어 주세요.",
+        "tooLarge": "시나리오가 너무 큽니다. 100MB까지 불러올 수 있습니다.",
+        "release": "GitHub Releases에 올린 파일은 브라우저에서 불러올 수 없습니다. 링크를 나눠 준 사람에게 GitHub Pages나 저장소 안에 올려 달라고 하세요.",
+        "unusable": "링크의 형식이 올바르지 않습니다. 링크가 중간에 잘리지 않았는지 확인하세요.",
+        "noScenario": "파일 안에 시나리오가 없습니다. 방을 저장한 zip이나 시나리오로 내보낸 zip이 필요합니다.",
+        "unread": "시나리오를 불러올 수 없습니다. 파일이 손상되었을 수 있습니다."
+      },
+      "stepShort": {
+        "read": "읽기",
+        "room": "방 만들기",
+        "scenes": "장면 내기"
+      },
+      "list": {
+        "title": "시나리오 찾기",
+        "words": "단어로 찾기",
+        "players": "인원",
+        "minutes": "플레이 시간",
+        "any": "지정 안 함",
+        "upTo": "{{count}}분까지",
+        "fetching": "목록을 불러오는 중…",
+        "failed": "목록을 불러올 수 없습니다",
+        "again": "다시 불러오기",
+        "none": "아직 시나리오가 없습니다",
+        "noFit": "맞는 시나리오가 없습니다",
+        "noFitHint": "인원이나 시간 조건을 빼 보세요.",
+        "open": "열기",
+        "where": "{{site}} · {{size}}",
+        "about": "GM이 시작하는 시나리오 목록입니다. “열기”를 누르면 그 시나리오가 있는 곳에서 불러옵니다."
+      },
+      "changed": "목록에 올렸을 때와 파일 내용이 다릅니다. 작가가 고쳤을 수도 있지만, 짐작 가는 것이 없으면 시작하지 마세요."
+    },
+    "schedule": {
+      "panel": "다음 일정",
+      "usualTitle": "다음 세션",
+      "title": "제목",
+      "time": "시작 시각",
+      "timeOf": "{{date}} 시작 시각",
+      "monthBefore": "이전 달",
+      "monthAfter": "다음 달",
+      "picked": "후보({{count}}/{{most}})",
+      "pickHint": "달력의 날짜를 누르면 후보에 들어갑니다.",
+      "takeOff": "{{date}} 후보에서 빼기",
+      "weekly": "마지막 후보와 같은 요일을 {{weeks}}주 연속으로 넣기",
+      "zone": "시각은 당신의 지역({{zone}}) 기준입니다.",
+      "noneYet": "아직 일정을 묻지 않았습니다.",
+      "ask": "후보를 내고 묻기",
+      "again": "새로 묻기",
+      "againAsk": "지금 후보와 모두의 답이 사라집니다. 새로 물을까요?",
+      "date": "후보",
+      "you": "나",
+      "count": "집계",
+      "suitsAll": "모두 올 수 있습니다",
+      "yourMark": "{{date}} 내 답: {{mark}}",
+      "mark": {
+        "yes": "올 수 있음",
+        "maybe": "아마 올 수 있음",
+        "no": "올 수 없음",
+        "none": "미응답"
+      },
+      "settle": "정하기",
+      "bestFirst": "○가 많은 순서로",
+      "restYes": "나머지를 모두 ○로",
+      "reopen": "다시 정하기",
+      "fromBefore": "전에 “{{name}}”(으)로 답했습니다.",
+      "goOn": "이어서 고치기",
+      "calendarFile": "캘린더에 넣기",
+      "google": "Google 캘린더에서 열기",
+      "discord": "Discord용 문구 복사",
+      "copied": "복사했습니다. 보는 사람의 지역 시각으로 표시됩니다",
+      "keptHint": "정한 날은 방과 함께 저장됩니다. 다음에 열 때도 연결 패널에 나옵니다.",
+      "today": "오늘입니다",
+      "inNights": "{{count}}일 남음",
+      "over": "지난 날입니다",
+      "asked": "“{{title}}” 후보 날짜가 나왔습니다. 메뉴의 “다음 일정”에서 답해 주세요",
+      "settledSaid": "“{{title}}”은(는) {{date}}(으)로 정했습니다",
+      "next": "다음 {{date}} · {{until}}"
+    },
+    "safety": {
+      "title": "안전 신호",
+      "mark": "신호",
+      "button": "안전 신호 보내기",
+      "give": {
+        "stop": "잠시 멈추고 싶어요",
+        "soften": "묘사를 약하게 해 주세요",
+        "rest": "쉬고 싶어요"
+      },
+      "said": {
+        "stop": "잠시 멈춥시다",
+        "soften": "묘사를 조금 약하게 합시다",
+        "rest": "쉬어 갑시다"
+      },
+      "saidHint": {
+        "stop": "신호가 있었습니다. 이유를 묻지 말고 지금 장면에서 벗어나 주세요.",
+        "soften": "신호가 있었습니다. 지금 장면을 가볍게 넘기거나 다음으로 진행해 주세요.",
+        "rest": "신호가 있었습니다. 적당한 곳에서 쉽시다."
+      },
+      "noName": "누가 눌렀는지는 누구의 화면에도 나오지 않습니다.",
+      "seeLines": "정해 둔 선 보기",
+      "resume": "다시 시작",
+      "wait": "30초가 지나야 다시 보낼 수 있습니다",
+      "use": "이 방에서 안전 신호 사용",
+      "useHint": "켜면 GM과 PL의 화면 끝에 “신호” 버튼이 나옵니다. GM이 정합니다.",
+      "lines": "시작 전에 정하는 선",
+      "linesHint": "꺼리는 소재를 이름 없이 적어 둘 수 있습니다. GM과 PL 누구나 쓸 수 있고 모두가 읽을 수 있습니다.",
+      "treatmentLabel": "다루는 방법",
+      "treatment": {
+        "avoid": "내지 않기",
+        "veil": "흐리게 묘사하기"
+      },
+      "wordsLabel": "소재",
+      "wordsHint": "예: 벌레 떼",
+      "add": "추가",
+      "none": "아직 없습니다",
+      "takeOff": "“{{words}}” 지우기",
+      "limits": "완전히 숨길 수 없는 것",
+      "limitsHint": "누른 사람의 이름은 화면에도 채팅에도 기록에도 남지 않습니다. 다만 통신 내용을 조사할 수 있는 사람은 알 수 있습니다. 두 사람뿐인 테이블에서는 누가 눌렀는지 알게 됩니다.",
+      "askToRead": "모두에게 읽어 달라고 하기",
+      "asked": "시작 전에 정한 선을 읽어 주세요",
+      "askedRead": "보기",
+      "askedAll": "모두에게 선을 읽어 달라고 알렸습니다",
+      "unaware": "{{names}}의 화면에는 버튼도 신호도 나오지 않습니다. 이전 버전의 Axe로 들어와 있기 때문입니다.",
+      "limitsHintServer": "누른 사람의 이름은 화면에도 채팅에도 기록에도 남지 않으며, 다른 참가자의 기기에도 전달되지 않습니다. 두 사람뿐인 테이블에서는 누가 눌렀는지 알게 됩니다."
+    },
+    "campaign": {
+      "title": "캠페인 노트",
+      "unusable": "이 브라우저는 사이트의 데이터를 남기지 않는 설정이라 노트를 사용할 수 없습니다.",
+      "toList": "노트 목록으로 돌아가기",
+      "name": "캠페인 이름",
+      "nameHint": "예: 안개의 항구",
+      "create": "노트 만들기",
+      "none": "이어지는 세션의 기록을 한 권에 모읍니다. 이름을 붙여 만들면 회차별 줄거리와 마감했을 때의 방을 남길 수 있습니다.",
+      "played": "{{count}}회",
+      "remove": "“{{name}}” 삭제",
+      "removeConfirm": "“{{name}}”을(를) 모든 회차와 방까지 함께 삭제합니다. 되돌릴 수 없습니다.",
+      "keptHere": "노트는 이 브라우저 안에만 있습니다. 방에도 다른 사람에게도 보내지 않습니다.",
+      "now": "이번 회(제{{number}}회)",
+      "jot": "이번 회의 개인 메모",
+      "jotHint": "개인 메모(다른 사람에게 전달되지 않습니다)",
+      "closeSession": "이번 회 마감하기",
+      "part": {
+        "sessions": "지난 회차",
+        "notes": "인물과 복선"
+      },
+      "noSessions": "아직 마감한 회차가 없습니다.",
+      "handRound": "배포용 zip 만들기",
+      "writeOut": "노트 전체 내보내기",
+      "handRoundHint": "배포용 zip에는 줄거리, 참가자, 인물과 복선만 들어갑니다. 개인 메모, “나만 보기”를 붙인 것, 방, 시트의 수치는 들어가지 않습니다.",
+      "readIn": "zip에서 불러오기",
+      "read": "“{{name}}”을(를) 노트에 추가했습니다",
+      "notRead": "캠페인 노트의 zip이 아니거나 저장하지 못했습니다",
+      "closed": "이번 회를 마감했습니다",
+      "sessionTitle": "제목",
+      "sessionTitleHint": "예: 등대 아래에서",
+      "day": "플레이한 날",
+      "members": "참가자",
+      "memberJoin": ", ",
+      "recapLabel": "줄거리",
+      "recapHint": "이번 회에 일어난 일을 적습니다",
+      "reading": "기록을 읽는 중…",
+      "drafted": "기록으로 초안을 만들었습니다. GM이나 일부에게만 보인 것은 들어 있지 않습니다. 고쳐 써 주세요.",
+      "notRecorded": "이번 회의 기록(리플레이)이 없어 초안이 없습니다.",
+      "withRoom": "지금의 방도 남기기(다음 회를 “이어서 시작”으로 열 수 있습니다)",
+      "keep": "노트에 적기",
+      "keeping": "적는 중…",
+      "problem": {
+        "noSpace": "이 브라우저의 남은 공간이 부족해 마감하지 못했습니다. 이전 회차의 방을 삭제하거나 “지금의 방도 남기기”를 해제해 주세요.",
+        "unusable": "이 브라우저에 쓸 수 없어 마감하지 못했습니다.",
+        "replay": "리플레이가 테이블에 나와 있는 동안에는 마감할 수 없습니다."
+      },
+      "recap": {
+        "elapsed": "플레이 시간: {{hours}}시간 {{minutes}}분",
+        "elapsedMinutes": "플레이 시간: {{minutes}}분",
+        "fought": "전투는 {{rounds}}라운드까지 이어졌다.",
+        "opened": "■ 시작",
+        "closed": "■ 마지막",
+        "line": "{{name}} “{{text}}”"
+      },
+      "number": "제{{number}}회",
+      "noRecap": "아직 줄거리가 없습니다.",
+      "memo": "개인 메모",
+      "growth": "지난 회에서 바뀐 수치",
+      "more": "외 {{count}}건",
+      "goOn": "이어서 시작",
+      "wentOn": "제{{number}}회를 지난 회의 끝에서 시작합니다",
+      "tell": "줄거리를 채팅에 올리기",
+      "lastTime": "지난 줄거리",
+      "notTold": "지금 열린 탭에서는 발언할 수 없습니다",
+      "writeAgain": "고쳐 쓰기",
+      "written": "다 썼습니다",
+      "letGo": "방만 삭제",
+      "letGoConfirm": "제{{number}}회의 방을 삭제해 공간을 만듭니다. 줄거리는 남지만 이 회차에서 이어서 시작할 수 없게 됩니다.",
+      "removeSession": "이 회차 삭제",
+      "removeSessionConfirm": "제{{number}}회를 방까지 함께 삭제합니다. 되돌릴 수 없습니다.",
+      "noteKind": {
+        "person": "인물",
+        "thread": "복선"
+      },
+      "noteHint": {
+        "person": "예: 등대지기 요한",
+        "thread": "예: 찢어진 일지의 페이지"
+      },
+      "addNote": "추가",
+      "noteState": "“{{name}}”의 상태",
+      "state": {
+        "person": {
+          "open": "등장 중",
+          "settled": "역할을 마침",
+          "gone": "퇴장"
+        },
+        "thread": {
+          "open": "아직 남음",
+          "settled": "회수함",
+          "gone": "쓰지 않음"
+        }
+      },
+      "takeOut": "“{{name}}” 삭제",
+      "word": "“{{name}}”의 한마디",
+      "wordHint": "한마디",
+      "secret": "나만 보기(배포용에 넣지 않음)",
+      "menu": "캠페인 노트에 추가",
+      "noted": "“{{name}}”을(를) “{{book}}”에 추가했습니다",
+      "notNoted": "노트에 추가하지 못했습니다",
+      "goOnConfirm": "제{{number}}회를 마감했을 때의 방을 엽니다. 지금의 테이블은 이 방으로 바뀝니다.",
+      "tookOut": "“{{name}}”을(를) 삭제했습니다"
+    },
+    "handout": {
+      "title": "핸드아웃",
+      "add": "역할 추가",
+      "newName": "역할 {{number}}",
+      "draw": "제비뽑기로 정하기",
+      "drew": "제비뽑기로 {{count}}명에게 역할을 배정했습니다",
+      "drewNone": "배정할 사람이나 역할이 없습니다",
+      "letChoose": "본인이 고르게 하기",
+      "stopChoosing": "고르기 마감",
+      "dealAll": "한꺼번에 나눠 주기({{count}})",
+      "unaware": "{{names}}은(는) 이전 버전의 Axe로 들어와 있어 나눠 줘도 도착하지 않습니다.",
+      "none": "역할을 추가하고 앞면과 뒷면을 적습니다. 사람에게 배정하고 “나눠 주기”를 누르면 그 사람의 화면에만 뒷면이 도착합니다.",
+      "whoReads": "앞면은 모두가 읽을 수 있습니다. 뒷면은 GM과 받은 본인만 읽을 수 있습니다.",
+      "seat": "“{{name}}”을(를) 받을 사람",
+      "nobody": "배정 없음",
+      "planned": "배정 없음(예정: {{name}})",
+      "plannedSeat": "{{name}}(예정된 사람과 같은 이름)",
+      "gone": "{{name}}(퇴실 중)",
+      "goneHint": "{{name}}은(는) 방에 없습니다. 다시 들어왔다면 한 번 더 배정하고 나눠 주세요.",
+      "deal": "나눠 주기",
+      "dealAgain": "다시 나눠 주기",
+      "name": "역할 이름",
+      "front": "앞면(모두가 읽을 수 있음)",
+      "back": "뒷면(본인과 GM만 읽을 수 있음)",
+      "picture": "이미지 고르기",
+      "pictureHint": "이미지는 방의 이미지 목록에 올라가므로 다른 사람도 찾을 수 있습니다.",
+      "things": "함께 줄 말과 카드",
+      "addChosen": "선택한 것 추가({{count}})",
+      "thingsHint": "테이블에서 말이나 카드를 선택한 뒤 누릅니다. 나눠 주면 말은 그 사람의 것이 되고 카드는 손패로 들어갑니다.",
+      "takeOut": "“{{name}}” 빼기",
+      "tell": "뒷면을 모두에게 공개",
+      "untell": "뒷면 공개 취소",
+      "tellConfirm": "“{{name}}”의 뒷면을 모두가 읽을 수 있게 합니다.",
+      "remove": "이 역할 삭제",
+      "removeConfirm": "“{{name}}”을(를) 삭제합니다. 받은 사람의 화면에서도 사라집니다.",
+      "mine": "내 핸드아웃",
+      "mineNone": "아직 도착하지 않았습니다. 도착하면 화면에 봉투가 나옵니다.",
+      "others": "다른 역할",
+      "choose": "이 역할로 하기",
+      "chose": "“{{name}}”을(를) 골랐습니다. GM의 화면에서 정해지면 배정됩니다.",
+      "backMine": "나만의 뒷면",
+      "backTold": "공개된 뒷면",
+      "awaited": "뒷면의 본문이 아직 도착하지 않았습니다. GM이 방에 있으면 도착합니다.",
+      "arrived": "핸드아웃이 도착했습니다",
+      "arrivedHint": "“{{name}}”의 핸드아웃이 도착했습니다.",
+      "open": "봉인 뜯기",
+      "openHint": "누르면 열립니다. 다른 사람의 화면에는 나오지 않습니다.",
+      "readAgain": "나중에 메뉴의 “핸드아웃”에서 다시 읽을 수 있습니다."
+    },
+    "stagePlan": {
+      "title": "진행표",
+      "none": "단계로 나누어 시간으로 진행하는 테이블에 사용합니다. 단계를 늘어놓고 시작하면 이름과 남은 시간이 모두의 화면에 나옵니다.",
+      "noneYet": "아직 진행표가 없습니다.",
+      "fromModel": "틀에서 만들기",
+      "model": {
+        "murderMystery": "머더 미스터리",
+        "secretHandouts": "비밀 핸드아웃",
+        "rivals": "대립형"
+      },
+      "step": {
+        "read": "읽기",
+        "introduce": "자기소개",
+        "search1": "조사 1",
+        "talk1": "밀담 1",
+        "search2": "조사 2",
+        "talk2": "밀담 2",
+        "discuss": "토론",
+        "vote": "투표",
+        "solution": "해결편",
+        "explore": "탐색",
+        "climax": "클라이맥스",
+        "epilogue": "후일담",
+        "camp": "작전 회의",
+        "move": "행동",
+        "clash": "대결"
+      },
+      "whoDidIt": "범인은 누구?",
+      "add": "단계 추가",
+      "newName": "단계 {{number}}",
+      "clear": "모두 삭제",
+      "clearConfirm": "진행표의 단계를 모두 삭제합니다.",
+      "start": "처음부터 시작",
+      "stop": "진행 끝내기",
+      "whole": "합계 {{minutes}}분",
+      "name": "단계 이름",
+      "minutes": "분",
+      "minutesOf": "“{{name}}”의 분(0이면 제한 없음)",
+      "begin": "여기부터",
+      "again": "다시 한번",
+      "more": "“{{name}}”의 자세한 설정",
+      "asItBegins": "시작할 때 하는 일",
+      "whileItLasts": "이어지는 동안",
+      "does": {
+        "scene": "신 반영",
+        "text": "시나리오 텍스트 내보내기",
+        "press": "스위치 작동",
+        "vote": "투표 시작"
+      },
+      "nothing": "아무것도 하지 않음",
+      "gone": "찾을 수 없음({{name}})",
+      "pressHint": "효과음, 카드 나누기, 문 열기 등은 스위치에 넣어 두면 여기서 움직일 수 있습니다.",
+      "voteTitle": "투표 제목",
+      "voteChoices": "선택지(한 줄에 하나, 비우면 “예·아니요”)",
+      "voteSecret": "끝날 때까지 답 숨기기",
+      "talks": "PL이 밀담할 수 있음",
+      "rings": "시간이 되면 소리 내기",
+      "earlier": "앞으로",
+      "later": "뒤로",
+      "remove": "이 단계 삭제",
+      "tellsTalks": "누가 누구와 밀담하는지 시스템 발언으로 알리기",
+      "whoSees": "단계의 이름과 시간은 PL에게도 보입니다. 시작할 때 하는 일은 GM의 화면에만 나옵니다.",
+      "mayTalk": "밀담 가능",
+      "paused": "정지 중",
+      "pause": "시계 멈추기",
+      "goOnRunning": "시계 움직이기",
+      "longer": "+1분",
+      "next": "다음: {{name}}",
+      "finish": "진행 끝내기",
+      "talk": "밀담하기",
+      "talkBegin": "이 사람들과 이야기",
+      "talkEnd": "밀담 끝내기",
+      "busy": "밀담 중",
+      "nobody": "이야기할 사람이 없습니다",
+      "talkTab": "밀담: {{names}}",
+      "talkBegan": "{{names}}이(가) 밀담을 시작했습니다",
+      "missing": "찾지 못해 건너뛰었습니다: {{names}}",
+      "join": ", ",
+      "noVoters": "답할 PL이 없어 투표를 시작하지 않았습니다"
+    },
+    "watch": {
+      "ask": "리플레이를 볼까요?",
+      "askHint": "{{site}}에서 불러옵니다. 누를 때까지 어디에도 연결하지 않습니다.",
+      "show": "보기",
+      "fetching": "불러오는 중… {{size}}MB",
+      "failed": "리플레이를 열지 못했습니다",
+      "play": "재생",
+      "pause": "멈추기",
+      "time": "재생 위치",
+      "speed": "속도",
+      "marks": "표시",
+      "sound": "소리 켜기",
+      "full": "전체 화면",
+      "style": {
+        "novel": "노벨",
+        "tabletop": "테이블"
+      },
+      "problem": {
+        "blocked": "{{site}}이(가) 다른 사이트에서의 읽기를 허용하지 않거나 연결되지 않습니다.",
+        "gone": "{{site}}에 이 파일이 더 이상 없습니다.",
+        "refused": "{{site}}이(가) 이 파일을 넘겨주지 않았습니다.",
+        "tooLarge": "파일이 너무 큽니다.",
+        "none": "이 파일은 보여 주기용 리플레이가 아닙니다.",
+        "newer": "새 버전의 Axe로 만든 리플레이입니다. 이 페이지를 다시 불러와 주세요.",
+        "unusable": "링크가 올바르지 않습니다.",
+        "release": "GitHub 릴리스에 올린 파일은 브라우저에서 읽을 수 없습니다. 만든 사람에게 GitHub Pages 등에 다시 올려 달라고 해 주세요.",
+        "broken": "파일이 중간에 끊겼거나 손상되었습니다."
+      }
+    },
+    "yoki": {
+      "title": "Yoki 세션으로 방 준비하기",
+      "done": "방 준비가 끝났습니다",
+      "failed": "Yoki 세션을 받지 못했습니다",
+      "waiting": "Yoki의 응답을 기다리고 있습니다…",
+      "from": "{{site}}의 \"{{title}}\"입니다.",
+      "room": "방 이름",
+      "date": "일정",
+      "noDate": "날짜와 시간이 아직 정해지지 않았습니다",
+      "handouts": "핸드아웃",
+      "handoutCount": "{{count}}장(비밀 있음 {{secrets}}장)",
+      "none": "없음",
+      "pieces": "말",
+      "pieceCount": "캐릭터 시트 {{count}}장",
+      "noSheet": "아직 제출되지 않았습니다",
+      "byHand": "{{site}}(URL로는 읽을 수 없습니다)",
+      "anew": "새 방에 준비하기",
+      "onto": "이전 방의 저장 파일을 열고 부족한 것 추가하기",
+      "unreadRoom": "이 파일은 방 저장 파일로 읽을 수 없었습니다.",
+      "asks": "\"준비하기\"를 누르면 시트를 읽기 위해 {{sites}}에 연결합니다. 그전에는 어디에도 연결하지 않습니다.",
+      "asksNobody": "\"준비하기\"를 누를 때까지 아무것도 만들지 않습니다.",
+      "and": ", ",
+      "prepare": "준비하기",
+      "preparing": "준비하고 있습니다…",
+      "laid": "핸드아웃 {{roles}}장을 작성했습니다.",
+      "next": "핸드아웃은 모두 들어온 뒤 GM이 나눠 줍니다. Yoki에서의 배정은 \"예정\"으로 적혀 있습니다. 말은 나눠 줄 때 그 사람의 것이 됩니다.",
+      "again": "다시 읽기",
+      "openRoom": "방 만들기",
+      "seeHandouts": "핸드아웃 보기",
+      "came": {
+        "made": "{{member}} 님의 말을 만들었습니다",
+        "kept": "{{member}} 님의 말은 전부터 있습니다",
+        "unsupported": "{{member}} 님의 시트는 URL로 읽을 수 없습니다. 시트 사이트에서 말을 내보내 테이블에 놓아 주세요",
+        "fetch-failed": "{{member}} 님의 시트에 연결하지 못했습니다",
+        "unrecognized": "{{member}} 님의 시트는 읽을 수 있는 형식이 아니었습니다",
+        "failed": "{{member}} 님의 말을 만들지 못했습니다"
+      },
+      "problem": {
+        "closed": "Yoki 페이지가 닫혀 있습니다. Yoki에서 다시 열어 주세요.",
+        "silent": "Yoki에서 응답이 없었습니다. Yoki에서 다시 열어 주세요.",
+        "unusable": "링크가 올바르지 않습니다. Yoki에서 다시 열어 주세요.",
+        "newer": "새 버전의 Yoki에서 온 세션입니다. 이 페이지를 새로고침해도 열리지 않으면 Axe의 업데이트를 기다려 주세요.",
+        "unread": "세션 내용을 읽지 못했습니다. Yoki에서 다시 열어 주세요."
+      },
+      "datedThere": "\"{{title}}\"의 일정은 Yoki에서 정합니다.",
+      "settleThere": "Yoki에서 정하기",
+      "logThere": "올린 URL은 Yoki 세션의 기록에도 붙일 수 있습니다.",
+      "openThere": "Yoki 세션 열기"
+    },
+    "installApp": {
+      "title": "앱으로 설치",
+      "why": "홈 화면에서 바로 열 수 있습니다. 주소창이 사라져 테이블이 넓게 보입니다.",
+      "step": {
+        "share": "Safari의 공유를 누릅니다",
+        "add": "\"홈 화면에 추가\"를 선택합니다",
+        "open": "홈 화면의 Axe를 눌러 엽니다"
+      },
+      "kept": "홈 화면의 Axe는 Safari와 별도로 설정과 자동 저장을 보관합니다."
+    },
+    "handheld": {
+      "connect": "스마트폰 연결",
+      "joining": "\"{{room}}\"에 들어가고 있습니다…",
+      "asking": "\"{{room}}\"에 들어왔습니다. 연결할 화면을 기다리고 있습니다…",
+      "again": "다시 연결",
+      "inTouch": "연결됨",
+      "outOfTouch": "다시 연결하는 중",
+      "pages": "손안의 화면",
+      "page": {
+        "pieces": "말",
+        "hand": "패",
+        "palette": "팔레트",
+        "notes": "핸드아웃"
+      },
+      "away": {
+        "used": "이 QR 코드는 다른 스마트폰이 이미 읽었습니다. 큰 화면에서 새 QR 코드를 받아 주세요.",
+        "unknown": "이 QR 코드는 더 이상 쓸 수 없습니다. 큰 화면에서 새 QR 코드를 받아 주세요.",
+        "letGo": "큰 화면에서 연결을 끊었습니다.",
+        "noRoom": "방을 찾지 못했습니다. 방이 열려 있는지 확인해 주세요.",
+        "unreadable": "QR 코드를 제대로 읽지 못했습니다. 다시 읽어 주세요."
+      },
+      "step": "한 번에 바꿀 수",
+      "by": "{{count}}씩",
+      "less": "{{name}} 줄이기",
+      "more": "{{name}} 늘리기",
+      "noNumbers": "바꿀 수 있는 수치가 없습니다.",
+      "states": "상태",
+      "rounds": "{{count}}R 남음",
+      "noPiece": "아직 당신의 말이 없습니다. 말의 주인이 당신이 되면 여기에 나옵니다.",
+      "noCards": "패가 없습니다.",
+      "playUp": "앞면으로 내기",
+      "playDown": "뒷면으로 내기",
+      "backToHand": "패로 돌아가기",
+      "noLines": "아직 발언이 없습니다.",
+      "noPalette": "{{name}}의 채팅 팔레트가 비어 있습니다.",
+      "noNotes": "받은 핸드아웃과 읽을 수 있는 공유 메모가 없습니다.",
+      "untitled": "제목 없는 메모",
+      "ownTab": "내 스마트폰",
+      "dealTab": "PL에게 자리 나눠 주기",
+      "what": "스마트폰을 패, HP 증감, 팔레트, 핸드아웃만 있는 손안의 화면으로 씁니다. 참가자 수는 늘지 않습니다. 연결된 동안 패와 핸드아웃의 내용은 이 화면에 나오지 않습니다.",
+      "show": "QR 코드 표시",
+      "readOwn": "스마트폰 카메라로 읽어 주세요. {{minutes}}분 동안 한 대만 연결할 수 있습니다.",
+      "readDealt": "{{name}} 님의 스마트폰 카메라로 읽게 해 주세요. {{minutes}}분 동안 한 대만 들어올 수 있습니다.",
+      "code": "스마트폰 연결용 QR 코드",
+      "copy": "링크 복사",
+      "copied": "링크를 복사했습니다",
+      "notCopied": "복사하지 못했습니다",
+      "ownIn": "스마트폰이 연결되어 있습니다",
+      "dealtIn": "{{name}} 님이 들어왔습니다",
+      "putDown": "스마트폰 연결 끊기",
+      "dealWhat": "컴퓨터가 없는 사람에게 스마트폰만으로 앉는 자리를 줍니다. 한 화면을 모두 함께 볼 때 씁니다.",
+      "dealName": "이름",
+      "dealPieces": "건네줄 말",
+      "here": "들어와 있음",
+      "gone": "자리 비움",
+      "unread": "아직 읽지 않음",
+      "needsRoom": "방에 들어가면 쓸 수 있습니다. 혼자 놀 때도 먼저 방을 만들어 주세요.",
+      "notHere": "이 방의 서버는 아직 스마트폰 화면을 지원하지 않습니다.",
+      "inHand": "손안의 스마트폰에서 보고 있습니다",
+      "showHere": "이 화면에서 보기",
+      "hideHere": "이 화면에서는 가리기",
+      "mark": "스마트폰",
+      "new": "새로 도착했습니다",
+      "aroundHint": "스마트폰을 한 사람이 한 대씩 들면 패와 핸드아웃을 손안에서만 볼 수 있습니다."
+    },
+    "awayDigest": {
+      "title": "자리를 비운 동안",
+      "since": "{{when}} 이후에 있었던 일입니다.",
+      "lines": "발언",
+      "rolls": "주사위",
+      "whispers": "나에게 온 귓속말",
+      "count": "{{count}}건",
+      "turn": "차례",
+      "read": "마지막으로 본 곳부터 읽기"
+    },
+    "turnDue": {
+      "left": "{{time}} 남음",
+      "over": "{{time}} 초과",
+      "minutes": "{{count}}분",
+      "hours": "{{count}}시간",
+      "days": "{{count}}일",
+      "late": "{{name}}의 차례가 마감을 넘겼습니다.",
+      "setting": "한 차례의 마감",
+      "none": "없음",
+      "hint": "마감이 지나도 저절로 넘어가지 않습니다. 남은 시간의 색이 바뀌고 GM에게 알립니다."
+    },
+    "push": {
+      "on": "페이지를 닫은 동안에도 이 방의 알림 받기",
+      "hint": "내 차례, 귓속말, 이름 부르기, 투표만 알립니다. 종류는 위에서 고른 것과 같습니다.",
+      "unsupported": "이 브라우저에서는 페이지를 닫은 동안의 알림을 쓸 수 없습니다. iPhone과 iPad에서는 홈 화면에 추가한 Axe에서 쓸 수 있습니다.",
+      "denied": "브라우저 설정에서 알림이 거부되어 있습니다. 사이트 설정에서 허용해 주세요.",
+      "quiet": "알림을 멈추는 시간",
+      "from": "멈추기 시작하는 시각",
+      "to": "멈춤이 끝나는 시각",
+      "hour": "{{count}}시",
+      "words": "발언 내용도 알림에 표시",
+      "wordsHint": "잠긴 화면에도 표시됩니다.",
+      "told": {
+        "turn": "당신의 차례입니다 ({by})",
+        "whisper": "{by}의 귓속말이 왔습니다",
+        "called": "{by}이(가) 이름을 불렀습니다",
+        "asked": "투표나 점호가 시작되었습니다 ({by})",
+        "late": "{by}의 차례가 마감을 넘겼습니다",
+        "more": "그 밖에 {count}건",
+        "stop": "이 방의 알림 끄기"
+      }
+    },
+    "keptRoom": {
+      "make": "여러 날에 걸쳐 쓰는 방으로 만들기 ({{days}}일 보관)",
+      "hint": "며칠에 걸쳐 각자 편한 시간에 노는 방입니다. 마지막 사람이 나간 뒤 {{days}}일 동안 남고, 누군가 들어올 때마다 다시 셉니다.",
+      "is": "마지막 사람이 나간 뒤 {{days}}일 동안 남는 방입니다.",
+      "notices": "알림 설정",
+      "full": "오래 보관하는 방의 수가 한도에 이르렀습니다. 보통 방은 만들 수 있습니다."
+    },
+    "voice": {
+      "connecting": "음성: 연결 대기",
+      "open": "음성: 연결됨",
+      "closed": "음성: 연결 안 됨",
+      "replaced": "음성: 다른 페이지로 전환됨"
+    },
+    "automation": {
+      "active": "AI 조작: 활성",
+      "inactive": "AI 조작: 중지",
+      "stop": "중지",
+      "enable": "활성화",
+      "sessionHint": "허용은 현재 세션에만 적용됩니다. 새로고침, 연결 또는 역할 변경 시 초기화됩니다.",
+      "scope": {
+        "read_visible": "보이는 정보 읽기",
+        "move_piece": "말 이동",
+        "send_chat": "채팅 보내기",
+        "edit_resource": "발언 캐릭터의 리소스 증감 (예: :HP-5)",
+        "use_palette": "채팅 팔레트 사용(참조·대상·리소스 조작 포함)",
+        "edit_buff": "버프·디버프 조작",
+        "create_piece": "말 생성·공개 범위 변경·정리",
+        "prepare_room": "방 준비 (탁 생성·전환, 채팅 탭·공유 메모 작성) GM만"
+      },
+      "ownedOnly": "자신이 소유한 말만 AI가 조작할 수 있도록 제한",
+      "roomHint": "방 전체에 적용되는 설정이며 GM만 변경할 수 있습니다. 끄면 GM의 AI가 소유자와 관계없이 숨겨진 말을 포함한 모든 말과 메모를 편집할 수 있습니다.",
+      "audit": "최근 조작 기록 (최대 100개)"
     }
   },
   "app": {
@@ -16414,7 +17836,6 @@
       "pieces": "말과 그림을 불러오는 중…"
     },
     "fab": {
-      "manual": "매뉴얼",
       "menuOpen": "메뉴 열기",
       "menuHint": "메뉴 열기 (우클릭으로 편집·초기화)",
       "menuClose": "메뉴 닫기",
@@ -16435,6 +17856,7 @@
       "media": "미디어",
       "clock": "시계",
       "gameClock": "게임 내 시간",
+      "progressClocks": "진행도 시계",
       "compass": "나침반",
       "turnBar": "행동 순서 바",
       "connectionQuality": "통신 품질",
@@ -16465,6 +17887,7 @@
       "startRoomKeep": "이 방을 시작 방으로 하기",
       "startRoomForget": "시작 방을 원래대로 되돌리기",
       "roomSnapshot": "자동 저장 / 복원",
+      "scenarioPack": "시나리오 부품 (내보내기·추가)",
       "createObject": "말 만들기",
       "replay": "리플레이",
       "recording": "녹화",
@@ -16486,12 +17909,6 @@
       "switchMarksHidden": "스위치 마크: 숨김 (클릭하면 표시)",
       "faintConcealedShown": "숨긴 것을 흐리게 보기: 표시 중 (클릭하면 숨김)",
       "faintConcealedHidden": "숨긴 것을 흐리게 보기: 숨김 (클릭하면 표시)",
-      "viewFlat": "2D 표시(클릭하면 자동)",
-      "viewPerspective": "3D 표시(클릭하면 아이소메트릭)",
-      "viewIsometric": "아이소메트릭 표시(클릭하면 2D)",
-      "viewAutoFlat": "시점: 자동 (2D)",
-      "viewAutoPerspective": "시점: 자동 (3D)",
-      "tabletopDisplay": "탁상 디스플레이",
       "skin": "스킨",
       "display": "표시",
       "widgets": "위젯",
@@ -16524,7 +17941,42 @@
       "sheetPin": "열어 두기",
       "sheetUnpin": "누르면 닫히게 하기",
       "buttonGuide": "모든 버튼 이름 표시 (? 키)",
-      "soundSettings": "소리 설정"
+      "soundSettings": "소리 설정",
+      "toolsMore": "들어가지 않은 도구",
+      "overPieces": "말 표시",
+      "toolShort": {
+        "battleCutIn": "전투 컷인",
+        "buffIconSize": "버프 크기",
+        "buffManager": "버프 관리",
+        "dungeonGenerator": "맵 생성",
+        "firstPerson": "1인칭",
+        "firstPersonShare": "모두의 시점",
+        "groundBrush": "지면 브러시",
+        "importCharacter": "캐릭터 가져오기",
+        "jukebox": "주크박스",
+        "mapEditor": "맵 에디터",
+        "nameLabels": "이름",
+        "objectList": "오브젝트",
+        "ownedCharacters": "내 캐릭터",
+        "persona": "PL 시야",
+        "rangeShortcut": "범위",
+        "releaseOwnership": "소유 해제",
+        "resourceBars": "리소스",
+        "scenarioText": "시나리오",
+        "speechBubbles": "말풍선",
+        "targetList": "타깃",
+        "visualNovel": "노벨 모드"
+      },
+      "sceneSwitch": "장면 전환",
+      "seatView": "화면 보기 방식",
+      "seatViewPerspective": "3D로 보기",
+      "seatViewFlat": "2D로 보기",
+      "seatViewTabletop": "탁상 디스플레이로 하기",
+      "seatViewIsometric": "아이소메트릭으로 보기",
+      "seatViewFollow": "추천대로 보기",
+      "seatViewWidget": "보기 방식 전환",
+      "installApp": "앱으로 설치",
+      "manual": "매뉴얼"
     },
     "restoreWhileReplayBoard": "기록의 판면을 비추는 동안에는 이전 테이블을 복원할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 복원해 주세요",
     "saveWhileReplayBoard": "기록의 판면을 비추는 동안에는 방을 저장할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 저장해 주세요(수록 중에는 끼워 넣거나 파기한 뒤에)",
@@ -16690,14 +18142,6 @@
     },
     "panel": {
       "menuTitle": "메뉴",
-      "dock": "화면 가장자리에 고정",
-      "dockLeft": "왼쪽에 도킹",
-      "dockRight": "오른쪽에 도킹",
-      "undock": "도킹 해제",
-      "dockWidth": "도크 너비 조절",
-      "dockSplit": "패널 높이 조절",
-      "dockCollapse": "도크 접기",
-      "dockExpand": "도크 펼치기",
       "rotate90": "시계 방향으로 90도 회전",
       "minimize": "최소화",
       "restore": "원래 크기로",
@@ -16706,6 +18150,9 @@
       "transparency": "투명도",
       "ghost": "투명 모드",
       "tabClose": "이 패널 닫기",
+      "undock": "도킹 해제",
+      "dockLeft": "왼쪽에 도킹",
+      "dockRight": "오른쪽에 도킹",
       "dockTop": "위에 도킹",
       "dockBottom": "아래에 도킹",
       "dockColumnWidth": "도킹한 열의 너비",
@@ -16720,7 +18167,12 @@
       "dockToolUnfold": "{{name}} 펼치기",
       "dockToolMenu": "{{name}} 메뉴",
       "dockToolClose": "{{name}} 닫기",
-      "hideTool": "숨기기"
+      "hideTool": "숨기기",
+      "dock": "화면 가장자리에 고정",
+      "dockWidth": "도크 너비 조절",
+      "dockSplit": "패널 높이 조절",
+      "dockCollapse": "도크 접기",
+      "dockExpand": "도크 펼치기"
     },
     "iconPicker": {
       "open": "{{name}} (클릭하여 아이콘 선택)",
@@ -16735,7 +18187,12 @@
       "open": "{{name}} (클릭하여 입화 선택)",
       "previous": "이전 입화",
       "next": "다음 입화",
-      "unnamed": "입화 {{index}}"
+      "unnamed": "입화 {{index}}",
+      "all": "전체",
+      "arrange": "정리",
+      "emptyFolder": "이 폴더에 스탠딩이 없습니다",
+      "drawOut": "드래그하여 크기 조절 (더블클릭하면 원래대로)",
+      "folder": "스탠딩 폴더"
     },
     "stamp": {
       "families": {
@@ -17519,6 +18976,10 @@
         "count": "{{shown}}개 중 {{ticked}}개 선택 중",
         "elsewhere": "다른 태그에 {{count}}개"
       }
+    },
+    "portraitSize": {
+      "all": "전체",
+      "reset": "100%로 되돌리기"
     }
   }
 }

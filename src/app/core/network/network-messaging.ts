@@ -109,6 +109,12 @@ export const FIRST_SYNC_SETTLED = 'FIRST_SYNC_SETTLED';
 export const LOBBY_ADRIFT = 'LOBBY_ADRIFT';
 
 /**
+ * The event a seat tells itself as a peer says that it keeps no link with this seat, with the peer it is as
+ * its data: `{ peerId }`.
+ */
+export const LINK_REFUSED = 'LINK_REFUSED';
+
+/**
  * The event a seat tells itself as the room server tells of the room's transcription, with the
  * `TranscriptionNews` as its data: the room server's word on it, and whether its admin took it away.
  */
@@ -127,7 +133,8 @@ export const VOICE_CHANGED = 'VOICE_CHANGED';
  * UPDATE_AUDIO_RESOURE or UPDATE_MODEL_RESOURE would hand in bytes under a picture's, sound's or
  * model's name that no transfer brought; its VN_MODE would turn this screen to novel mode; its
  * FIRST_SYNC_SETTLED would pass for this device's own objects having synced; its LOBBY_ADRIFT would
- * say this seat is out of the lobby when it is not; its SEAT_IDLE would show this seat as let out of its room;
+ * say this seat is out of the lobby when it is not; its LINK_REFUSED would speak for the other peers of the
+ * room, and have this seat leave it; its SEAT_IDLE would show this seat as let out of its room;
  * its TRANSCRIPTION_CHANGED would tell of a transcription the room server never turned on or off; its
  * VOICE_CHANGED would take this seat out of a call the room server never stopped.
  */
@@ -139,6 +146,7 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   'PEER_RECONNECT',
   'NETWORK_ERROR',
   LOBBY_ADRIFT,
+  LINK_REFUSED,
   'SERVER_ROLE_CHANGED',
   'SEAT_IDLE',
   TRANSCRIPTION_CHANGED,
@@ -151,12 +159,18 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   FIRST_SYNC_SETTLED,
 ]);
 
+/** Whether an event is the room server's alone to send. */
+function isAuthoritysAlone(eventName: string): boolean {
+  return AUTHORITY_ONLY_EVENTS.includes(eventName);
+}
+
 /**
  * Delivers events received from the network on networkMessage$, each as a message from its sender.
  *
  * An event only the room server may send, whose word outranks any version, is dropped unless the
  * room server itself sent it: another seat, or any seat with SkyWay, could send one by that name.
- * An event this device only tells itself is dropped from anybody. With `own` set the events are
+ * An event this device only tells itself is dropped from anybody, and every event of a peer this seat keeps
+ * no link with (`Network.refusesPeer`), handed on by another. With `own` set the events are
  * this device's own, handed back to it as they went out, and are its own though its peer has come
  * to be called otherwise since they were sent, as when its connection opens or gives up, and are
  * marked as heard back (`isEcho`).
@@ -173,10 +187,11 @@ export function receiveEvents(events: EventContext[], own = false): void {
       );
       continue;
     }
-    if (AUTHORITY_ONLY_EVENTS.includes(ctx.eventName) && !isFromAuthority(ctx.sendFrom)) {
+    if (isAuthoritysAlone(ctx.eventName) && !isFromAuthority(ctx.sendFrom)) {
       Logger.warn('[NetworkMessaging]', `${ctx.eventName} from <${ctx.sendFrom}>, not the room server, dropped`);
       continue;
     }
+    if (!own && Network.instance.refusesPeer(ctx.sendFrom)) continue;
     networkMessage$.emitEach(
       {
         eventName: ctx.eventName,
@@ -226,6 +241,10 @@ export function initializeNetworkMessaging(): void {
   callback.onDisconnect = (peer) => {
     Logger.debug('[NetworkMessaging]', `<${peer.peerId}> disconnect <DataConnection>`);
     localDispatch('DISCONNECT_PEER', { peerId: peer.peerId });
+  };
+
+  callback.onRefused = (peer) => {
+    localDispatch(LINK_REFUSED, { peerId: peer.peerId });
   };
 
   callback.onRoleChange = (role) => {

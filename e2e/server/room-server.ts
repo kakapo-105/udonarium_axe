@@ -1,12 +1,12 @@
 import { ChildProcess, spawn } from 'node:child_process';
-import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { createECDH, createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { Browser, BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
 
-import { chatInput, connectionPanel } from '../helpers';
+import { chatInput, closePanels, connectionPanel, openSaveLoad } from '../helpers';
 
 /**
  * The room server project runs the backend's Cloudflare Worker under `wrangler dev`, next to a
@@ -130,6 +130,8 @@ async function startRoomServer(index: number): Promise<{ server: RoomServer; sto
   const appUrl = `http://localhost:${appPort}`;
   const apiUrl = `http://127.0.0.1:${apiPort}`;
   const secret = randomBytes(32).toString('base64url');
+  const pushKeys = createECDH('prime256v1');
+  pushKeys.generateKeys();
   const dir = mkdtempSync(join(tmpdir(), 'axe-room-server-'));
 
   // A copy of the Worker's config in the temporary folder, which also keeps wrangler from reading
@@ -173,6 +175,15 @@ async function startRoomServer(index: number): Promise<{ server: RoomServer; sto
       'ADMIN_CONTACT_URL:mailto:admin@example.com',
       '--var',
       'ROOM_STORAGE_LIMIT_MB:1',
+      // Rooms kept for play over days, and the keys their notices are signed with, for kept-rooms.spec.ts.
+      '--var',
+      'KEPT_ROOM_DAYS:14',
+      '--var',
+      `VAPID_PUBLIC_KEY:${pushKeys.getPublicKey('base64url')}`,
+      '--var',
+      `VAPID_PRIVATE_KEY:${pushKeys.getPrivateKey('base64url')}`,
+      '--var',
+      'VAPID_SUBJECT:mailto:admin@example.com',
     ],
     {
       cwd: BACKEND_DIR,
@@ -318,11 +329,35 @@ export async function openLobby(page: Page): Promise<void> {
   const lobby = page.locator('lobby');
   if (!(await lobby.isVisible())) {
     await connectionPanel(page);
-    const opener = page.getByRole('button', { name: /ロビー/ }).first();
-    await expect(opener).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('peer-menu-settings')).toBeVisible({ timeout: 30_000 });
+    const opener = page.getByTestId('peer-menu-show-lobby');
+    // In a room the way to the lobby is among what is seldom set, folded away.
+    if (!(await opener.isVisible())) await unfoldInPeerMenu(page, 'settings');
     await opener.click();
   }
   await expect(lobby).toBeVisible({ timeout: 10_000 });
+}
+
+/** Unfolds a part of the peer menu, by the button that folds it away, where it is folded. */
+export async function unfoldInPeerMenu(
+  page: Page,
+  part: 'settings' | 'trouble' | 'invite-settings' | 'edit-self'
+): Promise<void> {
+  const button = page.getByTestId(`peer-menu-${part}`);
+  if ((await button.getAttribute('aria-expanded')) === 'true') return;
+  // Dispatched, as a panel opened later may lie over the peer menu.
+  await button.dispatchEvent('click');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+}
+
+/**
+ * The link the room invites by, as its settings show it, once the server has signed an invitation for it
+ * where the seat is one of the game master's.
+ */
+export async function inviteLinkShown(page: Page): Promise<Locator> {
+  await unfoldInPeerMenu(page, 'invite-settings');
+  await expect(page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
+  return page.locator('peer-menu input[readonly]').first();
 }
 
 /**
@@ -361,22 +396,13 @@ export async function joinRoom(page: Page, name: string): Promise<void> {
  */
 export async function expectInRoom(page: Page, name: string): Promise<void> {
   await connectionPanel(page);
-  await expect(page.locator('peer-menu')).toContainText(name, { timeout: 40_000 });
+  await expect(page.getByTestId('peer-menu-room')).toContainText(name, { timeout: 40_000 });
   await expect(roleShown(page)).toBeVisible({ timeout: 20_000 });
 }
 
-/**
- * Where the peer menu shows the seat's role: the badge of a seat with no choice of its own, or, for a
- * seat logged in, whichever of its role and watching is pressed.
- */
+/** Where the peer menu shows the seat's role in the room: on the seat's own row, over those of the others. */
 export function roleShown(page: Page): Locator {
-  return page.locator(
-    [
-      '[data-testid="peer-menu-server-role"]',
-      '[data-testid="peer-menu-kept-role"][aria-pressed="true"]',
-      '[data-testid="peer-menu-watch"][aria-pressed="true"]',
-    ].join(', ')
-  );
+  return page.getByTestId('peer-menu-own-role');
 }
 
 /** The role the server gave the page's seat, as the peer menu shows it. */
@@ -390,6 +416,22 @@ export async function say(page: Page, text: string): Promise<void> {
   await input.click();
   await input.fill(text);
   await input.press('Enter');
+}
+
+/** Brings a character in, whose piece belongs to whoever brings it in, and puts the panels away. */
+export async function bringInCharacter(page: Page, name: string): Promise<void> {
+  await openSaveLoad(page);
+  await page.getByTestId('save-load-import-character').click();
+  const panel = page.locator('import-character');
+  const status = [{ label: 'HP', value: 11, max: 11 }];
+  const character = { kind: 'character', data: { name, status, commands: '1d100 目星' } };
+  await panel.locator('textarea').first().fill(JSON.stringify(character));
+  await panel
+    .getByRole('button', { name: /取り込/ })
+    .first()
+    .click();
+  await expect(panel.getByRole('status')).toBeVisible({ timeout: 10_000 });
+  await closePanels(page);
 }
 
 /** The text of the chat window's tab with this label, once it is shown. */

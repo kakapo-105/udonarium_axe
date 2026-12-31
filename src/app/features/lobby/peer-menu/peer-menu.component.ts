@@ -1,4 +1,4 @@
-import { DatePipe, NgComponentOutlet } from '@angular/common';
+import { DatePipe, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -15,37 +16,43 @@ import { FormsModule } from '@angular/forms';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ExpelService } from '@axe/application/lobby/expel.service';
 import { dropInvitationFromAddress } from '@axe/application/lobby/invitation-address';
 import { leavingLoss, leavingLossText } from '@axe/application/lobby/leaving-loss';
 import { LinkWatchService } from '@axe/application/lobby/link-watch.service';
+import { takeOwnRole } from '@axe/application/lobby/own-role';
 import { PeerLinkService, PeerLinkView, SyncProgressState } from '@axe/application/lobby/peer-link.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
 import { ReportService } from '@axe/application/moderation/report.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
+import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { FirstStepsService } from '@axe/application/ui/first-steps.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { OnlineService } from '@axe/application/ui/online.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SamplePiecesPreferenceService } from '@axe/application/ui/sample-pieces-preference.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { VoicePreferenceService } from '@axe/application/voice/voice-preference.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
-import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
-import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { networkMessage$, networkSend } from '@axe/core/network/network-messaging';
 import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 import { transportOf } from '@axe/core/network/transport';
 import { forgetIconChosenByHand, noteIconChosenByHand } from '@axe/core/storage/icon-chosen-by-hand';
-import { loadIdentity, saveIdentity } from '@axe/core/storage/identity-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
 import { observeSize } from '@axe/core/util/observe-size';
+import { chatInkOf } from '@axe/domain/chat/chat-color';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import {
   ASSIGNABLE_PEER_ROLES,
@@ -55,16 +62,21 @@ import {
   roleShortLabelKey,
 } from '@axe/domain/peer/peer-role';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { HandheldCodesButtonComponent } from '@axe/features/handheld-codes/handheld-codes-button.component';
 import { IdleSeatService } from '@axe/features/lobby/idle-seat.service';
+import { LeaveRoomService } from '@axe/features/lobby/leave-room';
 import { LobbyComponent } from '@axe/features/lobby/lobby/lobby.component';
+import type { ExpelAnswer } from '@axe/features/lobby/peer-menu/expel-dialog.component';
 import { InviteLinkService } from '@axe/features/lobby/peer-menu/invite-link.service';
 import { ReConnectComponent } from '@axe/features/lobby/re-connect/re-connect.component';
 import { roomDeletionMessageKey, RoomDeletionService } from '@axe/features/lobby/room-deletion.service';
+import { RoomMakingService } from '@axe/features/lobby/room-making.service';
 import { ServerAccountComponent } from '@axe/features/lobby/server-account/server-account.component';
 import { ServerWatchService } from '@axe/features/lobby/server-watch.service';
 import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/report-dialog.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
+import { NextSessionComponent } from '@axe/features/schedule/next-session/next-session.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -74,6 +86,8 @@ export const NARROW_PEER_LIST_PX = 320;
 
 /** How the link to one of the others is drawn on its row: its icon, its words and their colour. */
 interface PeerLinkLook {
+  /** Whether the link is not as it should be, which is told of without the details asked for. */
+  readonly isTrouble: boolean;
   readonly state: PeerLinkView;
   readonly icon: string;
   readonly labelKey: string;
@@ -88,6 +102,7 @@ interface PeerLinkLook {
 const PEER_LINK_LOOKS: Record<PeerLinkView, PeerLinkLook> = {
   direct: {
     state: 'direct',
+    isTrouble: false,
     icon: 'link',
     labelKey: 'feature.lobby.peerMenu.linkDirect',
     colorClass: '',
@@ -96,6 +111,7 @@ const PEER_LINK_LOOKS: Record<PeerLinkView, PeerLinkLook> = {
   },
   turn: {
     state: 'turn',
+    isTrouble: false,
     icon: 'alt_route',
     labelKey: 'feature.lobby.peerMenu.linkTurn',
     colorClass: '',
@@ -104,6 +120,7 @@ const PEER_LINK_LOOKS: Record<PeerLinkView, PeerLinkLook> = {
   },
   relayed: {
     state: 'relayed',
+    isTrouble: true,
     icon: 'people',
     labelKey: 'feature.lobby.peerMenu.linkRelayedOnly',
     colorClass: 'text-ui-warning',
@@ -112,6 +129,7 @@ const PEER_LINK_LOOKS: Record<PeerLinkView, PeerLinkLook> = {
   },
   reconnecting: {
     state: 'reconnecting',
+    isTrouble: true,
     icon: 'sync',
     labelKey: 'feature.lobby.peerMenu.linkReconnecting',
     colorClass: 'text-ui-accent',
@@ -120,6 +138,7 @@ const PEER_LINK_LOOKS: Record<PeerLinkView, PeerLinkLook> = {
   },
   failed: {
     state: 'failed',
+    isTrouble: true,
     icon: 'link_off',
     labelKey: 'feature.lobby.peerMenu.linkFailed',
     colorClass: 'text-ui-danger',
@@ -128,16 +147,30 @@ const PEER_LINK_LOOKS: Record<PeerLinkView, PeerLinkLook> = {
   },
 };
 
+/** Somebody's face at the head of their row: their icon, or the start of their name on a colour of their own. */
+interface PeerFace {
+  /** The address of the icon; empty for none. */
+  readonly url: string;
+  readonly ink: string;
+  readonly initial: string;
+}
+
+function faceOf(cursor: PeerCursor | null, name: string): PeerFace {
+  return { url: cursor?.image?.url ?? '', ink: chatInkOf(cursor), initial: [...name.trim()][0] ?? '' };
+}
+
 /**
  * One row of the list of the others: the peer, how its link is drawn where links are told of, and
  * what its cursor says of who it is, empty or the default role while the cursor has not arrived.
  */
-interface PeerRow {
+interface PeerRow extends PeerFace {
   readonly peerId: string;
   readonly link: PeerLinkLook | null;
   readonly userId: string;
   readonly name: string;
   readonly role: PeerRole;
+  /** Whether they hold a phone beside their screen. */
+  readonly hasPhone: boolean;
 }
 
 /** This seat's connection as the menu shows it, as last read. */
@@ -202,6 +235,21 @@ const SYNC_LOOKS: Record<Exclude<SyncProgressState, 'idle'>, SyncLook> = {
   },
 };
 
+/** What this reader last chose for the links they invite by. */
+interface InviteChoices {
+  readonly role: PeerRole;
+  readonly password: boolean;
+}
+
+function readInviteChoices(): InviteChoices {
+  const [role, password] = (readLocal(STORAGE_KEYS.inviteChoices) ?? '').split(' ');
+  return { role: role === PeerRole.Guest ? PeerRole.Guest : PeerRole.Player, password: password !== 'without' };
+}
+
+function writeInviteChoices({ role, password }: InviteChoices): void {
+  writeLocal(STORAGE_KEYS.inviteChoices, `${role} ${password ? 'with' : 'without'}`);
+}
+
 /** How this browser takes part: with the others over the network, or alone. */
 export const CONNECTION_MODES = ['online', 'offline'] as const;
 export type ConnectionMode = (typeof CONNECTION_MODES)[number];
@@ -210,12 +258,24 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'peer-menu',
   templateUrl: './peer-menu.component.html',
-  imports: [FormsModule, DatePipe, NgComponentOutlet, SafePipe, ServerAccountComponent, TranslocoModule],
+  imports: [
+    DatePipe,
+    FormsModule,
+    HandheldCodesButtonComponent,
+    NextSessionComponent,
+    NgComponentOutlet,
+    NgTemplateOutlet,
+    SafePipe,
+    ServerAccountComponent,
+    TranslocoModule,
+  ],
   providers: [InviteLinkService],
   host: { 'data-panel-sections': '' },
 })
 export class PeerMenuComponent {
   private readonly t = inject(TRANSLATE_FN);
+  /** Whether the device has a connection at all. */
+  protected readonly isOnline = inject(OnlineService).isOnline;
   /** The voice call's mark beside each name, in a build carrying the call. */
   protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly tabletopActionService = inject(TabletopActionService);
@@ -225,6 +285,7 @@ export class PeerMenuComponent {
   protected readonly voice = inject(VoicePreferenceService);
 
   private readonly confirm = inject(ConfirmService);
+  private readonly clipboard = inject(ClipboardService);
   protected readonly idleSeat = inject(IdleSeatService);
   /** What the room server takes, for the word that one behind this client keeps some features from the reader. */
   protected readonly serverFeatures = inject(ServerFeaturesService);
@@ -261,7 +322,6 @@ export class PeerMenuComponent {
    * the choice is written down and the page reloads into it.
    */
   readonly isOffline = this.localModePreference.enabled;
-  readonly connectionModes = CONNECTION_MODES;
 
   /** Whether this browser is set to play online or alone, for the switch between the two. */
   connectionMode(): ConnectionMode {
@@ -335,7 +395,18 @@ export class PeerMenuComponent {
   private readonly panelService = inject(PanelService);
   private readonly welcome = inject(WelcomeService);
   private readonly firstSteps = inject(FirstStepsService);
-  private readonly roomPanels = inject(RoomPanelService);
+  protected readonly roomPanels = inject(RoomPanelService);
+
+  /** How many days this room stays for after the last one leaves, where it is kept for play over days. */
+  protected readonly keptDays = computed(() => {
+    this.objectChange.networkVersion();
+    return Network.keptDays;
+  });
+  /** Whether the room server tells the reader's browser of the room while the page is closed. */
+  protected readonly offersPush = computed(() => {
+    this.objectChange.networkVersion();
+    return Network.pushKey !== null;
+  });
   /**
    * Whether the panel is shown as the welcome, to a browser opening the app for the first time (see
    * `WelcomeService`): headed by a greeting, with the settings of the connection and the lobby folded
@@ -350,10 +421,35 @@ export class PeerMenuComponent {
   }
   private readonly objectChange = inject(ObjectChangeService);
   private readonly watching = inject(ServerWatchService);
+  private readonly expelling = inject(ExpelService);
+  private readonly contextMenu = inject(ContextMenuService);
+  private readonly snackbar = inject(SnackbarService);
   private readonly chatMessageService = inject(ChatMessageService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly help = signal('');
   readonly isPasswordVisible = signal(false);
+
+  /** Whether what the invitation holds is unfolded under the button that copies it. */
+  protected readonly inviteOpen = signal(false);
+  /** Whether the reader's own name, icon and role are unfolded under their row to be changed. */
+  protected readonly editingSelf = signal(false);
+  protected readonly settingsOpen = signal(false);
+
+  /** What is said over the rest of the panel while something is out of the ordinary. */
+  protected readonly noteClass =
+    'border-ui-border-panel bg-ui-accent-bg text-ui-text m-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-solid px-3 py-2 text-xs/relaxed';
+  /** The button that does what the panel is most often opened for. */
+  protected readonly mainButtonClass =
+    'rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover m-0 flex min-h-8 cursor-pointer items-center justify-center gap-1.5 border border-solid px-3 py-1 text-[13px] font-bold text-white pointer-coarse:min-h-11';
+  protected readonly buttonClass =
+    'rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 flex min-h-7.5 shrink-0 cursor-pointer items-center justify-center gap-1 border border-solid px-2.5 py-1 text-[12px] whitespace-nowrap hover:shadow-none pointer-coarse:min-h-11';
+  /** A mark at the end of a row, as wide as the place kept for it on the rows that have none. */
+  protected readonly markButtonClass =
+    'text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-expanded:bg-ui-accent-bg aria-expanded:text-ui-accent rounded-ui-sm m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 hover:shadow-none pointer-coarse:size-9';
+  /** The head of a part folded away, which unfolds it. */
+  protected readonly foldClass =
+    'text-ui-muted hover:bg-ui-hover m-0 flex w-full cursor-pointer items-center gap-1 rounded-none border-0 bg-transparent px-3 py-2 text-left text-xs hover:shadow-none pointer-coarse:min-h-11';
+  protected readonly rowClass =
+    'border-ui-border-panel/50 text-ui-text flex min-h-9 items-center gap-2 border-t border-solid px-3 py-1 text-[12.5px]';
   readonly dispDetailFlag = signal(false);
 
   readonly assignableRoles = ASSIGNABLE_PEER_ROLES;
@@ -387,7 +483,11 @@ export class PeerMenuComponent {
       ? [PeerRole.GameMaster, PeerRole.Player, PeerRole.Guest]
       : [PeerRole.Player, PeerRole.Guest]
   );
-  protected readonly inviteRole = signal<PeerRole>(PeerRole.Player);
+  /**
+   * The role the link invites in, that chosen last to begin with but for a game master's, which is chosen anew each
+   * time: a link copied without looking hands the room over to nobody.
+   */
+  protected readonly inviteRole = signal<PeerRole>(readInviteChoices().role);
   /** The link that invites into the room, and the invitations the room server has signed for it. */
   private readonly invites = inject(InviteLinkService);
   /**
@@ -428,7 +528,7 @@ export class PeerMenuComponent {
   });
   /** When the invitation in the link runs out, on a room server; null without one. */
   protected readonly serverInviteExpiresAt = computed(() => this.serverInvite()?.expiresAt ?? null);
-  protected readonly includePasswordInInvite = signal(true);
+  protected readonly includePasswordInInvite = signal(readInviteChoices().password);
   protected readonly inviteOverlay = signal(false);
   protected readonly isInviteCopied = transientSignal(false, 2000);
 
@@ -440,6 +540,16 @@ export class PeerMenuComponent {
       overlay: this.inviteOverlay(),
       invite: this.serverInvite()?.invite ?? '',
     });
+  });
+
+  /** What the button that copies the link says: that it did, or what it copies where that is not an invitation to play. */
+  protected readonly inviteWords = computed(() => {
+    const said = (key: string, params?: Record<string, string>) => this.t(`feature.lobby.peerMenu.${key}`, params);
+    if (this.isInviteCopied()) return said('inviteCopied');
+    if (this.inviteOverlay()) return said('inviteCopyOverlay');
+    const role = this.inviteRole();
+    const isTold = (!this.isServerTransport() || this.amGameMaster()) && role !== PeerRole.Player;
+    return isTold ? said('inviteCopyAs', { role: this.t(roleShortLabelKey(role)) }) : said('inviteCopyLink');
   });
 
   /**
@@ -471,6 +581,19 @@ export class PeerMenuComponent {
   /** Takes the seat let out for the page left alone back into its room. */
   protected comeBackFromIdle(): void {
     this.idleSeat.comeBack();
+  }
+
+  /** Making a room from here, which the lobby offers as well. */
+  protected readonly making = inject(RoomMakingService);
+  private readonly leaving = inject(LeaveRoomService);
+
+  protected createRoom(): void {
+    void this.making.create();
+  }
+
+  /** Leaves the room for the lobby, once the reader has said they mean to: the button stands among those often pressed. */
+  protected leaveRoom(): void {
+    void this.leaving.leave(window, { always: true });
   }
 
   /** Asks the reader why they report this room to the room server's operator, and sends it. */
@@ -521,39 +644,9 @@ export class PeerMenuComponent {
     return this.objectStore.getObjects<PeerCursor>(PeerCursor).some((cursor) => cursor.isGameMaster);
   }
 
-  /**
-   * Takes a role for the reader, which the room sees.
-   *
-   * The role is written down in this browser along with the room, so reconnecting keeps it. Outside
-   * a room only the role is written, beside the tab's user id and the room it was last in, which
-   * waiting or playing offline knows nothing of; but a game master's role taken there forgets that
-   * room where the seat was not one, as it would come back as one beside the room's own. Nothing is
-   * written while a replay's board is on the table, cut off from the room, where the role is taken on
-   * the recording's cursor and goes with it. Does nothing for a role the reader may not take.
-   */
+  /** Takes a role the reader may take, which a reload comes back in (see `takeOwnRole`); does nothing for any other. */
   setMyRole(role: PeerRole) {
-    if (!this.isRoleSelfAssignable(role)) return;
-    this.myPeer.role = role;
-    this.myPeer.update();
-    const peer = Network.instance.peerContext;
-    if (isNetworkIsolated()) return;
-    if (!peer.isRoom) {
-      const saved = loadIdentity();
-      if (!saved) return;
-      const promoted = role === PeerRole.GameMaster && saved.roomRole !== PeerRole.GameMaster;
-      saveIdentity(
-        promoted ? { ...saved, role, roomRole: '', roomId: '', roomName: '', roomKey: '' } : { ...saved, role }
-      );
-      return;
-    }
-    saveIdentity({
-      userId: peer.userId,
-      roomId: peer.roomId,
-      roomName: peer.roomName,
-      role,
-      reConnectPass: this.myPeer.reConnectPass,
-      roomKey: Network.instance.roomKey ?? '',
-    });
+    if (this.isRoleSelfAssignable(role)) takeOwnRole(role);
   }
 
   /**
@@ -568,13 +661,7 @@ export class PeerMenuComponent {
   protected async copyInviteLink(): Promise<void> {
     const link = this.inviteLink();
     if (link.length < 1) return;
-
-    try {
-      await navigator.clipboard.writeText(link);
-      this.isInviteCopied.show(true);
-    } catch (reason) {
-      Logger.warn('[PeerMenu] 招待リンクをクリップボードにコピーできませんでした', reason);
-    }
+    if (await this.clipboard.copy(link)) this.isInviteCopied.show(true);
   }
 
   protected selectInviteLink(event: Event): void {
@@ -609,6 +696,29 @@ export class PeerMenuComponent {
     cursor.update();
   }
 
+  /** Whether the reader may have a peer leave the room; see {@link ExpelService.mayExpel}. */
+  protected mayExpel(peerId: string): boolean {
+    this.objectChange.networkVersion();
+    return this.expelling.mayExpel(peerId);
+  }
+
+  /** Opens what the game master may do about somebody in the room, below the button pressed. */
+  protected openMemberMenu(event: Event, peerId: string, name: string): void {
+    const button = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const act = { name: this.t('feature.lobby.expel.act'), action: () => void this.expelMember(peerId, name) };
+    this.contextMenu.open({ x: button.left, y: button.bottom }, [act], name);
+  }
+
+  private async expelMember(peerId: string, name: string): Promise<void> {
+    const answer = await this.modalService.openLazy<ExpelAnswer>(
+      () => import('@axe/features/lobby/peer-menu/expel-dialog.component').then((m) => m.ExpelDialogComponent),
+      { title: this.t('feature.lobby.expel.act'), name }
+    );
+    if (!answer || !this.expelling.mayExpel(peerId)) return;
+    this.expelling.expel(peerId, answer.bar);
+    this.snackbar.show(this.t('feature.lobby.expel.done', { name }));
+  }
+
   constructor() {
     this.objectChange.loadConfig$.subscribe((event) => {
       this.isServerTransport.set(transportOf(event.config as Record<string, unknown>) === 'server');
@@ -636,6 +746,8 @@ export class PeerMenuComponent {
       queueMicrotask(() => (this.panelService.title = this.t(title)));
     });
     this.destroyRef.onDestroy(() => this.welcome.end());
+    this.panelService.flush.set(true);
+    effect(() => writeInviteChoices({ role: this.inviteRole(), password: this.includePasswordInInvite() }));
     const timer = setInterval(() => this.dispInfo(), 1000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
     effect((onCleanup) => {
@@ -653,11 +765,12 @@ export class PeerMenuComponent {
    * The rows of the list of the others. Among peers, one for each link the network tells of, those
    * the room only lists among them, with how the link is drawn. On a room server, one for each
    * member the server gives, with nothing said of links, which every seat has to the server alone.
-   * It follows the network, the cursors coming and going, and every cursor's own changes, as a
-   * cursor is found by a peer id that is itself one of them.
+   * It follows the network, the cursors coming and going, every cursor's own changes, as a
+   * cursor is found by a peer id that is itself one of them, and the pictures that come after them.
    */
   protected readonly peerRows = computed<PeerRow[]>(() => {
     this.objectChange.networkVersion();
+    this.objectChange.fileVersion();
     this.objectChange.collectionOf(PeerCursor.aliasName)();
     for (const cursor of this.objectStore.getObjects<PeerCursor>(PeerCursor)) {
       this.objectChange.versionOf(cursor.identifier)();
@@ -665,15 +778,37 @@ export class PeerMenuComponent {
     const rows = this.isServerTransport()
       ? Network.instance.peerContexts.map((context) => ({ peerId: context.peerId, link: null }))
       : this.peerLink.links().map((link) => ({ peerId: link.peerId, link: PEER_LINK_LOOKS[link.state] }));
-    return rows.map((row) => {
+    // A phone somebody holds beside their screen is told of on their row, and is nobody of its own.
+    const people = rows.filter((row) => PeerCursor.findByPeerId(row.peerId) || !PeerCursor.holderOf(row.peerId));
+    return people.map((row) => {
       const cursor = PeerCursor.findByPeerId(row.peerId);
       return {
         ...row,
         userId: cursor?.userId ?? '',
         name: cursor?.name ?? '',
+        ...faceOf(cursor, cursor?.name || this.shortId(row.peerId)),
         role: cursor?.role ?? DEFAULT_PEER_ROLE,
+        hasPhone: !!cursor?.handheld,
       };
     });
+  });
+
+  /** The reader's own face, at the head of their row. */
+  protected readonly ownFace = computed<PeerFace>(() => {
+    this.objectChange.trackMyCursor();
+    this.objectChange.fileVersion();
+    return faceOf(PeerCursor.myCursor, PeerCursor.myCursor?.name ?? '');
+  });
+
+  /** Whether anything is wrong with the connection: with a link to one of the others, or with receiving the room. */
+  private readonly hasTrouble = computed(() => {
+    const sync = this.syncLook()?.state;
+    return sync === 'nobody' || sync === 'stalled' || this.peerRows().some((row) => row.link?.isTrouble);
+  });
+  /** Whether what mends a connection is unfolded, which it is of itself as something goes wrong. */
+  protected readonly troubleOpen = linkedSignal<boolean, boolean>({
+    source: this.hasTrouble,
+    computation: (hasTrouble, previous) => hasTrouble || (previous?.value ?? false),
   });
 
   /**
@@ -795,7 +930,7 @@ export class PeerMenuComponent {
   }
 
   /** The time on the clock shown in the menu, which the heartbeat figures of the list are read on. */
-  readonly myTime = signal(0);
+  readonly myTime = signal(Date.now());
   /** Moves on the clock shown in the menu, which the menu does every second while it is open. */
   dispInfo() {
     this.myTime.set(Date.now());

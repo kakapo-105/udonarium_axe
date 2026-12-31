@@ -7,17 +7,16 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
+import { portraitEntriesOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureEffectNamesInRoom } from '@axe/domain/character/picture-look-of';
 import { resourceCatalogOf } from '@axe/domain/character/resource-catalog';
-import type { ChatTagLanguage } from '@axe/domain/chat/chat-decoration';
+import { type ChatTagLanguage, tagLanguageOf } from '@axe/domain/chat/chat-decoration';
 import {
   findImageIdentifierByName,
   portraitCommandSite,
   portraitNamedAtLineEnd,
 } from '@axe/domain/chat/chat-portrait-command';
-import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { diceCommandExamples } from '@axe/domain/dice/dice-roll-line';
 import { LOOK_TOKEN_OPENINGS } from '@axe/domain/effect/effect-chat-token';
@@ -52,7 +51,7 @@ export class ChatSyntaxSourceService {
     const system = this.systems.systemFor(gameType);
     return {
       ...this.namesFor(this.speakerOf(sendFrom)),
-      language: this.language.currentLang(),
+      language: this.tagLanguage(),
       diceExamples: system && !DiceBot.isUnreachable(system) ? this.examplesOf(system) : [],
       isGameMaster: PeerCursor.isMyselfGameMaster,
       canTakeTurns: this.turnOrder.canTakeTurns,
@@ -96,7 +95,7 @@ export class ChatSyntaxSourceService {
   completionWordsFor(sendFrom: string): ChatCompletionWords {
     const speaker = this.speakerOf(sendFrom);
     const names = this.namesFor(speaker);
-    const language = this.language.currentLang();
+    const language = this.tagLanguage();
     return {
       ...names,
       statuses: names.statuses.map((status) => status.name),
@@ -106,9 +105,9 @@ export class ChatSyntaxSourceService {
     };
   }
 
-  /** The language decorations are written in: the one the reader reads the tool in. */
+  /** The language decorations are written in: the one the reader reads the tool in, where they have names in it. */
   tagLanguage(): ChatTagLanguage {
-    return this.language.currentLang();
+    return tagLanguageOf(this.language.currentLang());
   }
 
   /** The cut-ins that start from chat, by name. */
@@ -134,14 +133,8 @@ export class ChatSyntaxSourceService {
   portraitImage(sendFrom: string, raw: string): string | null {
     const speaker = this.speakerOf(sendFrom);
     const command = portraitCommandSite(raw)?.command;
-    const children = (speaker?.imageDataElement?.children ?? []).filter(
-      (child): child is DataElement => child instanceof DataElement
-    );
     if (!command || command.type === 'hide') return null;
-    const entries = children.map((child) => ({
-      label: portraitNameOf(child),
-      identifier: this.imageStorage.get(child.value as string)?.identifier ?? '',
-    }));
+    const entries = portraitEntriesOf(speaker, (identifier) => this.imageStorage.get(identifier)?.identifier);
     const identifier =
       command.type === 'index'
         ? (entries[command.position - 1]?.identifier ?? '')
@@ -154,13 +147,14 @@ export class ChatSyntaxSourceService {
     return found instanceof GameCharacter ? found : null;
   }
 
-  /** The speaker's portraits that are here and can be picked by name at the end of a line. */
+  /**
+   * The speaker's portraits that are here and can be picked by name at the end of a line, those of the
+   * folder in use first, and a name several of them go by once.
+   */
   private portraitsOf(speaker: GameCharacter | null): string[] {
-    const children = speaker?.imageDataElement?.children ?? [];
-    return children
-      .filter((child): child is DataElement => child instanceof DataElement)
-      .filter((child) => this.imageStorage.get(child.value as string) != null)
-      .map((child) => portraitNameOf(child))
-      .filter((name) => portraitNamedAtLineEnd(name));
+    const entries = portraitEntriesOf(speaker, (identifier) => this.imageStorage.get(identifier)?.identifier);
+    const here = entries.filter(({ identifier, label }) => identifier !== '' && portraitNamedAtLineEnd(label));
+    const inOrder = [...here.filter(({ isInUse }) => isInUse), ...here.filter(({ isInUse }) => !isInUse)];
+    return [...new Set(inOrder.map(({ label }) => label))];
   }
 }

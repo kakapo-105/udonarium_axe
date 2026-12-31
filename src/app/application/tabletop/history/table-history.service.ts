@@ -79,12 +79,16 @@ export class TableHistoryService {
   }
 
   /**
-   * Starts keeping what becomes of one thing as an action of its own that goes on by itself, as a piece
-   * walking does, however much the hand does meanwhile. Not to be taken back, as {@link quietly} has it,
+   * Starts keeping what becomes of a thing, or of several, as an action of its own that goes on by itself, as
+   * a piece walking does, however much the hand does meanwhile. Not to be taken back, as {@link quietly} has it,
    * where it is started in work that is not.
+   *
+   * Taken back while it goes on, it is first waited for, so that all of it goes back. `callOff` is called then
+   * to have it end sooner: at once where nothing moves just now, as pieces walked by keys do not between
+   * steps, and otherwise as soon as it can stop.
    */
-  follow(object: GameObject): FollowedAction {
-    return this.engine()?.follow(object) ?? UNKEPT;
+  follow(followed: GameObject | readonly GameObject[], callOff?: () => void): FollowedAction {
+    return this.engine()?.follow([followed].flat(), callOff) ?? UNKEPT;
   }
 
   /**
@@ -95,7 +99,10 @@ export class TableHistoryService {
     return this.engine()?.takingBack() ?? null;
   }
 
-  /** Takes back the last action this seat made that has not been, and tells the reader how that went. */
+  /**
+   * Takes back the last action this seat began that has not been, and tells the reader how that went. One that
+   * still goes on is taken back as soon as it has ended; see {@link follow}.
+   */
   undo(): void {
     this.engine()?.revert('undo');
   }

@@ -13,14 +13,14 @@ test.describe('the chat editor on a phone', () => {
     const editor = pane.locator('chat-input');
     await expect(editor.locator('ng-select[name="send-from"]')).toBeVisible({ timeout: 20000 });
     await expect(editor.locator('ng-select[name="game-type"]')).toBeVisible();
-    await expect(editor.getByRole('button', { name: '?' })).toBeVisible();
+    await expect(editor.getByTestId('chat-input-dice-bot-help')).toBeVisible();
     await expect(editor.getByTestId('chat-input-avatar')).toBeVisible();
     const frame = editor.getByTestId('chat-input-frame');
     const edits = frame.getByTestId('chat-input-edits');
     await expect(edits.getByTestId('chat-input-color')).toBeAttached();
     await expect(edits.getByTestId('chat-toolbar-bold')).toBeVisible();
     const from = (await editor.locator('ng-select[name="send-from"]').boundingBox())!;
-    const to = (await editor.locator('ng-select[name="send-to"]').boundingBox())!;
+    const to = (await editor.getByTestId('chat-input-target').boundingBox())!;
     const diceBot = (await editor.locator('ng-select[name="game-type"]').boundingBox())!;
     const selects = (await editor.getByTestId('chat-input-selects').boundingBox())!;
     const band = (await edits.boundingBox())!;

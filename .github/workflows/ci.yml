@@ -1,6 +1,6 @@
 name: CI
 
-# A pull request to main passes the same gates the local lefthook does: the lint and ng test of
+# A pull request to main, or to the branch of a stable release (1.97.x), passes the same gates the local lefthook does: the lint and ng test of
 # pre-commit and the ng build of pre-push, and beyond the hooks the direct vitest run, Prettier
 # and the docs site's build.
 #
@@ -9,13 +9,18 @@ name: CI
 #
 # The unit tests run their two ways as separate jobs: ng test with the settings the Angular
 # builder makes, npx vitest run with vitest.config.mts. One does fail without the other, so the
-# check's name tells which. Neither looks at types: npm run typecheck does, in a job of its own.
+# check's name tells which. Each way runs in two parts at once, the domain and everything else, which
+# take about as long as each other: one part names the folder the other leaves out, so that a spec put
+# anywhere is run by one of them. Neither looks at types: npm run typecheck does, in a job of its own.
 # The MCP bridge in tools/axe-mcp is a Node program of its own, checked, tested and built in a job
 # of its own.
+#
+# A checkout takes under a minute. One that hangs would hold its job up for the six hours GitHub
+# allows, so in every workflow it fails after three minutes, to be run again.
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, '[0-9]+.[0-9]+.x']
   merge_group:
   workflow_dispatch:
 
@@ -36,6 +41,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -59,6 +65,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -82,6 +89,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -99,12 +107,21 @@ jobs:
         run: npm run typecheck
 
   test-builder:
-    name: Test (ng test)
+    name: Test (ng test, ${{ matrix.part.name }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: domain
+            specs: --include=app/domain
+          - name: the rest
+            specs: --exclude=app/domain/**
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -119,15 +136,26 @@ jobs:
         run: npm ci
 
       - name: Test
-        run: npm test
+        run: npm test -- "$SPECS"
+        env:
+          SPECS: ${{ matrix.part.specs }}
 
   test-vitest:
-    name: Test (vitest)
+    name: Test (vitest, ${{ matrix.part.name }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: domain
+            specs: src/app/domain/
+          - name: the rest
+            specs: --exclude=src/app/domain/**
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -142,7 +170,9 @@ jobs:
         run: npm ci
 
       - name: Test
-        run: npx vitest run
+        run: npx vitest run "$SPECS"
+        env:
+          SPECS: ${{ matrix.part.specs }}
 
   test-mcp:
     name: Test (MCP bridge)
@@ -151,6 +181,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -183,6 +214,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -209,6 +241,7 @@ jobs:
         working-directory: website
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

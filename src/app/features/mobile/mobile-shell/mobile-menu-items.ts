@@ -29,14 +29,7 @@ export interface MobileMenuSection {
  * settings the foot of the menu has buttons of its own for, and the chat, which stands under the
  * table the whole time.
  */
-export const MOBILE_FOOTER_COMMANDS: readonly string[] = [
-  'viewMode',
-  'theme',
-  'motion',
-  'renderLite',
-  'language',
-  'chat',
-];
+export const MOBILE_FOOTER_COMMANDS: readonly string[] = ['theme', 'motion', 'renderLite', 'language', 'chat'];
 
 /**
  * What the small screen's menu offered before it was drawn from the menus of the wide screen, by
@@ -46,9 +39,11 @@ export const MOBILE_FOOTER_COMMANDS: readonly string[] = [
  */
 export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'featureGuide',
+  'bugReport',
   'peerMenu',
   'tableSetting',
   'roomSettings',
+  'tabletopDisplay',
   'images',
   'models',
   'jukebox',
@@ -59,6 +54,7 @@ export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'targetList',
   'objectList',
   'partyList',
+  'widgetProgressClocks',
   'darkness',
   'turnPrev',
   'turnNext',
@@ -68,6 +64,14 @@ export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'characterGenerator',
   'importCharacter',
   'roomSnapshot',
+  'scenarioPack',
+  'scenarioList',
+  'handout',
+  'stagePlan',
+  'schedule',
+  'safety',
+  'shelf',
+  'campaign',
   'replay',
   'visualNovel',
   'handRail',

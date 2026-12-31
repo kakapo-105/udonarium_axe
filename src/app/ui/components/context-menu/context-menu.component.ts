@@ -7,6 +7,7 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
@@ -18,6 +19,7 @@ import { ActionPresentation, actionPresentationOf } from '@axe/application/ui/ac
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { WordSizeService } from '@axe/application/ui/word-size.service';
 import { screenDeltaToElementDelta } from '@axe/core/transform/screen-delta';
 import { debounce } from '@axe/core/util/debounce';
 import { documentOf } from '@axe/core/util/dom-node';
@@ -27,6 +29,15 @@ import { TranslocoModule } from '@jsverse/transloco';
 
 const SUBMENU_OVERLAP_PX = 4;
 const SUBMENU_RISE_PX = 16;
+
+/** Whether a menu is opened with the keyboard: from a button the browser shows the keyboard to be on. */
+function openedByKey(from: HTMLElement | null): boolean {
+  try {
+    return from?.matches('button:focus-visible') ?? false;
+  } catch {
+    return false;
+  }
+}
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,10 +49,12 @@ const SUBMENU_RISE_PX = 16;
 export class ContextMenuComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   contextMenuService = inject(ContextMenuService);
+  private readonly wordSize = inject(WordSizeService);
   private readonly panelService = inject(PanelService);
   private readonly modalService = inject(ModalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly t = inject(TRANSLATE_FN);
 
   /**
@@ -72,9 +85,9 @@ export class ContextMenuComponent {
     return this.contextMenuService.layer;
   }
 
-  /** How much larger than usual this menu draws its text; see {@link ContextMenuService.fontScale}. */
+  /** How much larger than usual this menu draws its text: {@link ContextMenuService.fontScale} at the size of the screen's words. */
   protected fontScale(): number {
-    return this.contextMenuService.fontScale;
+    return this.contextMenuService.fontScale * this.wordSize.scale();
   }
   protected readonly titleInput = input('', { alias: 'title' });
   readonly titleColor = input('');
@@ -112,15 +125,23 @@ export class ContextMenuComponent {
   private callbackOnOutsideClick = (e: Event) => this.onOutsideClick(e);
   /** The page a press outside the menu is listened for in, the one the menu stands in; null until it is drawn. */
   private pressesHeardIn: Document | null = null;
+  private readonly callbackOnPageKey = (event: KeyboardEvent) => this.onPageKeydown(event);
+  /** What had the keyboard as the menu opened, which gets it back as the menu closes with it. */
+  private cameFrom: HTMLElement | null = null;
+  /** The row whose submenu is open, or was opened last. */
+  private openRow: HTMLElement | null = null;
 
   constructor() {
     afterNextRender(() => {
       if (!this.isSubmenu()) {
-        this.adjustPositionRoot();
         const page = documentOf(this.elementRef.nativeElement);
+        this.cameFrom = page.activeElement as HTMLElement | null;
+        this.adjustPositionRoot();
         page.addEventListener('touchstart', this.callbackOnOutsideClick, true);
         page.addEventListener('mousedown', this.callbackOnOutsideClick, true);
+        page.addEventListener('keydown', this.callbackOnPageKey, true);
         this.pressesHeardIn = page;
+        if (openedByKey(this.cameFrom)) this.focusRow(0);
       }
       this.placeIndexMenu();
     });
@@ -136,6 +157,7 @@ export class ContextMenuComponent {
       this.hideSubMenuLater.cancel();
       this.pressesHeardIn?.removeEventListener('touchstart', this.callbackOnOutsideClick, true);
       this.pressesHeardIn?.removeEventListener('mousedown', this.callbackOnOutsideClick, true);
+      this.pressesHeardIn?.removeEventListener('keydown', this.callbackOnPageKey, true);
     });
   }
 
@@ -147,6 +169,12 @@ export class ContextMenuComponent {
   /** How a row is drawn from the mark at the head of its name; see {@link actionPresentationOf}. */
   protected actionPresentation(action: ContextMenuAction): ActionPresentation {
     return actionPresentationOf(action.name);
+  }
+
+  /** What a row is to a reader it is read out to: a switch, a choice among others, or something to be done. */
+  protected menuRoleOf(action: ContextMenuAction): string {
+    const { kind } = actionPresentationOf(action.name);
+    return kind === 'none' ? 'menuitem' : kind === 'checkbox' ? 'menuitemcheckbox' : 'menuitemradio';
   }
 
   /** Whether something is being dragged, during which the menu lets the pointer through. */
@@ -186,6 +214,80 @@ export class ContextMenuComponent {
     }
   }
 
+  /**
+   * Takes the keys that enter or close the menu while the keyboard is elsewhere on the page, as it is
+   * after the menu was opened with the mouse. The rest go where they were going.
+   */
+  private onPageKeydown(event: KeyboardEvent): void {
+    if (event.isComposing || this.rootElementRef().nativeElement.contains(event.target as Node)) return;
+    if (event.key === 'Escape') this.close();
+    else if (event.key === 'ArrowDown') this.focusRow(0);
+    else if (event.key === 'ArrowUp') this.focusRow(-1);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  /**
+   * Works the menu with the keys while the keyboard is in it: up and down go along the rows and round
+   * from the last to the first, right and left into the submenu of a row and back out, Enter or Space
+   * presses a row, and Escape closes the whole menu. A field in the menu keeps every key but that.
+   */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.isComposing) return;
+    const target = event.target as HTMLElement;
+    const at = this.rows().indexOf(target);
+    if (event.key === 'Escape') this.close();
+    else if (event.key === 'ArrowLeft' && at < 0 && this.subMenu() && target.closest('[data-context-menu-item]')) {
+      this.subMenu.set(undefined);
+      this.openRow?.focus();
+    } else if (at < 0) return;
+    else if (event.key === 'ArrowDown') this.focusRow(at + 1);
+    else if (event.key === 'ArrowUp') this.focusRow(at - 1);
+    else if (event.key === 'Home') this.focusRow(0);
+    else if (event.key === 'End') this.focusRow(-1);
+    else if (event.key === 'Enter' || event.key === ' ') {
+      target.click();
+      if (this.subMenu()) this.focusSubMenu();
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  /** Opens a row's submenu and goes into it, as the right arrow on the row does. */
+  protected enterSubMenu(action: ContextMenuAction, row: HTMLElement, event: Event): void {
+    if (action.enabled === false || !action.subActions?.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.showSubMenu(action, true, row);
+    this.focusSubMenu();
+  }
+
+  /** The rows of this menu that can be pressed, those of its submenu left out. */
+  private rows(): HTMLElement[] {
+    const list = this.rootElementRef().nativeElement.querySelector('[data-context-menu-rows]');
+    return Array.from(list?.children ?? []).filter((row): row is HTMLElement =>
+      row.matches('[data-context-menu-item]:not([aria-disabled])')
+    );
+  }
+
+  /** Gives the keyboard to a row, counted round from either end. */
+  private focusRow(at: number): void {
+    const rows = this.rows();
+    if (rows.length > 0) rows[(at + rows.length) % rows.length].focus();
+  }
+
+  /** Gives the keyboard to the first row of the submenu just opened, once it is drawn. */
+  private focusSubMenu(): void {
+    afterNextRender(
+      () =>
+        this.rootElementRef()
+          .nativeElement.querySelector<HTMLElement>('context-menu [data-context-menu-item]:not([aria-disabled])')
+          ?.focus(),
+      { injector: this.injector }
+    );
+  }
+
   /** Keeps a right-click on the menu from opening the browser's menu or another context menu. */
   onContextMenu(e: Event) {
     e.stopPropagation();
@@ -205,11 +307,16 @@ export class ContextMenuComponent {
     panel.style.left = newLeft + 'px';
   }
 
+  /**
+   * Lays the menu where it was asked for, pulled on screen. One opened with the keyboard hangs from the
+   * button it was opened by, for what asks for it goes by where the pointer was last.
+   */
   private adjustPositionRoot() {
     const panel: HTMLElement = this.rootElementRef().nativeElement;
+    const button = openedByKey(this.cameFrom) ? this.cameFrom!.getBoundingClientRect() : null;
 
-    panel.style.left = this.contextMenuService.position.x + 'px';
-    panel.style.top = this.contextMenuService.position.y + 'px';
+    panel.style.left = (button?.left ?? this.contextMenuService.position.x) + 'px';
+    panel.style.top = (button?.bottom ?? this.contextMenuService.position.y) + 'px';
 
     const panelBox = panel.getBoundingClientRect();
 
@@ -315,6 +422,7 @@ export class ContextMenuComponent {
     if (action.enabled === false) return;
     this.showSubMenu(action, true, row);
     if (action.action != null) {
+      this.giveKeyboardBack();
       const rotationDegrees = this.contextMenuService.rotationDegrees;
       this.panelService.runWithInitialRotation(rotationDegrees, () =>
         this.modalService.runWithInitialRotation(rotationDegrees, action.action!)
@@ -334,6 +442,7 @@ export class ContextMenuComponent {
     if (action.subActions == null || action.subActions.length === 0) return;
     const open = () => {
       this.parentMenu.set(action);
+      this.openRow = row ?? null;
       this.subMenuAnchorTop.set(row ? row.offsetTop - (this.listScrollTop(row) ?? 0) : null);
       this.subMenu.set(action.subActions ?? []);
       this.hideSubMenuLater.cancel();
@@ -350,8 +459,16 @@ export class ContextMenuComponent {
     this.hideSubMenuLater();
   }
 
-  /** Closes the whole context menu, submenus and all. */
+  /** Gives the keyboard, where the menu has it, back to what had it as the menu opened. */
+  private giveKeyboardBack(): void {
+    if (this.rootElementRef().nativeElement.contains(this.pressesHeardIn?.activeElement ?? null)) {
+      this.cameFrom?.focus({ preventScroll: true });
+    }
+  }
+
+  /** Closes the whole context menu, submenus and all, giving the keyboard back to what had it before. */
   close() {
+    this.giveKeyboardBack();
     this.contextMenuService.close();
   }
 }

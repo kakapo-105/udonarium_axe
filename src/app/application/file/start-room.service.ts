@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { HeldTableService } from '@axe/application/file/held-table.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { JukeboxEngineService } from '@axe/application/media/jukebox-engine.service';
@@ -36,9 +37,11 @@ import {
 } from '@axe/core/sync/store-snapshot';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DEFAULT_CHAT_TABS } from '@axe/domain/chat/constants';
+import { asksForHandheld } from '@axe/domain/handheld/handheld-link';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { parseInviteLink } from '@axe/domain/peer/invite-link';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { setWithheldAside } from '@axe/domain/peer/withheld-table';
 import { TABLE_SELECTER } from '@axe/domain/tabletop/table-selecter';
 
 /** How long the start waits on the browser to say whether it keeps a room to start on, at most. */
@@ -106,6 +109,7 @@ export class StartRoomService {
   private readonly tabletopAction = inject(TabletopActionService);
   private readonly personalVolumes = inject(PersonalVolumeService);
   private readonly jukeboxEngine = inject(JukeboxEngineService);
+  private readonly heldTable = inject(HeldTableService);
 
   private readonly _isKept = signal(false);
   /** Whether this browser keeps a room to start on. */
@@ -127,6 +131,8 @@ export class StartRoomService {
    * every change to the sample among them, to put back should they all come to nothing.
    */
   private setAside: ObjectContext[] | null = null;
+  /** Has the table set aside held as withheld again as it was, once it is put back; see {@link setWithheldAside}. */
+  private withheldBack: (() => void) | null = null;
   private brought: { images: readonly string[]; audios: readonly string[] } = { images: [], audios: [] };
   /** How many joins are under way, whether or not they put a start room away. */
   private joinsUnderWay = 0;
@@ -207,13 +213,19 @@ export class StartRoomService {
    * page's that had been through more changes would otherwise be taken in place of the room's. What
    * the seat made of its own before the join still goes in with it.
    *
+   * A table that came from elsewhere, a room opened on this page or one the seat was in before, stays
+   * out with them, chat, playlists and all, but for what the reader picked of it to go along
+   * (`HeldTableService.takeAlong`): somebody who played there last time holds the very table the room
+   * may be going on with, and each thing on it would stand there twice. The fixtures it was played with,
+   * the room's settings among them, give way to the room's.
+   *
    * Told the join came to something, it lets the start room and what it set aside go, but for a room
    * nobody else is in, which hands nothing back: there what it set aside is put back, and the sample
    * set out where a start room had stood in for it. Told the join came to nothing, it sets the kept
    * start room out again, as at launch, or what it set aside, once no join is under way and the seat
    * waits outside any room. See {@link comeBackIfOutside}.
    */
-  putAwayForJoin(): (joined: boolean) => void {
+  putAwayForJoin(roomId: string): (joined: boolean) => void {
     this.joinsUnderWay++;
     this.joinsBegun++;
     const original = this.original;
@@ -224,6 +236,8 @@ export class StartRoomService {
       this.startRoomOut = false;
       this.putAway = true;
     }
+    const origin = this.heldTable.originFor(roomId);
+    const along = origin === null ? 0 : this.leaveBehind(roomId);
     const held = this.held([...SAMPLE_THINGS, FIRST_TABLE, ...DEFAULT_CHAT_TABS.map((tab) => tab.identifier)]);
     if (held.length > 0) this.setAside = [...(this.setAside ?? []), ...takeOutQuietly(held)];
     giveWayQuietly(this.held(TABLE_SELECTERS));
@@ -238,10 +252,30 @@ export class StartRoomService {
         if (Network.authorityPeerId == null && hasTableToItself()) {
           this.putBackWhatWasSetAside();
           if (this.putAway && !this.sampleHeld()) this.tabletopAction.makeDefaultTabletopObjects();
+        } else if (origin !== null) {
+          const what = along > 0 ? 'takenAlong' : 'leftBehind';
+          this.snackbar.show(this.t(`feature.lobby.tableEntry.${what}`, { count: along }));
         }
         this.letGo();
       } else this.comeBackIfOutside();
     };
+  }
+
+  /**
+   * Takes a table that came from elsewhere off this page alone, but for what goes along into the room,
+   * and has the page's fixtures give way to the room's. Answers how many things go along.
+   */
+  private leaveBehind(roomId: string): number {
+    const along = new Set(this.heldTable.alongInto(roomId));
+    const left = this.heldTable.things().filter((thing) => !along.has(thing));
+    this.setAside = [...(this.setAside ?? []), ...takeOutQuietly(left)];
+    if (along.size < 1) this.withheldBack ??= setWithheldAside();
+    giveWayQuietly(
+      this.objectStore
+        .getObjects<GameObject>()
+        .filter((object) => !isOrSitsUnder(object, isSeatOwnKind) && !this.heldTable.isOnTable(object))
+    );
+    return along.size;
   }
 
   /**
@@ -255,7 +289,7 @@ export class StartRoomService {
    * to answer starts on the sample too, and is told whether it keeps a room once the answer comes.
    */
   async prepare(hash: string = this.document.defaultView?.location.hash ?? ''): Promise<void> {
-    this.invited = parseInviteLink(hash) !== null;
+    this.invited = parseInviteLink(hash) !== null || asksForHandheld(hash);
     try {
       if (!this.store.isAvailable()) return;
       const asked = this.store.has(StartRoomStore.KEY).catch(() => null);
@@ -411,8 +445,13 @@ export class StartRoomService {
     if (!blob) return null;
     try {
       const file = new File([blob], 'start-room.zip', { type: 'application/zip' });
-      const result = await this.fileArchiver.load([file], undefined, { stillWanted: hasTableToItself, check: 'quiet' });
+      const result = await this.fileArchiver.load([file], undefined, {
+        stillWanted: hasTableToItself,
+        check: 'quiet',
+        tellsItself: true,
+      });
       this.brought = { images: result.images, audios: result.audios };
+      this.heldTable.takeAsOwn();
       return result;
     } catch (reason) {
       Logger.warn('[StartRoom] could not set out the start room', reason);
@@ -428,6 +467,7 @@ export class StartRoomService {
     this.original = null;
     this.putAway = false;
     this.setAside = null;
+    this.withheldBack = null;
   }
 
   /**
@@ -462,6 +502,8 @@ export class StartRoomService {
     this.setAside = null;
     if (!aside) return;
     putBackQuietly(aside);
+    this.withheldBack?.();
+    this.withheldBack = null;
     for (const tab of DEFAULT_CHAT_TABS) this.objectStore.get<ChatTab>(tab.identifier)?.markForRead();
   }
 

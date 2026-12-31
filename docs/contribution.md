@@ -99,7 +99,7 @@ specを絞るのは、変更がどのspecに届くかを説明できるときだ
 | ジョブ           | 内容                                    |
 | ---------------- | --------------------------------------- |
 | `Format`         | `npm run format:check`                  |
-| `Lint`           | `npm run lint`                          |
+| `Lint`           | `npm run lint`（警告が1件でも落ちる）   |
 | `Typecheck`      | `npm run typecheck`（アプリとspec）     |
 | `Test (ng test)` | `npm test`（Angular builderの設定）     |
 | `Test (vitest)`  | `npx vitest run`（`vitest.config.mts`） |
@@ -108,6 +108,8 @@ specを絞るのは、変更がどのspecに届くかを説明できるときだ
 
 ユニットテストの2経路は別ジョブに分けてある。片方だけ落ちることがあるので、
 チェック名で落ちた経路が分かるようにしている。
+どちらの経路も、`src/app/domain/`とそれ以外の2つに分けて同時に走らせる。時間はほぼ半分ずつで、
+片方はフォルダを名指しし、もう片方は同じフォルダを除くので、どこにspecを置いてもどちらかで走る。
 
 どちらの経路も、テストのビルドでは型を見ない。型は`npm run typecheck`が見る。
 型検査を一緒にすると、ビルドの時間の半分以上を使ううえ、全部のspecではNodeの既定のヒープ（4GB前後）に収まらない。
@@ -142,6 +144,22 @@ Web Workerは起動する側のファイルと一緒に読み込まれるもの�
 - `package.json`の`version`がリリース番号
 - 更新は`chore(release): bump version to X.Y.Z`で1コミットに切り出す
 - 機能変更・バージョンバンプ・ドキュメント整備を同じコミットに混ぜない
+
+### 安定版
+
+設置する人に勧める版を月に1つ選ぶ。番号の置き場所は[website/stable.json](../website/stable.json)だけで、サイトの`<StableVersion />`と[release.yml](../.github/workflows/release.yml)がここを読む。
+
+選ぶとき
+
+1. 出て7日以上たった版のうち、重い不具合（卓が開かない・保存が壊れる・部屋に入れない・隠した物が見える）の報告が残っていない、いちばん新しい版を候補にする。候補の版よりあとに入った`fix`も見て、直す前の不具合を抱えたままになる版を避ける
+2. `website/stable.json`に、`version`（`1.97.0`のように`v`なし）・`server`（組にする部屋のサーバーの版。同じ`PROTOCOL_VERSION`で話すもの）・`chosen`（`2027年1月5日`のような日付）を書いてmainに入れる。`release.yml`がGitHubの「Latest」をその版に付け直す
+3. 前の安定版からの変更点を、リリースノートの1ページにまとめる
+
+直しを足すとき
+
+1. 安定版のタグから`1.97.x`の形の名前で枝を切り、mainで直したコミットを`git cherry-pick -x`で移す。入れるのは重い不具合の`fix`だけ。`feat`を入れると番号がmainとぶつかり、semantic-releaseが止まる
+2. 枝へのPRをマージすると`v1.97.1`が出る。配信先への反映は走らない
+3. mainの`website/stable.json`を新しい番号にする。リリースノートのページもmainに足す
 
 ## ドキュメントの日本語
 
@@ -223,9 +241,10 @@ Web Workerは起動する側のファイルと一緒に読み込まれるもの�
   生成される`src/app/domain/dice/bcdice/bcdice-importers.generated.ts`の一覧から読み込む。システムは継承の系統ごとに
   約300KBずつ`groups/`のチャンクにまとめ、翻訳はその手前の別チャンクに分ける（ビルドを1,000ファイル未満に保つため）。
   新しいシステムが一覧に無いと、そのシステムを選んでもDiceBotで振られる
-- **キャラクターシートの取り込み先のシステムを足したときと、取り込み元のサイトが入力欄を変えたときは**、スクリプトの先頭の一覧を直して
-  `node scripts/generate-charasheet-label-maps.mjs`（キャラクター保管所）か`node scripts/generate-appspot-label-maps.mjs`（キャラクターシート倉庫）を
-  リポジトリのルートで実行する。各サイトの入力ページを読んで`src/app/domain/character/import/`の`*-label-maps.generated.ts`を書き直すので、差分を確かめてコミットする
+- **キャラクターシートの取り込み先のシステムを足したときと、取り込み元のサイトが入力欄を変えたときは**、`import-systems.ts`の一覧を直して
+  `node scripts/generate-sheet-layouts.mjs archive`（キャラクター保管所。`warehouse`はキャラクターシート倉庫、`ytsheet`はゆとシート）を
+  リポジトリのルートで実行する。各サイトの入力ページの表を読んで`src/app/domain/character/import/layouts/`の`*-layouts.generated.ts`を書き直すので、差分を確かめてコミットする。
+  `--from <フォルダ>`を付けると、取ったページをそこに置き、次からはサイトに取りに行かない
 
 ## 依存の脆弱性（`npm audit`）
 

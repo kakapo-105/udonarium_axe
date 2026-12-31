@@ -1921,7 +1921,7 @@ describe('GameObjectInventoryComponent', () => {
           'input[type="range"][name="data-current-value"]'
         ) as HTMLInputElement;
         expect(gauge).toBeTruthy();
-        expect(gauge.style.getPropertyValue('--max')).toBe('0');
+        expect(gauge.style.getPropertyValue('--max')).toBe('100');
         expect(gauge.style.color).toBe('');
       });
 
@@ -2697,6 +2697,14 @@ describe('GameObjectInventoryComponent in a panel laid out narrow', () => {
 
   it('stands them there too in a low band', () => {
     fit.set({ narrow: false, low: true });
+
+    expect(settingsStrip()).toBe('filter');
+  });
+
+  it('stands them there on a phone, whose screen the panel fills', () => {
+    fit.set({ narrow: false, low: false });
+    const compact = signal(true);
+    Object.defineProperty(fixture.componentInstance, 'isCompact', { value: compact });
 
     expect(settingsStrip()).toBe('filter');
   });

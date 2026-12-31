@@ -29,6 +29,7 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'features/alarm/alarm-event-handler.service.ts': 'opens the alarm panel somewhere on the screen',
   'features/battle-cut-in/battle-cut-in-overlay/battle-cut-in-overlay.component.ts':
     'covers the whole screen, docked panels included',
+  'features/bug-report/bug-report-facts.service.ts': 'tells how large the window is in a report',
   'features/card/hand-rail/hand-rail.component.ts':
     'follows the window being resized; fits its fan to the range by the docked columns',
   'features/character/game-character-sheet/cut-in-portrait-fit-dialog.component.ts': 'sizes a dialog to the screen',
@@ -60,6 +61,7 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'features/tabletop/game-table/table-mouse-gesture.ts':
     'scrolls a page of the wheel by the height of the window, as the browser counts a page',
   'features/visual-novel/visual-novel-overlay/visual-novel-overlay.component.ts': 'covers the whole screen',
+  'features/watch/watch-page/watch-page.component.ts': 'is a page of its own, with no table and no docks',
   'ui/anchored-popover.ts': 'keeps a pop-up on the screen',
   'ui/components/button-guide/button-guide.component.ts':
     'writes the names beside the menu button where the screen has room',
@@ -67,7 +69,10 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'ui/components/four-way-radial-menu/four-way-radial-menu.component.ts': 'keeps a menu on the screen',
   'ui/components/image-editor/image-edit-queue.service.ts': 'opens the editor in the middle of the screen',
   'ui/components/place-spotlight/place-spotlight.component.ts': 'lights a thing anywhere on the screen',
+  'ui/components/portrait-list/portrait-list.component.ts':
+    'draws the pop-up of portraits out to the edge of the screen',
   'ui/components/shortcut-sheet/shortcut-sheet.component.ts': 'opens a sheet over the screen',
+  'ui/components/ui-panel/panel-content-fit.ts': 'widens the window of its own a panel was taken out into',
   'ui/directives/text-tooltip.directive.ts': 'keeps a tooltip on the screen',
   'ui/near-rows/near-rows.ts': 'draws first the rows of a long list the window leaves in sight',
 };
@@ -79,6 +84,9 @@ const WINDOW_BOX_TEMPLATES: Readonly<Record<string, string>> = {
     'says the whole screen is a replay, inside a frame round the whole of it',
   'features/replay/replay-staging-banner/replay-staging-banner.component.html':
     'stands with the banner of a replay played on the board',
+  'features/yoki/yoki-door/yoki-door.component.html': 'asks over the whole window, docks and all',
+  'features/scenario-share/scenario-door/scenario-door.component.html':
+    'asks about the scenario the page was opened for, in the middle of the screen before there is a room to look at',
   'ui/components/shortcut-sheet/shortcut-sheet.component.html': 'lays the sheet of keys over the whole screen',
   'ui/components/snackbar/snackbar.component.html':
     'speaks across the whole screen, over the band docked at the foot of it where there is one',

@@ -2,27 +2,32 @@ import { clamp } from '@axe/core/util/clamp';
 import type { PictureEffectSample } from '@axe/domain/character/picture-effect';
 import type { GridType } from '@axe/domain/tabletop/grid-type';
 import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
+import { SHEET_LIFT_PX } from '@axe/domain/tabletop/world/block-faces';
 import { GroundCells } from '@axe/domain/tabletop/world/ground-cells';
 import { lyingDrawOrder } from '@axe/domain/tabletop/world/lying-order';
 import {
   type EyeAxes,
+  LYING_LIFT_PX,
   spriteAxes,
   type SpritePictureEffects,
   type TableWorldLook,
   type TableWorldSprite,
 } from '@axe/domain/tabletop/world/table-sprites';
 import { boxOverGround } from '@axe/infrastructure/table-3d/face-geometry';
-import { LAID_OVER_FACES } from '@axe/infrastructure/table-3d/floor-order';
+import { type FloorPull, HELD_OVER_FACES, LAID_OVER_FACES } from '@axe/infrastructure/table-3d/floor-order';
+import { standOn } from '@axe/infrastructure/table-3d/furthest-first';
+import { type FlatStand, liftToEye, type SeeingEye } from '@axe/infrastructure/table-3d/lift-to-eye';
 import {
   PictureEffectNodes,
   type PictureGlowDetail,
   type WrittenPictureEffect,
 } from '@axe/infrastructure/table-3d/picture-effect-nodes';
 import type { DarknessTaking } from '@axe/infrastructure/table-3d/veil';
+import { wearNumber, wornNumber, wornPicture } from '@axe/infrastructure/table-3d/worn-by-material';
 import { sceneDirection } from '@axe/infrastructure/three-kit/board-space';
 import { colourNode } from '@axe/infrastructure/three-kit/colour-node';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
-import { float, max, sRGBTransferEOTF, sRGBTransferOETF, texture, vec4 } from 'three/tsl';
+import { float, max, sRGBTransferEOTF, sRGBTransferOETF, vec4 } from 'three/tsl';
 import {
   type BufferGeometry,
   CanvasTexture,
@@ -33,6 +38,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
+  type Node,
   PlaneGeometry,
   SRGBColorSpace,
   Texture,
@@ -65,6 +71,15 @@ export const FIRST_LYING = 10;
  */
 export const SHADOW_CASTERS_LAYER = 1;
 
+/**
+ * How far off where it stands a picture held upright is drawn, to the side of the eye, in table pixels
+ * (see {@link liftToEye}). Stood in the plane of the side of a block, as a note put in a frame made of one
+ * is, it could not be told apart from the side by the depth, and showed through it in stripes or not at
+ * all. It is between how far off its place the side of a block with no thickness is drawn and how far what
+ * lies on a white board is lifted off it, so it shows over the one and under the other.
+ */
+const HELD_LIFT_PX = (SHEET_LIFT_PX + LYING_LIFT_PX) / 2;
+
 /** How far into its picture a board throwing a shadow lets light through, as a share of its opacity. */
 const CASTER_ALPHA_TEST = 0.5;
 
@@ -83,6 +98,17 @@ function turnAlong(across: { x: number; y: number; z: number }, down: { x: numbe
 /** Whether a sprite stands up off what it stands on, turned to the eye or held upright, rather than lying on it. */
 function standsUp(sprite: TableWorldSprite): boolean {
   return sprite.facing === 'eye' || Math.abs(sprite.facing.down.z) > 0.5;
+}
+
+/** Whether a sprite is held upright a set way, rather than turned to the eye or lying on a face. */
+function isHeld(sprite: TableWorldSprite): boolean {
+  return sprite.order === undefined && sprite.facing !== 'eye';
+}
+
+/** How far ahead of the faces of the blocks a sprite is drawn, where it lies on one or may stand against one. */
+function pullOf(sprite: TableWorldSprite): FloorPull | null {
+  if (sprite.order !== undefined) return LAID_OVER_FACES;
+  return isHeld(sprite) ? HELD_OVER_FACES : null;
 }
 
 /** An eye for working out the way a sprite lies that does not turn to the eye, which never reads it. */
@@ -148,6 +174,9 @@ export class SpriteLayer {
   private readonly casterMaterials = new Map<string, MeshBasicNodeMaterial>();
   private facingEye: readonly { readonly mesh: Mesh; readonly sprite: TableWorldSprite }[] = [];
   private eye: EyeAxes | null = null;
+  /** The pictures held upright a set way, and where each stands before it is lifted to the eye. */
+  private held: readonly { readonly mesh: Mesh; readonly stand: FlatStand }[] = [];
+  private seenFrom: SeeingEye | null = null;
   /** The raised ground of the floor a sprite that follows it lies over, or null where the floor is flat. */
   private floor: DrapedFloor | null = null;
   /** The floor's raised ground cell by cell, as the sprites that follow it are laid over it. */
@@ -273,6 +302,7 @@ export class SpriteLayer {
     this.laid = sprites;
     const wanted = new Set<string>();
     const facingEye: { mesh: Mesh; sprite: TableWorldSprite }[] = [];
+    const held: { mesh: Mesh; stand: FlatStand }[] = [];
     for (const sprite of sprites) {
       wanted.add(sprite.id);
       const look = lookKey(sprite, this.effectDetail);
@@ -291,6 +321,9 @@ export class SpriteLayer {
       mesh.visible = !sprite.hidden;
       if (this.drape(drawn, sprite)) continue;
       mesh.position.copy(sceneDirection(sprite.centre));
+      const [middle, half] = [sprite.centre.z, sprite.heightPx / 2];
+      const stand = standsUp(sprite) ? { from: middle - half, to: middle + half } : null;
+      for (const drawnAt of drawn.halo ? [mesh, drawn.halo] : [mesh]) standOn(drawnAt, stand);
       mesh.scale.set(sprite.widthPx, sprite.heightPx, 1);
       if (sprite.facing === 'eye') {
         facingEye.push({ mesh, sprite });
@@ -298,8 +331,15 @@ export class SpriteLayer {
       } else {
         const { across, down } = spriteAxes(sprite, UNUSED_EYE);
         mesh.quaternion.setFromRotationMatrix(turnAlong(across, down));
+        if (isHeld(sprite)) {
+          const front = new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion);
+          const stand = { middle: mesh.position.clone(), front, width: sprite.widthPx, height: sprite.heightPx };
+          held.push({ mesh, stand });
+        }
       }
     }
+    this.held = held;
+    this.liftHeld();
     for (const [id, drawn] of this.drawn) {
       if (wanted.has(id)) continue;
       this.forget(drawn);
@@ -398,10 +438,20 @@ export class SpriteLayer {
     }
   }
 
-  /** Turns the sprites that face the eye to an eye that now looks along these axes. */
-  face(axes: EyeAxes): void {
+  /**
+   * Turns the sprites that face the eye to an eye that now looks along these axes, and lifts those held
+   * upright to where it now is.
+   */
+  face(axes: EyeAxes, seenFrom: SeeingEye): void {
     this.eye = axes;
+    this.seenFrom = seenFrom;
     for (const { mesh, sprite } of this.facingEye) turnToEye(mesh, sprite, axes);
+    this.liftHeld();
+  }
+
+  private liftHeld(): void {
+    if (!this.seenFrom) return;
+    for (const { mesh, stand } of this.held) liftToEye(mesh, stand, HELD_LIFT_PX, this.seenFrom);
   }
 
   /**
@@ -504,13 +554,15 @@ export class SpriteLayer {
       opacity: sprite.opacity ?? 1,
       depthWrite: !lying,
       side: sprite.twoSided || sprite.drapes ? DoubleSide : FrontSide,
-      ...(lying ? LAID_OVER_FACES : {}),
+      ...pullOf(sprite),
     });
     if (sprite.look.kind === 'colour') material.color = new Color(sprite.look.colour);
     else {
       material.map = this.texture(sprite.look, sprite.widthPx, sprite.heightPx);
-      if (sprite.look.kind === 'picture') material.colorNode = shown(material.map, sprite.brightness);
-      else if (sprite.brightness !== 1) material.colorNode = dimmed(material.map, sprite.brightness);
+      const whole = sprite.brightness === 1;
+      if (sprite.look.kind === 'picture') material.colorNode = whole ? SHOWN : SHOWN_DIMMED;
+      else if (!whole) material.colorNode = DIMMED;
+      wearNumber(material, 'brightness', sprite.brightness);
     }
     this.dress(material, 'unlit');
     showOnceCome(material);
@@ -539,10 +591,10 @@ export class SpriteLayer {
       alphaTest: 0.01,
       depthWrite: !lying,
       side,
-      ...(lying ? LAID_OVER_FACES : {}),
+      ...pullOf(sprite),
     });
     material.map = picture;
-    material.colorNode = nodes.colour(picture, PICTURE_SHARPNESS, sprite.brightness);
+    material.colorNode = nodes.colour(picture, -PICTURE_FINER, sprite.brightness);
     material.opacityNode = nodes.opacity;
     material.positionNode = nodes.placed(false);
     this.dress(material, 'unlit');
@@ -553,7 +605,7 @@ export class SpriteLayer {
         transparent: true,
         depthWrite: false,
         side,
-        ...(lying ? LAID_OVER_FACES : {}),
+        ...pullOf(sprite),
       });
       halo.map = picture;
       halo.colorNode = nodes.halo(picture, this.effectDetail);
@@ -606,25 +658,25 @@ export class SpriteLayer {
  * averaging, which comes out softer than the page draws a picture shrunk, and a piece's picture,
  * stood up to face the camera, is read at that size all over.
  */
-const PICTURE_SHARPNESS = -1;
+const PICTURE_FINER = 1;
+
+/** The picture a sprite's material wears, and how bright it is drawn, one node of each for every sprite; see {@link wornPicture}. */
+const WORN = wornPicture(PICTURE_FINER);
+const BRIGHTNESS = wornNumber('brightness');
 
 /**
  * A picture whose colours carry its clearness, as a sprite's picture is held, shown as the page
- * shows it: its colours taken back apart from its clearness, and dimmed as the page dims one.
+ * shows it: its colours taken back apart from its clearness.
  */
-function shown(picture: Texture, brightness: number) {
-  const sampled = texture(picture).bias(float(PICTURE_SHARPNESS));
-  const colour = colourNode(sampled.rgb.div(max(sampled.a, float(0.0001))));
-  if (brightness === 1) return vec4(colour, sampled.a);
-  const scaled = colourNode(sRGBTransferOETF(colour)).mul(float(brightness));
-  return vec4(colourNode(sRGBTransferEOTF(scaled)), sampled.a);
-}
+const SHOWN = vec4(colourNode(WORN.rgb.div(max(WORN.a, float(0.0001)))), WORN.a);
+/** The same, dimmed as the page dims one. */
+const SHOWN_DIMMED = vec4(dimmed(SHOWN.rgb), WORN.a);
+/** A picture whose colours are its own, dimmed as the page dims one. */
+const DIMMED = vec4(dimmed(WORN.rgb), WORN.a);
 
-/** A picture dimmed as the page dims one, by scaling its colours as they are written, in sRGB. */
-function dimmed(picture: Texture, brightness: number) {
-  const sampled = texture(picture).bias(float(PICTURE_SHARPNESS));
-  const scaled = colourNode(sRGBTransferOETF(sampled.rgb)).mul(float(brightness));
-  return vec4(colourNode(sRGBTransferEOTF(scaled)), sampled.a);
+/** Colours dimmed as the page dims a picture's, by scaling them as they are written, in sRGB. */
+function dimmed(colours: Node<'vec3'>): Node<'vec3'> {
+  return colourNode(sRGBTransferEOTF(colourNode(sRGBTransferOETF(colours)).mul(BRIGHTNESS)));
 }
 
 /** Draws a material wearing a picture only once the picture has come; one wearing a frame of its own is always drawn. */
@@ -646,7 +698,7 @@ function lookKey(sprite: TableWorldSprite, effectDetail: PictureGlowDetail): str
       : look.kind === 'colour'
         ? `colour:${look.colour}`
         : frameKey(look, sprite.widthPx, sprite.heightPx);
-  const key = `${shown}|${sprite.brightness}|${sprite.opacity ?? 1}|${sprite.twoSided}|${sprite.order !== undefined}|${!!sprite.drapes}`;
+  const key = `${shown}|${sprite.brightness}|${sprite.opacity ?? 1}|${sprite.twoSided}|${sprite.order !== undefined}|${isHeld(sprite)}|${!!sprite.drapes}`;
   const effects = effectsOf(sprite);
   return effects ? `${key}|effects:${effects.code}|${effects.lying}|${effectDetail}` : key;
 }

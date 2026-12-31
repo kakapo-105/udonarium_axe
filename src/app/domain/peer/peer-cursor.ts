@@ -128,6 +128,21 @@ export class PeerCursor extends GameObject {
    * so while one that may take turns is in the room the parts act in their body's turn.
    */
   @SyncVar() partTurnProtocol = '';
+  /**
+   * `1` once this peer's version shows the safety signal. Empty on a cursor from a version before that, on whose
+   * screen no signal ever shows and which offers no button to give one.
+   */
+  @SyncVar() safetyProtocol = '';
+  /**
+   * `1` once this peer's version is handed the roles of a scenario. Empty on a cursor from a version before that, which
+   * has nowhere to show what it is handed.
+   */
+  @SyncVar() handoutProtocol = '';
+  /**
+   * The phones this user holds beside this screen, by their peer ids with commas between (see `HandheldDeskService`). Each
+   * is a peer of its own with no cursor, so that whoever has one is one person still.
+   */
+  @SyncVar() handheld = '';
 
   /**
    * The mark of the piece of an adventure this peer is carrying by hand, which is nowhere until it is put
@@ -342,6 +357,8 @@ export class PeerCursor extends GameObject {
   }
 
   chatColorCode: string[] = [...DEFAULT_CHAT_COLOR_CODES];
+  /** Which of the three this seat speaks in as itself, from 0: as its browser keeps it, like the colours themselves. */
+  chatColorSlot = 0;
   /** The bubble each colour is shown on, per theme. An empty entry is worked out instead. */
   chatBubbleLight: string[] = [...DEFAULT_CHAT_BUBBLE_CODES];
   chatBubbleDark: string[] = [...DEFAULT_CHAT_BUBBLE_CODES];
@@ -377,6 +394,10 @@ export class PeerCursor extends GameObject {
   /** The local user's role; a player until their own cursor exists. */
   static get myRole(): PeerRole {
     return PeerCursor.myCursor?.role ?? DEFAULT_PEER_ROLE;
+  }
+  /** This seat as a chat tab asks about it: the local user's role and id. */
+  static get mySeat(): { role: PeerRole; userId: string } {
+    return { role: PeerCursor.myRole, userId: PeerCursor.myUserId };
   }
   /** Whether the local user is the game master; false until their own cursor exists. */
   static get isMyselfGameMaster(): boolean {
@@ -499,6 +520,13 @@ export class PeerCursor extends GameObject {
     return this.find(PeerCursor.userIdMap, userId, true);
   }
 
+  /** Who holds a peer that is a phone beside a screen of theirs (`handheld`); null for one that is no phone. */
+  static holderOf(peerId: PeerId): PeerCursor | null {
+    if (peerId.length < 1) return null;
+    const cursors = ObjectStore.instance.getObjects<PeerCursor>(PeerCursor);
+    return cursors.find(({ handheld }) => `${handheld}`.split(',').includes(peerId)) ?? null;
+  }
+
   /** The cursor for a connection's peer id, which changes when a user reconnects; null for an empty or unknown id. */
   static findByPeerId(peerId: PeerId): PeerCursor | null {
     return this.find(PeerCursor.peerIdMap, peerId, false);
@@ -530,14 +558,17 @@ export class PeerCursor extends GameObject {
    * One already in place is thrown away rather than handed back. It carries a name, a role
    * and a picture that were settled by whatever put it there, and a caller asking for its
    * own cursor is asking for one whose state it can count on.
+   *
+   * One not shared stands for the reader on this screen alone, as on a phone held beside another screen of the same
+   * person, whose cursor there is the one everybody else sees.
    */
-  static createMyCursor(): PeerCursor {
+  static createMyCursor(isShared = true): PeerCursor {
     const previous = PeerCursor.myCursor;
     if (previous) ObjectStore.instance.remove(previous);
     PeerCursor.myCursor = new PeerCursor();
     PeerCursor.myCursor.peerId = getMyPeerId();
     PeerCursor.myCursor.isDisConnect = false;
-    PeerCursor.myCursor.initialize();
+    if (isShared) PeerCursor.myCursor.initialize();
     return PeerCursor.myCursor;
   }
 

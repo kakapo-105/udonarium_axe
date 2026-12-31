@@ -13,11 +13,15 @@ import { appWordsOf } from '@axe/testing/app-words';
 
 type Tree = Record<string, unknown>;
 
-function flatten(value: unknown, prefix = ''): Record<string, string> {
-  if (typeof value !== 'object' || value === null) return { [prefix]: String(value) };
-  return Object.entries(value as Tree).reduce<Record<string, string>>((all, [key, child]) => {
-    return { ...all, ...flatten(child, prefix.length > 0 ? `${prefix}.${key}` : key) };
-  }, {});
+function flatten(value: unknown, prefix = '', all: Record<string, string> = {}): Record<string, string> {
+  if (typeof value !== 'object' || value === null) {
+    all[prefix] = String(value);
+    return all;
+  }
+  for (const [key, child] of Object.entries(value as Tree)) {
+    flatten(child, prefix.length > 0 ? `${prefix}.${key}` : key, all);
+  }
+  return all;
 }
 
 function templatesIn(directory: string): string[] {
@@ -112,6 +116,17 @@ describe('translation keys', () => {
     );
 
     expect(empty).toEqual([]);
+  });
+
+  it('are in Chinese throughout, with the quotation marks of each way of writing it', () => {
+    const lines = (lang: string) => Object.entries(dictionaries[lang]);
+    // The site is called so everywhere, and the heading is the one written on the sheet itself.
+    const asItIs = /ゆとシート|バフの項目/g;
+    const chinese = [...lines('zh-Hans'), ...lines('zh-Hant')];
+
+    expect(chinese.filter(([, text]) => /[ぁ-ゖァ-ヺ]/.test(text.replace(asItIs, '')))).toEqual([]);
+    expect(lines('zh-Hans').filter(([, text]) => /[「」『』]/.test(text))).toEqual([]);
+    expect(lines('zh-Hant').filter(([, text]) => /[“”‘’]/.test(text))).toEqual([]);
   });
 
   it('name, in the hint shown while an effect is held ready, the keys and the button that cast it and call it off', () => {

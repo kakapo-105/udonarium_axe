@@ -20,14 +20,19 @@ import { DiceTable } from '@axe/domain/dice/dice-table';
 import { createDefaultEffectPresets, DEFAULT_EFFECT_PRESET_SEEDS } from '@axe/domain/effect/builtin-effect-presets';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
+import { HandoutRole } from '@axe/domain/handout/handout-role';
 import { createDefaultCutIns, defaultCutInIdentifiers } from '@axe/domain/media/builtin-cut-ins';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
+import { ProgressClock } from '@axe/domain/progress-clock/progress-clock';
+import { SafetyLine } from '@axe/domain/safety/safety-line';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { SchedulePoll } from '@axe/domain/schedule/schedule-poll';
+import { StagePlan } from '@axe/domain/stage-plan/stage-plan';
 import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
@@ -42,6 +47,54 @@ import { standsOnNoTable } from '@axe/domain/tabletop/table-lights';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+
+/**
+ * The kinds of thing a room holds, whatever each stands on: all a room read in takes the place of, and
+ * all of a table that stays out of somebody else's room as the seat it was open at goes in. A kind
+ * written into a room's save is named here, or it would stand twice once the save was read in again.
+ */
+export const ROOM_KINDS = [
+  GameTable,
+  GameTableMask,
+  GameTableScratchMask,
+  Terrain,
+  TableAmbience,
+  FloorPicture,
+  Party,
+  GameCharacter,
+  RangeArea,
+  TableRuler,
+  LightSource,
+  TextNote,
+  CardStack,
+  Card,
+  DiceSymbol,
+  Coin,
+  CutIn,
+  DiceTable,
+  EffectPreset,
+  EffectField,
+  StampPack,
+  BoardScene,
+  ScenarioText,
+  HandoutRole,
+  StagePlan,
+  SwitchFlag,
+  ProgressClock,
+  DungeonRun,
+  SchedulePoll,
+  SafetyLine,
+  ChatReaction,
+] as const;
+
+type RoomKind = (typeof ROOM_KINDS)[number];
+
+/** Everything of the room's held here, kind by kind, but for the kinds left out. */
+export function thingsOfRoom(leftOut: (kind: RoomKind) => boolean = () => false): GameObject[] {
+  return ROOM_KINDS.filter((kind) => !leftOut(kind)).flatMap((kind) =>
+    ObjectStore.instance.getObjects<GameObject>(kind.aliasName)
+  );
+}
 
 @SyncObject('room')
 export class Room extends GameObject implements InnerXml {
@@ -67,8 +120,9 @@ export class Room extends GameObject implements InnerXml {
   /**
    * Writes everything on the table into the save file: tables, parties, characters, ranges, rulers, lights, notes,
    * card stacks, loose cards, dice, coins, cut-ins, dice tables, effect presets and effect fields, the room's
-   * own sets of stamps with their pictures, the scenes and the scenario texts, the flags the switches
-   * keep, the adventure the room is on, and the stamps put on lines of chat.
+   * own sets of stamps with their pictures, the scenes, the scenario texts, the roles handed out and the plan of the session, the flags the switches
+   * keep, the adventure the room is on, the dates asked about for the next session with what was said of
+   * them, what the table agreed to leave out, and the stamps put on lines of chat.
    *
    * Cards inside a stack are written with their stack. Stamps are written only for lines still in the
    * chat, since those on a line that went with its tab answer nothing. What the master has put out of
@@ -102,8 +156,15 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(StampPack),
       ...BoardScene.all(),
       ...ScenarioText.all(),
+      ...HandoutRole.all(),
+      ...ObjectStore.instance.getObjects(StagePlan),
       ...ObjectStore.instance.getObjects(SwitchFlag),
+      ...ObjectStore.instance
+        .getObjects(ProgressClock)
+        .filter((clock) => !clock.masterOnly || PeerCursor.isMyselfGameMaster),
       ...ObjectStore.instance.getObjects(DungeonRun),
+      ...ObjectStore.instance.getObjects(SchedulePoll),
+      ...ObjectStore.instance.getObjects(SafetyLine),
       ...ObjectStore.instance
         .getObjects(ChatReaction)
         .filter((reaction) => ObjectStore.instance.get(reaction.messageIdentifier) instanceof ChatMessage),
@@ -138,34 +199,11 @@ export class Room extends GameObject implements InnerXml {
     const bringsPresets = brings(EffectPreset.aliasName);
     const bringsCutIns = brings(CutIn.aliasName);
     const bringsReactions = brings(ChatReaction.aliasName);
-    const objects: GameObject[] = [
-      ...ObjectStore.instance.getObjects(GameTable),
-      ...ObjectStore.instance.getObjects(GameTableMask),
-      ...ObjectStore.instance.getObjects(GameTableScratchMask),
-      ...ObjectStore.instance.getObjects(Terrain),
-      ...ObjectStore.instance.getObjects(TableAmbience),
-      ...ObjectStore.instance.getObjects(FloorPicture),
-      ...ObjectStore.instance.getObjects(Party),
-      ...ObjectStore.instance.getObjects(GameCharacter),
-      ...ObjectStore.instance.getObjects(RangeArea),
-      ...ObjectStore.instance.getObjects(TableRuler),
-      ...ObjectStore.instance.getObjects(LightSource),
-      ...ObjectStore.instance.getObjects(TextNote),
-      ...ObjectStore.instance.getObjects(CardStack),
-      ...ObjectStore.instance.getObjects(Card),
-      ...ObjectStore.instance.getObjects(DiceSymbol),
-      ...ObjectStore.instance.getObjects(Coin),
-      ...(bringsCutIns ? ObjectStore.instance.getObjects(CutIn) : []),
-      ...ObjectStore.instance.getObjects(DiceTable),
-      ...(bringsPresets ? ObjectStore.instance.getObjects(EffectPreset) : []),
-      ...ObjectStore.instance.getObjects(EffectField),
-      ...ObjectStore.instance.getObjects(StampPack),
-      ...ObjectStore.instance.getObjects(BoardScene),
-      ...ObjectStore.instance.getObjects(ScenarioText),
-      ...ObjectStore.instance.getObjects(SwitchFlag),
-      ...ObjectStore.instance.getObjects(DungeonRun),
-      ...(bringsReactions ? ObjectStore.instance.getObjects(ChatReaction) : []),
-    ];
+    const stays = (kind: RoomKind): boolean =>
+      (kind === EffectPreset && !bringsPresets) ||
+      (kind === CutIn && !bringsCutIns) ||
+      (kind === ChatReaction && !bringsReactions);
+    const objects = thingsOfRoom(stays);
 
     const reLoadOk = this.reloadCheck.answerCheck();
     if (reLoadOk) {

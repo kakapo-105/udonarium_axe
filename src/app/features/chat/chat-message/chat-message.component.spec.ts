@@ -15,13 +15,11 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { ThemeService } from '@axe/application/ui/theme.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { emitFileLoaded } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
@@ -45,6 +43,7 @@ import { ChatMessageComponent } from '@axe/features/chat/chat-message/chat-messa
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
 import { beMyself } from '@axe/testing/peer-context-stub';
+import { lookBy, setSeatDisplay } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { loadLinkify } from '@axe/ui/text-decoration/linkify-loader';
 import type { MockInstance } from 'vitest';
@@ -144,6 +143,37 @@ describe('ChatMessageComponent', () => {
     } finally {
       ImageStorage.instance.delete(image.identifier);
     }
+  });
+
+  describe('a line in the reader’s own language', () => {
+    const translation = () => (fixture.nativeElement as HTMLElement).querySelector('chat-line-translation');
+
+    async function shown(fields: Partial<ChatMessage>, asked = true): Promise<void> {
+      beMyself('me');
+      TestBed.inject(ChatPreferencesService).setTranslate(asked);
+      const message = new ChatMessage();
+      message.from = 'ann';
+      message.name = 'Ann';
+      message.text = 'Open the gate';
+      Object.assign(message, fields);
+      message.initialize();
+      fixture.componentRef.setInput('chatMessage', message);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    afterEach(() => localStorage.removeItem('chat-preferences'));
+
+    it('stands under what another person said, once the reader asks for it', async () => {
+      await shown({});
+      await vi.waitFor(() => expect(translation()).not.toBeNull());
+    });
+
+    it('is not looked for unless the reader asks', async () => {
+      await shown({}, false);
+      expect(translation()).toBeNull();
+    });
   });
 
   describe('a line answering a secret roll', () => {
@@ -1568,8 +1598,8 @@ describe('ChatMessageComponent', () => {
       const tickerSelection = TestBed.inject(ChatTickerSelectionService);
       const spy = vi.spyOn(tickerSelection, 'showMessage');
       // The band runs along the edge of a table looked straight down on, and nowhere else.
-      TestBed.inject(ViewModePreferenceService).choose('flat');
-      TestBed.inject(TabletopDisplayService).set({ multiAngleTickerEnabled: true });
+      lookBy('flat');
+      setSeatDisplay({ multiAngleTickerEnabled: true });
 
       fixture.detectChanges();
       const menu = menuFrom('more');
@@ -1867,7 +1897,7 @@ describe('ChatMessageComponent', () => {
       shown('third', { replyTo: original.identifier, quoteOf: original.identifier } as Partial<ChatMessage>);
       expect(fixture.nativeElement.textContent).toContain('秘密の合言葉');
 
-      original.makeAfterWhisper('third', 'サード', 2000);
+      original.makeAfterWhisper(['third'], ['サード'], 2000);
       await settle();
 
       expect(fixture.nativeElement.textContent).not.toContain('秘密の合言葉');
@@ -2336,8 +2366,8 @@ describe('ChatMessageComponent', () => {
     it('opens its menus for a guest too, holding only what a guest may do', () => {
       shown('someone');
       PeerCursor.myCursor.role = PeerRole.Guest;
-      TestBed.inject(ViewModePreferenceService).choose('flat');
-      TestBed.inject(TabletopDisplayService).set({ multiAngleTickerEnabled: true });
+      lookBy('flat');
+      setSeatDisplay({ multiAngleTickerEnabled: true });
       fixture.detectChanges();
       const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
 

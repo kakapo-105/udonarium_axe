@@ -107,7 +107,7 @@ zipでは画像を取り込む前に、`data.xml`の頭4096バイトから`<room
 新しい部屋のコマと見本の部屋のコマには、この5つを書かない。これらの属性ができる前の保存は、区分を一覧だけで決め、リセットで値を1つも変えない。
 属性を知らない版のAxeは、`ObjectNode`の属性としてそのまま持ち、保存にも書き出す。新しい物も新しいSyncVarも足していないので、部屋のサーバーの封筒の形は変わらない。
 
-テーブルの「このテーブルで勧める見せ方」（`GameTable`の`topDownLook`）も、無いことに意味がある属性である。
+テーブルがすすめる見せ方（`GameTable`の`topDownLook`）も、無いことに意味がある属性である。
 初期値の無いSyncVarなので、欄の無い保存（それより前の保存とフォークの保存）を読むと、どのテーブルにも勧めは無い。
 勧めを消すときは`removeAttribute`で属性ごと外すので、勧めの無いテーブルの保存には欄が出ない。全部切りの勧めは`plain`と書き、勧めの無いテーブルと区別する。
 フォークの部屋設定にある同じ趣旨の設定は読み替えない。本家やほかのツールの形式から取り込んだテーブルにも勧めは付かない。
@@ -176,9 +176,12 @@ XMLを読んだとき、画像の欄の値が手元に無く画像の拡張子�
 | `axe-skin-images`    | スキンの背景の画像     | `SkinImageStore`              |
 | `axe-dice-images`    | 席が選んだダイスの画像 | `DiceImageStore`              |
 | `axe-start-room`     | 開始時の部屋のzip      | `StartRoomStore`              |
+| `axe-shelf`          | 自分の棚に入れた物     | `ShelfStore`                  |
+| `axe-documents`      | 開いたPDFとしおり      | `DocumentStore`               |
 
 名前は`core/storage/app-database-names`の`APP_DATABASES`にまとめ、ブラウザのデータの消去（`browser-data-wipe`）はデータベースを並べられないブラウザでもこの名前で消す。データベースを足したらここに足す。
 値は、WebKitのプライベートウィンドウが`Blob`を保存しないので、バイトと型（`storedBytesOf`）で書く。
+`axe-documents`のPDFだけは、数百MBをメモリへ読み出さないように`Blob`のまま書き、断られたら保存しない（[PDFの資料](../features/storage.md#pdfの資料)）。
 
 ### 同梱の素材
 

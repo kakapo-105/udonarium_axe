@@ -14,6 +14,7 @@ import {
 import { CardGameService } from '@axe/application/card/card-game.service';
 import { CardHandsService, type HandHolder } from '@axe/application/card/card-hands.service';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
+import { HandheldDeskService } from '@axe/application/handheld/handheld-desk.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import type { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -39,7 +40,7 @@ import { mayHideHandCard, mayRevealHandCard } from '@axe/domain/card/hand-reveal
 import { sortHandCards } from '@axe/domain/card/hand-sort';
 import { findTrumpPairs } from '@axe/domain/card/trump-card';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
-import { dockInsetsOf, isDockBand } from '@axe/domain/ui/panel-dock';
+import { DOCK_TOOL_COLUMN_MOST_PX, dockInsetsOf, isDockBand } from '@axe/domain/ui/panel-dock';
 import {
   carryOutHandDrop,
   handDropMove,
@@ -69,6 +70,7 @@ import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sor
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { InHandCoverComponent } from '@axe/ui/components/in-hand-cover/in-hand-cover.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
@@ -79,6 +81,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'hand-rail',
   templateUrl: './hand-rail.component.html',
   imports: [
+    InHandCoverComponent,
     DraggableDirective,
     TableBoundDirective,
     ToolDockDirective,
@@ -111,6 +114,7 @@ export class HandRailComponent {
   private readonly roomPanels = inject(RoomPanelService);
   private readonly cardGame = inject(CardGameService);
   private readonly cardHands = inject(CardHandsService);
+  protected readonly desk = inject(HandheldDeskService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly confirm = inject(ConfirmService);
   private readonly handSort = inject(HandSortPreferenceService);
@@ -249,13 +253,15 @@ export class HandRailComponent {
 
   /**
    * How the hand is fanned out: fitted to the table's part of the screen, or, docked in a column at
-   * the left or the right beside a panel, to the column. In a column of tools alone the column is
-   * as wide as the rail, which is fitted to the screen.
+   * the left or the right, to the column: as it is drawn beside a panel, and as wide as a column of tools
+   * alone may be otherwise, since that takes its width from the rail.
    */
   private readonly fanOptions = computed<HandFanOptions>(() => {
     const columns = this.dock.columns();
     const side = this.toolDock()?.side() ?? null;
-    if (side !== null && !isDockBand(side) && this.dock.holdsPanel(side)) return fitHandFanOptions(columns[side]);
+    if (side !== null && !isDockBand(side)) {
+      return fitHandFanOptions(this.dock.holdsPanel(side) ? columns[side] : DOCK_TOOL_COLUMN_MOST_PX);
+    }
     const insets = dockInsetsOf(columns);
     return fitHandFanOptions(this.viewportSize().width - insets.left - insets.right);
   });

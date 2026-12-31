@@ -2,6 +2,7 @@ import { signal, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
+import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -41,6 +42,10 @@ describe('RoomPanelService', () => {
   let openLazy: ReturnType<typeof vi.fn>;
   let standing: PanelService[];
 
+  /** A menu left as the narrow column of marks, beside which a panel opens from the corner. */
+  beforeEach(() => localStorage.setItem(STORAGE_KEYS.menuState, '{"open":true,"narrow":true,"pinned":false}'));
+  afterEach(() => localStorage.removeItem(STORAGE_KEYS.menuState));
+
   beforeEach(() => {
     openLazy = vi.fn();
     standing = [];
@@ -65,6 +70,21 @@ describe('RoomPanelService', () => {
     option(call).controls![0].press({ close: vi.fn(), windowed: () => false } as unknown as PanelService);
     return asked!;
   }
+
+  it('sends a panel to a window as large as it stood, for what was laid out for that room', () => {
+    let asked: PanelWindowRequest | null = null;
+    vi.spyOn(TestBed.inject(PanelWindowService), 'popOut').mockImplementation((request) => {
+      asked = request;
+      return true;
+    });
+    service.open('chatWindow');
+    const box = { left: 40, top: 60, width: 1016, height: 460 };
+    const frame = { panelCount: () => 1, pose: () => ({ box, folded: false, rotation: 0 }) };
+    const owner = { close: vi.fn(), windowed: () => false, standingFrame: frame };
+    option().controls![0].press(owner as unknown as PanelService);
+
+    expect(asked).toMatchObject({ width: 1016, height: 460 });
+  });
 
   it('opens the AI link panel on the game master’s half when asked for by that name, and only then turns it', () => {
     const view = TestBed.inject(AiLinkViewService);
@@ -308,6 +328,23 @@ describe('RoomPanelService', () => {
       105,
       300 + 2 * DOCK_ISLAND_GAP_PX + 110,
       40,
+    ]);
+    vi.restoreAllMocks();
+  });
+
+  it("opens a panel without a place of its own to the right of the menu's sheet where it is out, as far as the screen leaves room", () => {
+    const wide = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440);
+    TestBed.inject(MenuStateService).setNarrow(false);
+    service.open('tabletopDisplay');
+    wide.mockReturnValue(1000);
+    service.open('skin');
+    wide.mockReturnValue(700);
+    service.open('skin');
+
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).left)).toEqual([
+      START_PANEL_BESIDE_MENU + 5,
+      1000 - 720 - 16,
+      115,
     ]);
     vi.restoreAllMocks();
   });
@@ -675,15 +712,15 @@ describe('the panels the room opens with', () => {
       ['peerMenu', { ...peers, left: START_PANEL_BESIDE_MENU, returnsToDock: true }],
       ['chatWindow', { ...chat, left: START_PANEL_BESIDE_MENU }],
     ]);
-    expect(startChatPlace({ width: 900, height: 700 }, true).left).toBe(900 - START_CHAT_LEAST_WIDTH - 16);
+    expect(startChatPlace({ width: 860, height: 700 }, true).left).toBe(860 - START_CHAT_LEAST_WIDTH - 16);
     expect(startChatPlace({ width: 700, height: 700 }, true).left).toBe(700 - START_CHAT_LEAST_WIDTH - 16);
   });
 
   it('narrow the chat window to keep clear of the widgets down the right, no narrower than its least', () => {
-    expect(startChatPlace({ width: 1280, height: 720 }, true)).toEqual({
+    expect(startChatPlace({ width: 1180, height: 720 }, true)).toEqual({
       left: START_PANEL_BESIDE_MENU,
       top: 720 - START_CHAT_SIZE.height - 20,
-      width: 1280 - START_PANEL_BESIDE_MENU - 256,
+      width: 1180 - START_PANEL_BESIDE_MENU - 256,
       height: START_CHAT_SIZE.height,
     });
     expect(startChatPlace({ width: 1000, height: 720 }, true).width).toBe(START_CHAT_LEAST_WIDTH);
@@ -704,13 +741,13 @@ describe('the panels the room opens with', () => {
 describe('where the guide to the features opens after the welcome', () => {
   it('is to the right of the chat window, as wide as it is made where the screen has room for it', () => {
     expect(featureGuideStartPlace({ width: 1920, height: 1080 }, true)).toEqual({
-      left: 384 + 660 + 8,
+      left: START_PANEL_BESIDE_MENU + 660 + 8,
       top: FIRST_PANEL_TOP,
       width: FEATURE_GUIDE_SIZE.width,
       height: FEATURE_GUIDE_SIZE.height,
     });
-    expect(featureGuideStartPlace({ width: 1720, height: 1080 }, true).width).toBe(
-      1720 - START_RIGHT_TOOLS_PX - (384 + 660 + 8)
+    expect(featureGuideStartPlace({ width: 1660, height: 1080 }, true).width).toBe(
+      1660 - START_RIGHT_TOOLS_PX - (START_PANEL_BESIDE_MENU + 660 + 8)
     );
   });
 
@@ -755,6 +792,20 @@ describe('what follows the welcome', () => {
       ['peerMenu', { ...peerMenuStartPlace(view, true), returnsToDock: true }],
       ['featureGuide', featureGuideStartPlace(view, true)],
     ]);
+  });
+
+  it('leaves the guide closed where it would cover the chat window, unless its first steps are asked for', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(720);
+    const service = TestBed.inject(RoomPanelService);
+    const opened = vi.spyOn(service, 'openInTurn').mockImplementation(() => undefined);
+    const names = () => opened.mock.lastCall![0].map(([name]) => name);
+
+    service.afterWelcome(false);
+    expect(names()).toEqual(['peerMenu']);
+
+    service.afterWelcome(true);
+    expect(names()).toEqual(['peerMenu', 'featureGuide']);
   });
 
   it('is the guide alone on a phone, and only where its first steps are asked for', () => {

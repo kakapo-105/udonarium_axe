@@ -177,7 +177,7 @@ SkyWayとは次の3点で動きが変わる。
 
 ### プロトコルの版と契約
 
-`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは10）が、Axeとサーバーのやりとりの版である。
+`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは11）が、Axeとサーバーのやりとりの版である。
 版の違う`hello`はサーバーが`protocol-mismatch`で断り、断りの`error`にサーバーの版を載せる。Axeは、その版を話せるときだけ入り直す（[古い版のサーバーへの入り直し](#古い版のサーバーへの入り直し)）。
 封筒やイベントの形を変えたら、省略できる欄を足すだけでも版を上げる。サーバーの見せ方や書き換えの規則だけを変えたときも上げる。
 
@@ -197,7 +197,7 @@ SkyWayとは次の3点で動きが変わる。
 
 ### 古い版のサーバーへの入り直し
 
-Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい順に並べる（いまは10だけ。版9は通話と文字起こしの封筒を足した。版9のサーバーは、伏せた光源・ホワイトボード・射程範囲などを全席にそのまま配る。そのため、どちらの前の版も並べていない）。
+Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい順に並べる（いまは11だけ。版11は、GMが退室させるイベントを足した。版10のサーバーは、GMだけに見せる時計を全席にそのまま配る。そのため、前の版は並べていない）。
 先頭は`PROTOCOL_VERSION`で、2つ目からは入り直してよい前の版である。
 前の版は、封筒とイベントの形が同じで、サーバーの見せ方と書き換えの規則だけが違うと確かめてから手で足す。版を上げても、前の版は自動では並ばない。
 
@@ -255,6 +255,7 @@ Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい�
   古いAxeの席から届いた物は`syncData`ごと置き換わり、無い欄は`undefined`になる。`ObjectNode`を継ぐ物（`Config`・`GameTable`など）では、`getAttribute`が空文字を返す。読む側はどちらも既定値として扱う
 - 空文字を0と読ませない（`Number('')`は0）。
   `Config`の部屋のルールは、数を`readRuleNumber`（空と負の数は答えなし、書くときは-1）で、はい・いいえを`readRuleFlag`（`'1'`・`'0'`・空）で読む（`domain/tabletop/room-rules`）
+- 部屋に置いて部屋と一緒に保存する物は、`domain/peer/room`の`ROOM_KINDS`に加える。部屋の読み込みで入れ替える物と、ほかの人の部屋に入るときに片づける物は、どちらもこの一覧から決まる。加え忘れると、読み込みや入室のたびに二重になる。どの種類も一覧に載せるか、載せない理由を書くかを`domain/peer/room-kinds.spec.ts`が確かめる
 - 識別子は既定でUUID（`generateUuid`）。保存したXMLには識別子を書かず、読み込むと新しい識別子になる。
   ほかの物から識別子で指される物（`EffectPreset`・`Party`・`CutIn`・`BoardScene`・`ScenarioText`）だけが、`core/sync/persisted-identifier`で書き出して読み戻す
 - destroyした識別子では作り直せない。手元の`ObjectStore.add`は通しても、ほかの席とサーバーは削除の取り消しとして拒み、P2Pでは削除が返ってきて手元からも消える。

@@ -51,6 +51,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { visiblePartRelations } from '@axe/application/tabletop/piece-parts.service';
+import { SeatViewService } from '@axe/application/tabletop/seat-view.service';
 import { SharedFocusService } from '@axe/application/tabletop/shared-focus.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -65,7 +66,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { parsePortraitCommand } from '@axe/domain/chat/chat-portrait-command';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleSpeakTab, canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab, canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { paletteLineText, PaletteRow, paletteRowsOf } from '@axe/domain/chat/palette-rows';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
@@ -395,6 +396,7 @@ export class AutomationFacadeService {
   private readonly stealth = inject(StealthService);
   private readonly gameClock = inject(GameClockService);
   private readonly chatLint = inject(ChatLintService);
+  private readonly seatView = inject(SeatViewService);
   private readonly tabletop = inject(TabletopService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly novelMode = inject(VisualNovelModeService);
@@ -680,11 +682,11 @@ export class AutomationFacadeService {
           scopes: [...this.policy.scopes()],
           tabs: this.store
             .getObjects<ChatTab>(ChatTab)
-            .filter((tab) => canRoleViewTab(tab, PeerCursor.myRole))
+            .filter((tab) => canViewTab(tab, PeerCursor.mySeat))
             .map((tab) => ({
               identifier: tab.identifier,
               name: tab.name.slice(0, 256),
-              canSpeak: canRoleSpeakTab(tab, PeerCursor.myRole),
+              canSpeak: canSpeakInTab(tab, PeerCursor.mySeat),
             })),
         };
       case 'scene_list': {
@@ -737,7 +739,13 @@ export class AutomationFacadeService {
           role: PeerCursor.myRole,
           table: table ? { identifier: table.identifier, name: table.name.slice(0, 256) } : null,
           view: {
-            mode: this.tabletop.seatViewMode(),
+            mode: this.seatView.followsView()
+              ? 'auto'
+              : this.tabletop.isometric()
+                ? 'isometric'
+                : this.tabletop.mode2d()
+                  ? 'flat'
+                  : 'perspective',
             flat: this.tabletop.mode2d(),
             ccfoliaMode: {
               enabled: this.tabletop.ccfoliaModeEnabled(),
@@ -866,7 +874,7 @@ export class AutomationFacadeService {
       }
       case 'chat_wait': {
         onlyKeys(a, ['tabIds', 'waitSeconds', 'limit', 'pieces', 'settleSeconds']);
-        const visible = this.store.getObjects<ChatTab>(ChatTab).filter((tab) => canRoleViewTab(tab, PeerCursor.myRole));
+        const visible = this.store.getObjects<ChatTab>(ChatTab).filter((tab) => canViewTab(tab, PeerCursor.mySeat));
         const tabs =
           a['tabIds'] === undefined
             ? visible
@@ -1137,7 +1145,6 @@ export class AutomationFacadeService {
           text: signal(text),
           sendFrom: signal(speaker?.identifier ?? ''),
           gameType: signal(gameType),
-          path: asPalette ? 'palette' : 'chatWindow',
           mode: asPalette ? 'palette' : 'chat',
         });
         const problems = session
@@ -1560,9 +1567,8 @@ export class AutomationFacadeService {
 
   private tab(identifier: string, speak = false): ChatTab {
     const tab = this.store.get(identifier);
-    if (!(tab instanceof ChatTab) || !canRoleViewTab(tab, PeerCursor.myRole))
-      fail('NOT_FOUND', 'Visible tab not found.');
-    if (speak && !canRoleSpeakTab(tab, PeerCursor.myRole)) fail('FORBIDDEN', 'You cannot speak in this tab.');
+    if (!(tab instanceof ChatTab) || !canViewTab(tab, PeerCursor.mySeat)) fail('NOT_FOUND', 'Visible tab not found.');
+    if (speak && !canSpeakInTab(tab, PeerCursor.mySeat)) fail('FORBIDDEN', 'You cannot speak in this tab.');
     return tab;
   }
   /** A note as scene_list gives it: its title, and the cells it covers from the top-left. */

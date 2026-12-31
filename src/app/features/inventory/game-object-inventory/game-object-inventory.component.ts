@@ -80,6 +80,7 @@ import { InventoryRoundService } from '@axe/features/inventory/inventory-round.s
 import { InventoryRoundStripComponent } from '@axe/features/inventory/inventory-round-strip/inventory-round-strip.component';
 import { InventoryRoundViewComponent } from '@axe/features/inventory/inventory-round-view/inventory-round-view.component';
 import { InventoryViewPreferenceService } from '@axe/features/inventory/inventory-view-preference.service';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
@@ -87,6 +88,8 @@ import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-stat
 import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { AutoFocusDirective } from '@axe/ui/directives/auto-focus.directive';
 import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
+import { SliderFillDirective } from '@axe/ui/directives/slider-fill.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { NearRowDirective } from '@axe/ui/near-rows/near-row.directive';
 import { NearRowDrawnDirective } from '@axe/ui/near-rows/near-row-drawn.directive';
@@ -133,6 +136,8 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SliderFillDirective,
+    KeyPressDirective,
     TextTooltipDirective,
     NgClass,
     NgTemplateOutlet,
@@ -154,15 +159,6 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
   providers: [InventoryFilterService, InventoryViewPreferenceService],
 })
 export class GameObjectInventoryComponent {
-  /**
-   * A resource field's value read as a number for the gauge's custom properties, 0 for anything that
-   * is not a number. A value is anything a peer sends, so it never reaches a style string as it is.
-   */
-  asNumber(value: number | string): number {
-    const parsed = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
   /**
    * The maximum a resource gauge counts up to, written beside its value; null where none is set, as
    * an empty field is not a maximum of nought, or where it is not a number.
@@ -218,6 +214,7 @@ export class GameObjectInventoryComponent {
 
   private readonly panelService = inject(PanelService);
   protected readonly names = inject(PieceNameService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly inventoryService = inject(GameObjectInventoryService);
   private readonly contextMenuService = inject(ContextMenuService);
@@ -600,12 +597,12 @@ export class GameObjectInventoryComponent {
 
   /**
    * Whether the buttons beside the tabs stand at the end of the filter's strip instead: where the
-   * panel is laid out narrow or low, so that the tabs keep their row to themselves, and only while
-   * that strip is shown.
+   * panel is laid out narrow or low, or fills a phone's screen, so that the tabs keep their row to
+   * themselves, and only while that strip is shown.
    */
   readonly tabToolsInFilterRow = computed(() => {
     const fit = this.bodyFit();
-    return (fit.narrow || fit.low) && this.shows('filter');
+    return (fit.narrow || fit.low || this.isCompact()) && this.shows('filter');
   });
 
   /** What is on screen, which is the turn order whenever the panel is shrunk to it. */
@@ -1053,7 +1050,7 @@ export class GameObjectInventoryComponent {
   }
 
   private showChatPalette(gameObject: GameCharacter) {
-    this.objectPanels.openChatPalette(gameObject);
+    this.paletteShow.show(gameObject);
   }
 
   private showRemoteController(gameObject: GameCharacter) {

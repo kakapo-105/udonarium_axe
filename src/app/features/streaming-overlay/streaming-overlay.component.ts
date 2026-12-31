@@ -7,9 +7,10 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import type { ChatMessage } from '@axe/domain/chat/chat-message';
 import type { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { readableOn } from '@axe/domain/replay/replay-text-color';
 import { vnBodyOf } from '@axe/domain/visual-novel/vn-emote';
 import {
   buildOverlayFeed,
@@ -20,6 +21,12 @@ import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.compon
 import { splitRubyNotation } from '@axe/ui/text-decoration/decorate-chat-text';
 import { turnIndicatorSignal } from '@axe/ui/turn/turn-indicator.signal';
 import { TranslocoModule } from '@jsverse/transloco';
+
+/** The dark box a line is drawn on, as it is over a picture neither light nor dark, for a name to be read on. */
+const OVERLAY_GROUND: [number, number, number] = [0.225, 0.225, 0.225];
+
+/** What a name is drawn in where its colour cannot be read. */
+const OVERLAY_NAME_COLOUR = '#ffd479';
 
 /** A beat that only drops the older lines, so nothing sticks while the table is quiet. */
 const TICK_MS = 10_000;
@@ -55,12 +62,13 @@ export class StreamingOverlayComponent {
     this.objectChange.collectionOf('chat-tab')();
     this.objectChange.trackMyCursor();
 
-    const role = this.viewerRole();
+    // As whoever watches, who is nobody chosen to read a tab: such a tab stays off the screen shown to them.
+    const seat = { role: this.viewerRole(), userId: '' };
     const sources: OverlaySource[] = [];
     for (const tab of this.chat.chatTabs) {
       // Lines arrive as children of a tab, and without watching the version of the tab nothing notices.
       this.objectChange.versionOf(tab.identifier)();
-      if (tab.isSystemTab || !canRoleViewTab(tab, role)) continue;
+      if (tab.isSystemTab || !canViewTab(tab, seat)) continue;
       for (const message of recentOf(tab)) sources.push(this.sourceOf(message));
     }
     sources.sort((a, b) => a.order - b.order);
@@ -96,7 +104,7 @@ export class StreamingOverlayComponent {
       text: vnBodyOf(message.vnEmote, decodeI18nMessage(message.text, this.t)),
       timestamp: message.timestamp,
       order: message.index,
-      color: message.messColor,
+      color: readableOn(message.messColor, OVERLAY_GROUND, OVERLAY_NAME_COLOUR),
       isDice: message.isDicebot,
       isDirect: message.isDirect,
       isSecret: message.isSecret,

@@ -7,7 +7,7 @@
     <label class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
       {{ 'feature.tabletop.dungeonGenerator.props.kind' | transloco }}
     </label>
-    <div class="grid grid-cols-3 gap-1">
+    <div class="narrow:grid-cols-1 grid grid-cols-3 gap-1">
       @for (option of kinds; track option) {
         <button
           class="rounded-ui-sm inline-flex min-w-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1 py-1.5 text-[0.78rem] transition-[background,color]"
@@ -151,6 +151,7 @@
           (ngModelChange)="setFieldSize($event)"
         />
         <input
+          [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.fieldSize' | transloco"
           class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
           name="field-size-number"
           type="number"
@@ -184,6 +185,7 @@
             (ngModelChange)="setFieldDensity($event)"
           />
           <input
+            [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.density' | transloco"
             class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
             name="field-density-number"
             type="number"
@@ -224,6 +226,7 @@
             (ngModelChange)="setFieldRelief($event)"
           />
           <input
+            [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.relief' | transloco"
             class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
             name="field-relief-number"
             type="number"
@@ -276,6 +279,35 @@
         {{ 'feature.tabletop.dungeonGenerator.battlefield.props.costs' | transloco }}
       </label>
     }
+    <div>
+      <label class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
+        {{ 'feature.tabletop.dungeonGenerator.props.climb' | transloco }}
+      </label>
+      <div class="grid grid-cols-3 gap-1.5" data-own-mobile-layout>
+        @for (choice of climbs; track choice) {
+          <button
+            class="rounded-ui-sm inline-flex cursor-pointer items-center justify-center gap-1 border border-solid px-1 py-1.5 text-center text-[0.82rem] transition-[background,color]"
+            type="button"
+            [class]="
+              climb() === choice
+                ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+            "
+            [attr.data-testid]="'map-climb-' + choice"
+            [attr.aria-pressed]="climb() === choice"
+            (click)="climb.set(choice)"
+          >
+            @if (climb() === choice) {
+              <i class="material-icons text-[15px]! leading-none" aria-hidden="true">check</i>
+            }
+            {{ 'feature.tabletop.dungeonGenerator.climb.' + choice | transloco }}
+          </button>
+        }
+      </div>
+      <p class="text-ui-muted mt-1 text-[0.7rem]/snug">
+        {{ 'feature.tabletop.dungeonGenerator.climbHint.' + climb() | transloco }}
+      </p>
+    </div>
     @if (turns()) {
       <div>
         <label class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
@@ -325,6 +357,7 @@
           (ngModelChange)="roomCount.set($event)"
         />
         <input
+          [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.roomCount' | transloco"
           class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
           name="room-count-number"
           type="number"
@@ -366,6 +399,7 @@
             (ngModelChange)="setCorridorLeast($event)"
           />
           <input
+            [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.corridorLeast' | transloco"
             class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
             name="corridor-width-least-number"
             type="number"
@@ -381,6 +415,7 @@
             'feature.tabletop.dungeonGenerator.props.corridorMost' | transloco
           }}</span>
           <input
+            [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.corridorMost' | transloco"
             class="min-w-0 flex-1"
             id="corridor-width-most"
             name="corridor-width-most"
@@ -392,6 +427,7 @@
             (ngModelChange)="setCorridorMost($event)"
           />
           <input
+            [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.corridorMost' | transloco"
             class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
             name="corridor-width-most-number"
             type="number"
@@ -431,6 +467,7 @@
           (ngModelChange)="setDoorLeast($event)"
         />
         <input
+          [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.doorLeast' | transloco"
           class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
           name="door-width-least-number"
           type="number"
@@ -446,6 +483,7 @@
           'feature.tabletop.dungeonGenerator.props.doorMost' | transloco
         }}</span>
         <input
+          [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.doorMost' | transloco"
           class="min-w-0 flex-1"
           id="door-width-most"
           name="door-width-most"
@@ -457,6 +495,7 @@
           (ngModelChange)="setDoorMost($event)"
         />
         <input
+          [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.doorMost' | transloco"
           class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
           name="door-width-most-number"
           type="number"
@@ -493,6 +532,7 @@
             (ngModelChange)="setDoubleDoors($event)"
           />
           <input
+            [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.doubleDoors' | transloco"
             class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
             name="double-doors-number"
             type="number"
@@ -526,6 +566,7 @@
           (ngModelChange)="trapCount.set($event)"
         />
         <input
+          [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.traps' | transloco"
           class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
           name="traps-number"
           type="number"
@@ -665,6 +706,7 @@
           (ngModelChange)="setWallHeight($event)"
         />
         <input
+          [attr.aria-label]="'feature.tabletop.dungeonGenerator.props.wallHeight' | transloco"
           class="border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm w-16 shrink-0 border border-solid px-2 py-1.5 text-center text-[13px] outline-none"
           name="wall-height-number"
           type="number"
@@ -704,7 +746,7 @@
     </div>
     <!-- A hex board pays a block for every cell, since hexes do not gather into rectangles. -->
     @if (gridType() !== 0) {
-      <p class="text-ui-muted mt-1 text-[0.7rem] leading-snug">
+      <p class="text-ui-muted mt-1 text-[0.7rem]/snug">
         {{ 'feature.tabletop.dungeonGenerator.props.hexNote' | transloco }}
       </p>
     }
@@ -853,7 +895,7 @@
         {{ 'feature.tabletop.dungeonGenerator.status.tooMany' | transloco: { limit: maxTerrains } }}
       </div>
     } @else if (heavy()) {
-      <div class="mt-1 text-[0.78rem] opacity-80">
+      <div class="text-ui-muted mt-1 text-[0.78rem]">
         {{ 'feature.tabletop.dungeonGenerator.status.heavy' | transloco: { limit: heavyLimit } }}
       </div>
     }
@@ -919,7 +961,7 @@
         </button>
       </div>
       <pre
-        class="border-ui-border-panel bg-ui-input text-ui-text rounded-ui-sm m-0 max-h-48 overflow-auto border border-solid p-2 text-[0.72rem] leading-snug whitespace-pre"
+        class="border-ui-border-panel bg-ui-input text-ui-text rounded-ui-sm m-0 max-h-48 overflow-auto border border-solid p-2 text-[0.72rem]/snug whitespace-pre"
         >{{ summary() }}</pre>
     </div>
   }

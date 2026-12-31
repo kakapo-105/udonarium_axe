@@ -7,6 +7,7 @@ import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { Logger } from '@axe/core/logging/logger';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -24,6 +25,7 @@ import {
   encodeSwitchDefinition,
   newSwitchAction,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { ensureFogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { FilterType, GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { PLAIN_TOP_DOWN_LOOK, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
@@ -56,6 +58,22 @@ describe('GameTableSettingComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('covers the ground again only once told to, as nothing brings back what was cleared', async () => {
+    const table = new GameTable('table-with-fog');
+    table.initialize();
+    const reset = vi.spyOn(ensureFogMemoryOn(table), 'reset');
+    vi.spyOn(component, 'isEditable', 'get').mockReturnValue(true);
+    component.selectedTable = table;
+
+    const ask = vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockResolvedValue(false);
+    await component.resetFog();
+    expect(reset).not.toHaveBeenCalled();
+
+    ask.mockResolvedValue(true);
+    await component.resetFog();
+    expect(reset).toHaveBeenCalledTimes(1);
   });
 
   describe('with no table selected', () => {
@@ -128,11 +146,6 @@ describe('GameTableSettingComponent', () => {
     component.selectedTable = table;
 
     try {
-      expect(component.tableRecommendedView).toBe('perspective');
-      component.tableRecommendedView = 'flat';
-      expect(table.mode2d).toBe(true);
-      expect(table.viewRecommendationExplicit).toBe(true);
-
       fixture.detectChanges();
       await fixture.whenStable();
       const root = fixture.nativeElement as HTMLElement;
@@ -382,12 +395,11 @@ describe('GameTableSettingComponent', () => {
   });
 
   describe('a table deleted while it is still picked', () => {
-    it('takes no grid, snap or view written from its fields', () => {
+    it('takes no grid or snap written from its fields', () => {
       const table = new GameTable();
       table.gridShow = false;
       table.gridSnap = true;
       table.gridSnapStyle = GridSnapStyle.CENTER;
-      table.mode2d = false;
       table.initialize();
       component.selectGameTable(table.identifier);
       // A table taken out of the store counts as deleted, and a deleted one is not editable.
@@ -396,17 +408,15 @@ describe('GameTableSettingComponent', () => {
 
       component.tableGridShow = true;
       component.tableGridSnap = false;
-      component.tableRecommendedView = 'flat';
       component.tableSnapMode = 'vertex';
 
       expect(table.gridShow).toBe(false);
       expect(table.gridSnap).toBe(true);
       expect(table.gridSnapStyle).toBe(GridSnapStyle.CENTER);
-      expect(table.mode2d).toBe(false);
     });
   });
 
-  describe('the look the picked table advises those looking straight down', () => {
+  describe('what the picked table recommends', () => {
     let table: GameTable;
 
     beforeEach(async () => {
@@ -422,23 +432,38 @@ describe('GameTableSettingComponent', () => {
       table.destroy();
     });
 
-    const advising = () =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-testid="top-down-advice"]')!;
-
-    it('is written on the picked table by the master', () => {
-      PeerCursor.myCursor.role = PeerRole.GameMaster;
+    const control = (id: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`[data-testid="${id}"]`)!;
+    const drawn = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
       fixture.detectChanges();
+    };
 
-      advising().click();
+    it('is written on the picked table by the master, a view and a look from above apart from each other', async () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      await drawn();
+      expect(control('recommended-look-northUp')).toBeNull();
 
+      control('recommends-look').click();
+      await drawn();
       expect(topDownAdviceOf(table)).toEqual(PLAIN_TOP_DOWN_LOOK);
+      control('recommended-look-northUp').click();
+      expect(topDownAdviceOf(table)).toEqual({ ...PLAIN_TOP_DOWN_LOOK, northUp: true });
+      expect(table.mode2d).toBe(false);
+
+      control('recommended-view-flat').click();
+      expect(table.mode2d).toBe(true);
+      await drawn();
+      control('recommends-look').click();
+      expect(topDownAdviceOf(table)).toBeNull();
     });
 
-    it('is out of reach of a player, who may change the rest of the table', () => {
+    it('leaves a player, who may change the rest of the table, the view and not the look', async () => {
       PeerCursor.myCursor.role = PeerRole.Player;
-      fixture.detectChanges();
+      await drawn();
 
-      expect(advising().disabled).toBe(true);
+      expect(control('recommended-view-flat').disabled).toBe(false);
+      expect(control('recommends-look').disabled).toBe(true);
     });
   });
 

@@ -113,6 +113,9 @@ export function touchZoomInLimitZ(gridSize: number): number {
   return Math.max(0, TABLE_PERSPECTIVE_PX * (1 - zoomReachFor(gridSize)));
 }
 
+/** How a view of the table leans and which way it faces, in degrees. */
+export type TableFacing = Pick<TableCameraView, 'rotateX' | 'rotateZ'>;
+
 /** How far a slide of the pointer turns the camera that follows a piece round it, in degrees for each pixel. */
 const ORBIT_DEG_PER_PX = 0.25;
 
@@ -449,6 +452,17 @@ export class GameTableGestureService {
     // The following setViewMode must see the flattened view as already flat.
     this.flatMode = flat;
     if (flat) this.face({ rotateX: 0, rotateZ: 0 });
+  }
+
+  /** How the view leans and faces now, for standing it up to again once it has been laid flat. */
+  facing(): TableFacing {
+    return { rotateX: this.viewRotateX, rotateZ: this.viewRotateZ };
+  }
+
+  /** Stands a view that lay flat up again, leaning and facing as given, about what is at the middle of it. */
+  standUp(facing: TableFacing): void {
+    this.face(facing);
+    this.refreshView();
   }
 
   /** Faces the view otherwise about what is at the middle of it, or where it stands before the table is laid out. */

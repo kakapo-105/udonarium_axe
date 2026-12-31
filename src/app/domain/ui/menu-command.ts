@@ -146,14 +146,19 @@ export const MENU_TOGGLES = [
   'widgetHotbar',
   'widgetPlaceDock',
   'widgetTurnBar',
+  'widgetProgressClocks',
+  'widgetSeatView',
 ] as const;
 
 export type MenuToggleName = (typeof MENU_TOGGLES)[number];
 
-/** The settings that move on to their next choice when pressed, rather than having an off. */
+/**
+ * The settings that move on to their next choice when pressed, rather than having an off; the language,
+ * with more choices than anybody would press through, offers them in a menu.
+ */
 export const MENU_CYCLES = [
-  'viewMode',
   'theme',
+  'wordSize',
   'motion',
   'turnFocus',
   'renderLite',
@@ -172,6 +177,7 @@ export const MENU_ACTS = [
   'importCharacter',
   'startRoomKeep',
   'startRoomForget',
+  'installApp',
   'useMobileLayout',
   'turnNext',
   'turnPrev',
@@ -179,6 +185,11 @@ export const MENU_ACTS = [
   'buttonGuide',
   'manual',
   'firstPersonView',
+  'seatViewPerspective',
+  'seatViewIsometric',
+  'seatViewFlat',
+  'seatViewTabletop',
+  'seatViewFollow',
   'undo',
   'redo',
 ] as const;
@@ -367,7 +378,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('dungeonGenerator', 'map', 'dungeonGenerator', 'feature.tabletop.dungeonGenerator.title', {
     audience: 'gameMaster',
   }),
-  panel('tabletopDisplay', 'tablet', 'tabletopDisplay', 'app.fab.tabletopDisplay'),
+  panel('tabletopDisplay', 'view_in_ar', 'tabletopDisplay', 'app.fab.seatView', { testId: 'seat-view' }),
   panel('inventory', 'folder_shared', 'inventory', 'app.fab.inventory'),
   panel('buffManager', 'timeline', 'buffManager', 'feature.buffManager.title', { audience: 'playing' }),
   panel('statusAilment', 'list_alt', 'statusAilment', 'feature.statusAilment.title'),
@@ -401,12 +412,22 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'playing',
   }),
   panel('roomSnapshot', 'history', 'roomSnapshot', 'app.fab.roomSnapshot'),
+  panel('shelf', 'shelves', 'shelf', 'feature.shelf.title', { audience: 'playing' }),
+  panel('campaign', 'auto_stories', 'campaign', 'feature.campaign.title'),
+  panel('documents', 'menu_book', 'documents', 'feature.documents.title'),
+  panel('scenarioPack', 'library_add', 'scenarioPack', 'app.fab.scenarioPack', { audience: 'playing' }),
+  panel('handout', 'mail_lock', 'handout', 'feature.handout.title'),
+  panel('stagePlan', 'view_timeline', 'stagePlan', 'feature.stagePlan.title'),
+  panel('schedule', 'event', 'schedule', 'feature.schedule.panel'),
+  panel('safety', 'health_and_safety', 'safety', 'feature.safety.title'),
+  panel('scenarioList', 'travel_explore', 'scenarioList', 'feature.scenarioShare.list.title'),
   panel('replay', 'movie_filter', 'replay', 'app.fab.replay'),
   panel('menuEditor', 'tune', 'menuEditor', 'feature.menuEditor.title'),
   panel('panelLayouts', 'view_quilt', 'panelLayouts', 'feature.panelLayout.title', { testId: 'fab-panel-layouts' }),
   panel('featureGuide', 'manage_search', 'featureGuide', 'feature.featureGuide.title', {
     testId: 'fab-feature-guide',
   }),
+  panel('bugReport', 'bug_report', 'bugReport', 'feature.bugReport.title'),
 
   toggle('visualNovel', 'auto_stories', 'app.fab.visualNovel'),
   toggle('handRail', 'style', 'app.fab.hand', { audience: 'playing', testId: 'fab-entry-hand' }),
@@ -451,9 +472,9 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     stays: true,
   }),
   toggle('npcBar', 'groups', 'app.fab.npcBar', { audience: 'gameMaster' }),
-  toggle('topDownNorthUp', 'north', 'feature.tabletop.displaySetting.topDown_northUp', { dims: true }),
-  toggle('topDownBare', 'layers_clear', 'feature.tabletop.displaySetting.topDown_bare', { dims: true }),
-  toggle('topDownLabelsBelow', 'vertical_align_bottom', 'feature.tabletop.displaySetting.topDown_labelsBelow', {
+  toggle('topDownNorthUp', 'north', 'feature.tabletop.seatView.look_northUp', { dims: true }),
+  toggle('topDownBare', 'layers_clear', 'feature.tabletop.seatView.look_bare', { dims: true }),
+  toggle('topDownLabelsBelow', 'vertical_align_bottom', 'feature.tabletop.seatView.look_labelsBelow', {
     dims: true,
   }),
   toggle('denseLayout', 'density_medium', 'app.fab.denseOff', { testId: 'seat-dense-layout', stays: true }),
@@ -478,10 +499,12 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'maker',
     testId: 'seat-widget-placeDock',
   }),
+  widget('widgetSeatView', 'view_in_ar', 'app.fab.seatViewWidget', { testId: 'seat-widget-seatView' }),
+  widget('widgetProgressClocks', 'data_usage', 'app.fab.progressClocks', { testId: 'seat-widget-progressClocks' }),
   widget('widgetTurnBar', 'hourglass_top', 'app.fab.turnBar', { testId: 'seat-widget-turnBar' }),
 
-  cycle('viewMode', 'view_in_ar', 'app.fab.viewPerspective', { testId: 'seat-view' }),
   cycle('theme', 'brightness_auto', 'common.theme.auto', { testId: 'seat-theme' }),
+  cycle('wordSize', 'format_size', 'common.wordSize.standard', { testId: 'seat-word-size' }),
   cycle('motion', 'motion_photos_auto', 'common.motion.auto', { testId: 'seat-motion' }),
   cycle('turnFocus', 'center_focus_strong', 'feature.turnFocus.all', { testId: 'seat-turn-focus' }),
   cycle('renderLite', 'blur_circular', 'common.renderLite.auto', { testId: 'seat-render-lite' }),
@@ -506,7 +529,13 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   act('startRoomForget', 'settings_backup_restore', 'app.fab.startRoomForget', {
     testId: 'save-load-start-room-forget',
   }),
+  act('installApp', 'add_to_home_screen', 'app.fab.installApp', { testId: 'seat-install-app' }),
   act('useMobileLayout', 'smartphone', 'feature.mobile.useMobile', { testId: 'seat-use-mobile' }),
+  act('seatViewPerspective', 'view_in_ar', 'app.fab.seatViewPerspective', { stays: true }),
+  act('seatViewIsometric', 'layers', 'app.fab.seatViewIsometric', { stays: true }),
+  act('seatViewFlat', 'grid_view', 'app.fab.seatViewFlat', { stays: true }),
+  act('seatViewTabletop', 'tablet', 'app.fab.seatViewTabletop', { stays: true }),
+  act('seatViewFollow', 'hdr_auto', 'app.fab.seatViewFollow', { stays: true }),
   act('turnNext', 'chevron_right', 'feature.turnOrder.next', { audience: 'gameMaster' }),
   act('turnPrev', 'chevron_left', 'feature.turnOrder.prev', { audience: 'gameMaster' }),
   act('releaseOwnership', 'key_off', 'app.fab.releaseOwnership', { audience: 'gameMaster' }),
@@ -563,9 +592,26 @@ export function chatToolOf(command: MenuCommand): ChatToolName | null {
 
 const BY_KEY: ReadonlyMap<string, MenuCommand> = new Map(MENU_COMMANDS.map((command) => [command.key, command]));
 
-/** The command that goes by this name, or null where no such command exists in this version. */
+/** The commands this version has in the experimental build alone. */
+const EXPERIMENTAL_COMMANDS: ReadonlySet<string> = new Set(['voiceCall']);
+
+/**
+ * Whether a command is one this version has, but not in the build at hand: the arrangements that come with the
+ * app hold it in every build, and one without it neither draws it nor says it is missing.
+ */
+export function isLeftOutOfBuild(key: string, experimental: boolean = AXE_EXPERIMENTAL_VOICE): boolean {
+  return !experimental && EXPERIMENTAL_COMMANDS.has(key);
+}
+
+/**
+ * The commands that go by another name now, by the name an arrangement or a hotbar kept from before may
+ * hold them under.
+ */
+const RENAMED: ReadonlyMap<string, string> = new Map([['viewMode', 'tabletopDisplay']]);
+
+/** The command that goes by this name, or went by it once, or null where no such command exists in this version. */
 export function menuCommandOf(key: string): MenuCommand | null {
-  return BY_KEY.get(key) ?? null;
+  return BY_KEY.get(RENAMED.get(key) ?? key) ?? null;
 }
 
 const BY_PANEL: ReadonlyMap<string, MenuCommand> = new Map(
@@ -682,6 +728,7 @@ export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'widgetConnectionQuality',
   'widgetMiniPlayer',
   'widgetPlaceDock',
+  'widgetSeatView',
   'npcBar',
   'toolbarFollowsTurn',
   'panelLayouts',

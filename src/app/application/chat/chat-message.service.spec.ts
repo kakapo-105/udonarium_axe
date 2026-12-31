@@ -752,6 +752,33 @@ describe('ChatMessageService', () => {
       expect(message.to).toBe('cursor-away');
     });
 
+    it('sends one whisper to all the seats chosen, named after them all, a stamp as a line of words', () => {
+      const service = TestBed.inject(ChatMessageService);
+      PeerCursor.createMyCursor();
+      const chatTab = new ChatTab();
+      chatTab.initialize();
+      ObjectStore.instance.add(chatTab);
+      const seats = ['アキラ', 'ミナ'].map((name) => {
+        const cursor = new PeerCursor(`seat-${name}`);
+        cursor.initialize();
+        cursor.userId = `user-${name}`;
+        cursor.name = name;
+        return cursor;
+      });
+      const me = PeerCursor.myCursor.identifier;
+      const to = seats.map((cursor) => cursor.identifier).join(' ');
+
+      const said = service.sendMessage(chatTab, 'ないしょ', null, me, to)!;
+      const stamped = service.sendStamp(chatTab, 'roll:critical', '［大成功］', me, to)!;
+
+      for (const message of [said, stamped]) {
+        expect(message.sendTo).toEqual(['user-アキラ', 'user-ミナ']);
+        expect(message.name.endsWith(' > アキラ、ミナ')).toBe(true);
+        expect(message.isDisplayableTo('user-ハル')).toBe(false);
+      }
+      for (const cursor of seats) ObjectStore.instance.remove(cursor);
+    });
+
     it('sends a whisper to a cursor that went to the user it stood for, named as the cursor they came back on', () => {
       const service = TestBed.inject(ChatMessageService);
       PeerCursor.createMyCursor();
@@ -1196,6 +1223,17 @@ describe('ChatMessageService', () => {
 
       expect([asHero.name, asHero.sendFrom]).toEqual(['ヒロ', hero.identifier]);
       expect(asRoom.isSystemMessage).toBe(true);
+    });
+
+    it('says them as a piece in the colour it speaks in, with the bubble of that', () => {
+      const hero = GameCharacter.create('ヒロ', 1, '');
+      hero.chatColorCode = ['#aa0000', '#00aa00', '#0000aa'];
+      hero.chatBubbleLight = ['#ffeeee', '#eeffee', ''];
+      hero.chatColorSlot = 1;
+
+      const said = service.sendVerbatim(chatTab, '行くぞ', { kind: 'character', character: hero })!;
+
+      expect([said.messColor, said.messBubbleLight]).toEqual(['#00aa00', '#eeffee']);
     });
 
     it('says them as a piece in its first colour and bubbles, unless given a colour', () => {

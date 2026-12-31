@@ -11,13 +11,16 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ForegroundSeeThroughService } from '@axe/application/ui/foreground-see-through.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { emitSelectGameTable, triggerUpdateGameObject } from '@axe/core/event/domain-events';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
+import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ImageFile } from '@axe/core/storage/image-file';
+import { MAP_FILE_ACCEPT } from '@axe/core/storage/map-file';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { sameList } from '@axe/core/util/same-list';
@@ -64,13 +67,14 @@ import {
   MapImageGridAdjusterComponent,
   MapImageGridAdjusterResult,
 } from '@axe/features/tabletop/map-image-grid-adjuster/map-image-grid-adjuster.component';
-import { TopDownAdviceFieldComponent } from '@axe/features/tabletop/top-down-look/top-down-advice-field.component';
+import { ViewRecommendationFieldComponent } from '@axe/features/tabletop/seat-view/view-recommendation-field.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { UiImagePickerTileComponent } from '@axe/ui/components/image-picker-tile/image-picker-tile.component';
 import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 import { UiRangeNumberFieldComponent } from '@axe/ui/components/range-number-field/range-number-field.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -134,6 +138,7 @@ const WALLS: readonly WallField[] = [
   templateUrl: './game-table-setting.component.html',
   host: { class: 'block', '[attr.inert]': "isReadOnly() ? '' : null" },
   imports: [
+    KeyPressDirective,
     UiListDetailComponent,
     TextTooltipDirective,
     NgClass,
@@ -141,7 +146,7 @@ const WALLS: readonly WallField[] = [
     NgSelectComponent,
     NgSelectWindowDirective,
     TableBackgroundLayersComponent,
-    TopDownAdviceFieldComponent,
+    ViewRecommendationFieldComponent,
     UiImagePickerTileComponent,
     UiRangeNumberFieldComponent,
     UiEmptyStateComponent,
@@ -152,7 +157,10 @@ const WALLS: readonly WallField[] = [
 export class GameTableSettingComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly fileArchiver = inject(FileArchiver);
+  protected readonly mapFileAccept = MAP_FILE_ACCEPT;
   private readonly t = inject(TRANSLATE_FN);
+  private readonly confirm = inject(ConfirmService);
 
   /**
    * Whether this reader may only read the tables here: a guest, and a player where the room keeps the
@@ -321,22 +329,6 @@ export class GameTableSettingComponent {
     this.selectedTable.gridSnap = tableGridSnap;
   }
 
-  /**
-   * The view this table is best read in, which a reader following the table is given.
-   *
-   * It recommends rather than decides: a reader who has picked a view of their own keeps it. Writes
-   * are ignored while the table cannot be edited.
-   */
-  get tableRecommendedView(): 'perspective' | 'flat' {
-    const table = this.selectedTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
-    return this.tabletopService.recommendsFlatFor(table) ? 'flat' : 'perspective';
-  }
-  set tableRecommendedView(value: 'perspective' | 'flat') {
-    if (!this.isEditable || !this.selectedTable) return;
-    this.selectedTable.recommendView(value === 'flat');
-  }
-
   /** Whether the picked table is dark, so only what is lit shows. */
   get tableDarknessEnabled(): boolean {
     return this.selectedTable?.darknessEnabled ?? false;
@@ -473,9 +465,15 @@ export class GameTableSettingComponent {
    * Clears what the picked table's fog of war remembers as explored; does nothing while the table
    * cannot be edited.
    */
-  resetFog(): void {
+  async resetFog(): Promise<void> {
     const table = this.selectedTable;
     if (!this.isEditable || !table) return;
+    const asked = await this.confirm.ask({
+      message: this.t('feature.tabletop.tableSetting.fogResetConfirm'),
+      okLabel: this.t('feature.tabletop.tableSetting.fogReset'),
+      danger: true,
+    });
+    if (!asked || !this.isEditable) return;
     ensureFogMemoryOn(table).reset();
   }
 
@@ -879,6 +877,13 @@ export class GameTableSettingComponent {
   /** Every table in the room, for the table list. */
   getGameTables(): GameTable[] {
     return this.gameTables();
+  }
+
+  /** Has a table made of a map drawn for a virtual table, as one dropped on the table is. */
+  protected loadMap(input: HTMLInputElement): void {
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    if (files.length > 0) void this.fileArchiver.load(files);
   }
 
   /**

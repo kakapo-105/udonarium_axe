@@ -10,7 +10,9 @@
  * a button at least 44px wide, and a checkbox or a radio button is pressed by its label, 44px tall.
  * That holds in a part marked data-own-mobile-layout too, which otherwise sizes its own controls
  * for a phone, by its own width. A control marked touch-target keeps the size it is drawn at and is
- * pressed through a larger place round it instead (at the end of this file). The phone layout used
+ * pressed through a larger place round it instead (at the end of this file). The rows of a list a
+ * reader has asked to have close together, marked touch-close, keep the 32px they are drawn at: a
+ * larger place round each would lie over the next. The phone layout used
  * with a mouse, as a narrow window on a PC is, keeps the smaller sizes below, which a part sizing
  * its own controls is left out of. The table's pieces are pressed and dragged by the table, at the
  * size the table is drawn at.
@@ -39,7 +41,7 @@ body.mobile-layout:not(.touch-input)
 
 body.mobile-layout:not(.touch-input)
   :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
-  button:not(.material-icons):not([data-own-mobile-layout] *) {
+  button:not(.material-icons, .touch-close):not([data-own-mobile-layout] *) {
   min-height: 36px;
 }
 
@@ -62,10 +64,10 @@ body.mobile-layout.touch-input
     [role='button'],
     [role='tab'],
     input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
-    label:has(> input[type='checkbox'], > input[type='radio']),
+    label:has(> input[type='checkbox'], > input[type='radio'], > input[type='file']),
     .ng-select .ng-select-container,
     .ng-dropdown-panel .ng-option
-  ):not(game-table *, .material-icons, .touch-target) {
+  ):not(game-table *, .material-icons, .touch-target, .touch-close) {
   min-height: var(--touch-target);
 }
 
@@ -104,6 +106,30 @@ body.touch-input context-menu:has(li:nth-child(13)) li:not(:has(hr)) {
   padding-top: 0.3rem;
   padding-bottom: 0.3rem;
   font-size: 13px;
+}
+
+/*
+ * The buttons of a frame's title bar are 22px across and 2px apart on a tablet as on a PC. Under a
+ * finger each is pressed by the whole height of the bar and by half of what parts it from the next,
+ * and the last of them, which closes the frame, stands 8px further off, so that a finger after its
+ * neighbour does not close it.
+ */
+body.touch-input:not(.mobile-layout) panel-bar-button button {
+  position: relative;
+}
+
+body.touch-input:not(.mobile-layout) panel-bar-button button::after {
+  content: '';
+  position: absolute;
+  inset: -6px -1px;
+}
+
+body.touch-input:not(.mobile-layout) panel-bar-button + panel-bar-button:last-child button {
+  margin-left: 8px;
+}
+
+body.touch-input:not(.mobile-layout) panel-bar-button + panel-bar-button:last-child button::after {
+  inset-inline: -5px -6px;
 }
 
 /*

@@ -13,7 +13,7 @@
       @for (item of rangeTypeItems; track item.type) {
         <button
           type="button"
-          class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex cursor-pointer flex-col items-center gap-0.75 border border-solid px-1 pt-2 pb-1.5 text-[0.75em] leading-[1.2] whitespace-nowrap transition-[background,color,border-color] [&_.material-icons]:text-[18px]!"
+          class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex cursor-pointer flex-col items-center gap-0.75 border border-solid px-1 pt-2 pb-1.5 text-[0.75em]/[1.2] whitespace-nowrap transition-[background,color,border-color] [&_.material-icons]:text-[18px]!"
           [class.bg-ui-accent-bg!]="rangeArea.type === item.type"
           [class.text-ui-accent!]="rangeArea.type === item.type"
           [class.border-ui-accent!]="rangeArea.type === item.type"
@@ -41,7 +41,7 @@
       @for (item of solidItems(rangeArea.type); track item.kind) {
         <button
           type="button"
-          class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex cursor-pointer flex-col items-center gap-0.75 border border-solid px-1 pt-2 pb-1.5 text-[0.75em] leading-[1.2] whitespace-nowrap transition-[background,color,border-color] [&_.material-icons]:text-[18px]!"
+          class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex cursor-pointer flex-col items-center gap-0.75 border border-solid px-1 pt-2 pb-1.5 text-[0.75em]/[1.2] whitespace-nowrap transition-[background,color,border-color] [&_.material-icons]:text-[18px]!"
           [class.bg-ui-accent-bg!]="rangeArea.solidKind === item.kind"
           [class.text-ui-accent!]="rangeArea.solidKind === item.kind"
           [class.border-ui-accent!]="rangeArea.solidKind === item.kind"
@@ -118,17 +118,29 @@
     >
       <i class="material-icons">palette</i>{{ 'feature.inventory.sheet.color' | transloco }}
     </div>
-    <div class="flex items-center gap-1.5 text-[0.82em]">
+    <div class="flex flex-wrap items-center gap-1.5 text-[0.82em]">
       <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
         'feature.inventory.sheet.rangeBorder' | transloco
       }}</span>
-      <input type="color" name="color01" (change)="onChangeRangeColor($event)" value="{{ rangeArea.rangeColor }}" />
+      <input
+        [attr.aria-label]="'feature.inventory.sheet.rangeBorder' | transloco"
+        type="color"
+        name="color01"
+        (change)="onChangeRangeColor($event)"
+        value="{{ rangeArea.rangeColor }}"
+      />
     </div>
-    <div class="flex items-center gap-1.5 text-[0.82em]">
+    <div class="flex flex-wrap items-center gap-1.5 text-[0.82em]">
       <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
         'feature.inventory.sheet.rangeFill' | transloco
       }}</span>
-      <input type="color" name="color02" (change)="onChangeGridColor($event)" value="{{ rangeArea.gridColor }}" />
+      <input
+        [attr.aria-label]="'feature.inventory.sheet.rangeFill' | transloco"
+        type="color"
+        name="color02"
+        (change)="onChangeGridColor($event)"
+        value="{{ rangeArea.gridColor }}"
+      />
     </div>
   </div>
 
@@ -171,7 +183,7 @@
         </label>
       }
     </div>
-    <div class="flex items-center gap-1.5 text-[0.82em]">
+    <div class="flex flex-wrap items-center gap-1.5 text-[0.82em]">
       <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
         'feature.inventory.sheet.halfCellShift' | transloco
       }}</span>

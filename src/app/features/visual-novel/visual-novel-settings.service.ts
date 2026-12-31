@@ -31,6 +31,10 @@ export const DEFAULT_VN_BALLOON_PLACE: VnBalloonPlace = 'portrait';
 export const VN_READABILITY_LEVELS: readonly VnReadability[] = [0, 1, 2, 3];
 export const DEFAULT_VN_READABILITY: VnReadability = 0;
 
+/** How large all portraits stand on the stage together, in percent of the usual size; one over the others is `PortraitScaleService`'s. */
+export const VN_PORTRAIT_SCALE = { least: 25, most: 150, step: 5 } as const;
+const DEFAULT_VN_SCALE = 100;
+
 export const VN_AUTO_PLAY_SPEED_MIN = 0.5;
 export const VN_AUTO_PLAY_SPEED_MAX = 2;
 
@@ -52,12 +56,17 @@ interface VnSettingsSnapshot {
   layout?: unknown;
   balloonPlace?: unknown;
   readPlayerAsides?: unknown;
+  portraitScale?: unknown;
 }
 
 function clampSpeed(value: unknown): number {
   const num = typeof value === 'number' ? value : NaN;
   if (Number.isNaN(num)) return 1;
   return clamp(num, VN_AUTO_PLAY_SPEED_MIN, VN_AUTO_PLAY_SPEED_MAX);
+}
+
+function pickScale(value: unknown, range: { readonly least: number; readonly most: number }): number {
+  return typeof value === 'number' && Number.isFinite(value) ? clamp(Math.round(value), range.least, range.most) : 100;
 }
 
 function pickReadability(value: unknown): VnReadability {
@@ -80,6 +89,7 @@ export class VisualNovelSettingsService {
   private readonly _layout = signal<VnLayout>('bubble');
   private readonly _balloonPlace = signal<VnBalloonPlace>(DEFAULT_VN_BALLOON_PLACE);
   private readonly _readPlayerAsides = signal(false);
+  private readonly _portraitScale = signal(DEFAULT_VN_SCALE);
 
   readonly typewriterSpeed = this._typewriterSpeed.asReadonly();
   readonly portraitAnimation = this._portraitAnimation.asReadonly();
@@ -93,6 +103,8 @@ export class VisualNovelSettingsService {
   readonly balloonPlace = this._balloonPlace.asReadonly();
   /** Whether what the people at the table say to each other is read out as part of the scene. */
   readonly readPlayerAsides = this._readPlayerAsides.asReadonly();
+  /** How large every portrait stands on this reader's stage, in percent of the usual size. */
+  readonly portraitScale = this._portraitScale.asReadonly();
 
   constructor() {
     this.load();
@@ -171,20 +183,28 @@ export class VisualNovelSettingsService {
     this.save();
   }
 
+  /** Sets how large every portrait stands on this reader's stage, in percent; saved in this browser. */
+  setPortraitScale(percent: number): void {
+    this._portraitScale.set(pickScale(percent, VN_PORTRAIT_SCALE));
+    this.save();
+  }
+
   /** Remembers which chat tab novel mode reads, so it opens on that tab next time; saved in this browser. */
   setChatTabIdentifier(identifier: string): void {
     this._chatTabIdentifier.set(identifier);
     this.save();
   }
 
-  private load(): void {
-    let snapshot: VnSettingsSnapshot | null = null;
+  private stored(): VnSettingsSnapshot | null {
     try {
-      const raw = readLocal(STORAGE_KEYS.visualNovelSettings);
-      if (raw) snapshot = JSON.parse(raw) as VnSettingsSnapshot;
+      return JSON.parse(readLocal(STORAGE_KEYS.visualNovelSettings) || 'null') as VnSettingsSnapshot | null;
     } catch {
-      snapshot = null;
+      return null;
     }
+  }
+
+  private load(): void {
+    const snapshot = this.stored();
     if (!snapshot) return;
     this._typewriterSpeed.set(pick(snapshot.typewriterSpeed, VN_TYPEWRITER_SPEEDS, 'normal'));
     this._portraitAnimation.set(pick(snapshot.portraitAnimation, VN_PORTRAIT_ANIMATIONS, 'slide'));
@@ -196,12 +216,18 @@ export class VisualNovelSettingsService {
     this._layout.set(pick(snapshot.layout, VN_LAYOUTS, 'bubble'));
     this._balloonPlace.set(pick(snapshot.balloonPlace, VN_BALLOON_PLACES, DEFAULT_VN_BALLOON_PLACE));
     this._readPlayerAsides.set(snapshot.readPlayerAsides === true);
+    this._portraitScale.set(pickScale(snapshot.portraitScale, VN_PORTRAIT_SCALE));
   }
 
+  /**
+   * Saves the settings, leaving whatever else is kept with them: the sizes of the characters a version before
+   * held here are read from there until `PortraitScaleService` keeps its own.
+   */
   private save(): void {
     writeLocal(
       STORAGE_KEYS.visualNovelSettings,
       JSON.stringify({
+        ...this.stored(),
         typewriterSpeed: this._typewriterSpeed(),
         portraitAnimation: this._portraitAnimation(),
         textSize: this._textSize(),
@@ -212,6 +238,7 @@ export class VisualNovelSettingsService {
         layout: this._layout(),
         balloonPlace: this._balloonPlace(),
         readPlayerAsides: this._readPlayerAsides(),
+        portraitScale: this._portraitScale(),
       })
     );
   }

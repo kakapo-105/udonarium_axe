@@ -13,6 +13,7 @@
 @if (open()) {
   <div class="fixed inset-0 z-100" (click)="open.set(false)"></div>
   <div
+    appStaysInView="start"
     class="bg-ui-elevated border-ui-border-panel absolute top-[calc(100%+4px)] left-0 z-101 max-h-80 w-54 overflow-y-auto rounded-sm border p-2 shadow-[0_4px_16px_rgba(0,0,0,0.4)]"
   >
     <div
@@ -38,9 +39,9 @@
           <button
             type="button"
             class="text-ui-text hover:bg-ui-hover hover:border-ui-border-panel flex size-7 cursor-pointer items-center justify-center rounded-xs border border-transparent bg-transparent p-0 [&_.material-icons]:text-[16px]"
-            [class.bg-ui-accent-bg]="icon() === iconName"
+            [class.bg-ui-accent-bg!]="icon() === iconName"
             [class.border-ui-accent!]="icon() === iconName"
-            [class.text-ui-accent]="icon() === iconName"
+            [class.text-ui-accent!]="icon() === iconName"
             (click)="select(iconName)"
             [title]="iconName"
           >

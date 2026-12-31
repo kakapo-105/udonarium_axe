@@ -14,8 +14,8 @@
       }
     </span>
     <span class="flex min-w-0 flex-col gap-0.5">
-      <span class="text-[0.85rem] leading-tight font-semibold">{{ own.name }}</span>
-      <span class="text-ui-muted text-[0.72rem] leading-snug">{{ own.note }}</span>
+      <span class="text-[0.85rem]/tight font-semibold">{{ own.name }}</span>
+      <span class="text-ui-muted text-[0.72rem]/snug">{{ own.note }}</span>
     </span>
   </button>
 }
@@ -34,7 +34,7 @@
   <button
     class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text flex h-11 w-full cursor-pointer items-center justify-center border-2 border-solid bg-cover bg-center p-0"
     type="button"
-    [class.border-ui-accent]="value().kind === 'library' && !keepsOwn()"
+    [class.border-ui-accent!]="value().kind === 'library' && !keepsOwn()"
     [style.background-image]="libraryUrl().length > 0 ? ('url(' + libraryUrl() + ')' | safe: 'style') : 'none'"
     [title]="'feature.tabletop.dungeonGenerator.actions.pickFromLibrary' | transloco"
     (click)="chooseFromLibrary()"

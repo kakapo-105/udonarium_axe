@@ -18,12 +18,12 @@ import { type MoveWarden, MoveWardenService } from '@axe/application/tabletop/mo
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePartPickService } from '@axe/application/tabletop/piece-part-pick.service';
 import { PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
+import { SeatViewService } from '@axe/application/tabletop/seat-view.service';
 import { TableAimService } from '@axe/application/tabletop/table-aim.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-preference.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -33,9 +33,7 @@ import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
-import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VolumeType } from '@axe/core/storage/audio-output';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -64,6 +62,7 @@ import { GameCharacterComponent } from '@axe/features/character/game-character/g
 import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
 import { GameCharacterMenuOpenerService } from '@axe/features/character/game-character/game-character-menu-opener.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { lookBy, setSeatDisplay, setSeatLook } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
@@ -97,7 +96,7 @@ describe('GameCharacterComponent', () => {
 
   const useFlatTable = () => {
     const table = TestBed.inject(TabletopService).currentTable;
-    TestBed.inject(ViewModePreferenceService).choose('auto');
+    lookBy('auto');
     table.mode2d = false;
     table.facingMark = 'none';
     table.imageBillboard = false;
@@ -362,7 +361,7 @@ describe('GameCharacterComponent', () => {
       head.setLocation('table');
       head.ridingOn = dragon.identifier;
       head.rideSeat = 'part';
-      TestBed.inject(ViewModePreferenceService).choose('flat');
+      lookBy('flat');
       TestBed.inject(TabletopService).currentTable.multiAngleEnabled = true;
       fixture.componentRef.setInput('gameCharacter', dragon);
 
@@ -499,7 +498,7 @@ describe('GameCharacterComponent', () => {
 
     it('names those riding a mount in its curved name from above, and draws no ring of their own', async () => {
       const { horse, knight } = ride();
-      TestBed.inject(ViewModePreferenceService).choose('flat');
+      lookBy('flat');
       TestBed.inject(TabletopService).currentTable.multiAngleEnabled = true;
       fixture.componentRef.setInput('gameCharacter', horse);
       await draw(fixture);
@@ -1568,7 +1567,7 @@ describe('GameCharacterComponent', () => {
   describe('which way a piece faces', () => {
     function tableShowing(mark: 'none' | 'turn' | 'arrow', mode2d: boolean): void {
       const table = TestBed.inject(TabletopService).currentTable;
-      TestBed.inject(ViewModePreferenceService).choose(mode2d ? 'flat' : 'perspective');
+      lookBy(mode2d ? 'flat' : 'perspective');
       table.facingMark = mark;
     }
 
@@ -2231,7 +2230,7 @@ describe('GameCharacterComponent', () => {
       tabletop.currentTable.mode2d = true;
       tabletop.currentTable.multiAngleEnabled = true;
       tabletop.currentTable.multiAngleResourceBuffEnabled = true;
-      const view = TestBed.inject(ViewModePreferenceService);
+      const view = TestBed.inject(SeatViewService);
       const root = fixture.nativeElement as HTMLElement;
 
       try {
@@ -2246,7 +2245,7 @@ describe('GameCharacterComponent', () => {
           expect(root.querySelector('[data-testid="multi-angle-resource-gauge"]')).toBeNull();
         }
 
-        view.choose('auto');
+        view.follow();
         Config.instance.ccfoliaMode = false;
         TestBed.inject(ObjectChangeService).notifyChanged('Config');
         fixture.detectChanges();
@@ -3336,7 +3335,7 @@ describe('GameCharacterComponent', () => {
         choose(character);
         expect(headOf()).toBeTruthy();
 
-        TestBed.inject(ViewModePreferenceService).choose('flat');
+        lookBy('flat');
         await new Promise<void>((resolve) => queueMicrotask(resolve));
         fixture.detectChanges();
 
@@ -3347,7 +3346,7 @@ describe('GameCharacterComponent', () => {
 
       const bare = GameCharacter.create('roll-grab-bare', 1, '');
       fixture.componentRef.setInput('gameCharacter', bare);
-      TestBed.inject(ViewModePreferenceService).choose('auto');
+      lookBy('auto');
       choose(bare);
       expect(headOf()).toBeNull();
       expect(testOf('turn-grab')).not.toBeNull();
@@ -3511,7 +3510,6 @@ describe('GameCharacterComponent', () => {
       table.mode2d = true;
       table.multiAngleEnabled = true;
       table.multiAngleResourceBuffEnabled = false;
-      const display = TestBed.inject(TabletopDisplayService);
       const character = GameCharacter.create('表示切替', 1, '');
       const buff = DataElement.create('加護', 2, { type: DataElementType.NUMBER_RESOURCE });
       character.buffDataElement!.appendChild(buff);
@@ -3524,14 +3522,14 @@ describe('GameCharacterComponent', () => {
         expect(root.querySelector('[data-testid="buff-badge"]')).toBeTruthy();
         expect(root.querySelector('[data-testid="multi-angle-resource-buff-orbit"]')).toBeNull();
 
-        display.set({ multiAngleResourceBuffEnabled: true });
+        setSeatDisplay({ multiAngleResourceBuffEnabled: true });
         fixture.detectChanges();
         expect(root.querySelector('[data-testid="piece-gauge"]')).toBeNull();
         expect(root.querySelector('[data-testid="buff-badge"]')).toBeNull();
         expect(root.querySelectorAll('[data-testid="multi-angle-resource-segment"]')).toHaveLength(2);
         expect(root.querySelector('[data-testid="multi-angle-buff-icon"]')).toBeTruthy();
 
-        display.set({ multiAngleResourceBuffEnabled: false });
+        setSeatDisplay({ multiAngleResourceBuffEnabled: false });
         fixture.detectChanges();
         expect(root.querySelectorAll('[data-testid="piece-gauge"]')).toHaveLength(2);
         expect(root.querySelector('[data-testid="buff-badge"]')).toBeTruthy();
@@ -3987,10 +3985,9 @@ describe('GameCharacterComponent', () => {
   });
 
   describe('the look of a table seen from straight above', () => {
-    const look = () => TestBed.inject(TopDownLookPreferenceService);
     const lookStraightDown = (own: Partial<TopDownLook>) => {
-      TestBed.inject(ViewModePreferenceService).choose('flat');
-      look().setOwn({ ...PLAIN_TOP_DOWN_LOOK, ...own });
+      lookBy('flat');
+      setSeatLook({ ...PLAIN_TOP_DOWN_LOOK, ...own });
     };
     const root = () => fixture.nativeElement as HTMLElement;
     /** The pedestal drawn out of sight for the canvas to take a picture of. */
@@ -4022,7 +4019,7 @@ describe('GameCharacterComponent', () => {
 
         expect(rings()).toEqual({ shown: false, edge: false, target: true });
 
-        look().setOwn(PLAIN_TOP_DOWN_LOOK);
+        setSeatLook(PLAIN_TOP_DOWN_LOOK);
         fixture.detectChanges();
         expect(rings()).toEqual({ shown: true, edge: true, target: true });
       });
@@ -4037,8 +4034,8 @@ describe('GameCharacterComponent', () => {
 
       it('keeps the rings while the table is looked at along its length', () => {
         piece('斜め');
-        look().setOwn({ ...PLAIN_TOP_DOWN_LOOK, bare: true });
-        TestBed.inject(ViewModePreferenceService).choose('perspective');
+        setSeatLook({ ...PLAIN_TOP_DOWN_LOOK, bare: true });
+        lookBy('perspective');
         fixture.detectChanges();
 
         expect(rings()).toEqual({ shown: true, edge: true, target: false });
@@ -4065,7 +4062,7 @@ describe('GameCharacterComponent', () => {
 
       it('hangs nothing under a piece while the table is looked at along its length', () => {
         piece('上札', false);
-        look().setOwn({ ...PLAIN_TOP_DOWN_LOOK, labelsBelow: true });
+        setSeatLook({ ...PLAIN_TOP_DOWN_LOOK, labelsBelow: true });
         fixture.detectChanges();
 
         expect(under()).toBeNull();

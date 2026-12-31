@@ -2,7 +2,7 @@
 <div class="flex w-full flex-col gap-3 p-2">
   <section class="flex flex-wrap items-center justify-end gap-2">
     <button
-      class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em] leading-[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
+      class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em]/[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
       type="button"
       (click)="imagePick.emit()"
     >
@@ -141,10 +141,10 @@
       {{ 'feature.inventory.sheet.limitHeight' | transloco }}
     </label>
     <label class="text-ui-muted flex items-center gap-2 text-[0.78em]">
-      <span class="text-ui-text w-24 shrink-0">{{ 'feature.inventory.sheet.popupWidth' | transloco }}</span>
+      <span class="text-ui-text w-32 shrink-0">{{ 'feature.inventory.sheet.popupWidth' | transloco }}</span>
       <input
         type="range"
-        class="flex-1 cursor-pointer"
+        class="min-w-0 flex-1 cursor-pointer"
         min="250"
         max="1000"
         name="note-overview-width-range"
@@ -161,10 +161,10 @@
       />
     </label>
     <label class="text-ui-muted flex items-center gap-2 text-[0.78em]">
-      <span class="text-ui-text w-24 shrink-0">{{ 'feature.inventory.sheet.popupMaxHeight' | transloco }}</span>
+      <span class="text-ui-text w-32 shrink-0">{{ 'feature.inventory.sheet.popupMaxHeight' | transloco }}</span>
       <input
         type="range"
-        class="flex-1 cursor-pointer"
+        class="min-w-0 flex-1 cursor-pointer"
         min="250"
         max="1000"
         name="note-overview-height-range"

@@ -15,19 +15,21 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
 import { delay } from '@axe/core/util/delay';
 import { takesSharedValue, writeElementField } from '@axe/domain/character/alias-mate-follow';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
+import { portraitEntriesOf, usePortraitFolder } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureEffectPresetCode, type PictureEffectPresetId } from '@axe/domain/character/picture-effect';
 import { type PictureEffectChange, readPictureEffectCode } from '@axe/domain/character/picture-effect-words';
 import { pictureEffectAskedInRoom } from '@axe/domain/character/picture-look-of';
+import { hasPortraitFolder } from '@axe/domain/character/portrait-folders';
 import { findImageIdentifierByName } from '@axe/domain/chat/chat-portrait-command';
 import { DataElement } from '@axe/domain/data/data-element';
 import { SortOrder } from '@axe/domain/data/data-summary-setting';
 import { findReferencedElement } from '@axe/domain/data/element-reference';
-import { ImageTag } from '@axe/domain/media/image-tag';
+import { pickableImages } from '@axe/domain/media/pickable-images';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { AgentChatTools } from '@axe/features/agent-tools/agent-chat-tools.service';
 import { findOne, numberArg, textArg } from '@axe/features/agent-tools/agent-lookup';
@@ -76,6 +78,7 @@ export class AgentPieceTools {
   private readonly inventory = inject(GameObjectInventoryService);
   private readonly permission = inject(RolePermissionService);
   private readonly tagLock = inject(ImageTagLockService);
+  private readonly imageStorage = inject(ImageStorage);
   private readonly pictureEffects = inject(PictureEffectService);
 
   readonly handlers: Readonly<Record<string, AgentHandler>> = {
@@ -201,19 +204,29 @@ export class AgentPieceTools {
 
   /**
    * Has a piece show another of its pictures on the table, by its number counted from 1 or by the name
-   * given to it, read as `@` at the end of a chat line reads one, saying nothing in chat.
+   * given to it, read as `@` at the end of a chat line reads one, saying nothing in chat; or has it take
+   * a folder of its portraits into use, by the folder's name.
    */
   private setPicture(args: Readonly<Record<string, unknown>>): unknown {
     const piece = this.sheetOpen(this.pieceToChange(textArg(args, 'piece')));
     const name = textArg(args, 'name').trim();
     const number = numberArg(args, 'number', 0);
+    if (typeof args['folder'] === 'string') {
+      const folder = args['folder'].trim();
+      if (name !== '' || number > 0) throw new AgentToolError('invalid_input', 'Give folder alone.');
+      if (!hasPortraitFolder(piece, folder)) {
+        throw new AgentToolError('not_found', `${this.views.nameOf(piece)} has no folder of portraits ${folder}.`);
+      }
+      usePortraitFolder(piece, folder);
+      return { piece: this.views.nameOf(piece), pictures: this.views.pictures(piece) };
+    }
     if ((name === '') === number < 1) throw new AgentToolError('invalid_input', 'Give either number or name.');
     const pictures = piece.imageDataElement?.children ?? [];
     const named =
       name === ''
         ? null
         : findImageIdentifierByName(
-            pictures.map((picture) => ({ label: portraitNameOf(picture), identifier: `${picture.value ?? ''}` })),
+            portraitEntriesOf(piece, (identifier) => identifier),
             name
           );
     const index = named ? (named.identifier === '' ? -1 : named.index) : number - 1;
@@ -465,7 +478,7 @@ export class AgentPieceTools {
     const imageReference = textArg(args, 'image');
     const image = imageReference
       ? findOne(
-          ImageTag.searchImages([], this.tagLock.sight()),
+          pickableImages(this.imageStorage.images, this.tagLock.sight()),
           imageReference,
           (each) => each.identifier,
           (each) => each.name,

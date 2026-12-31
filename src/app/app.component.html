@@ -14,7 +14,13 @@
 }
 @if (overlayMode.active()) {
   @defer (on immediate) {
-    <streaming-overlay />
+    <streaming-overlay class="own-word-size" />
+  } @error {
+    <ng-container appReloadNotice />
+  }
+} @else if (handheld.isActive()) {
+  @defer (on immediate) {
+    <handheld-shell class="own-word-size" />
   } @error {
     <ng-container appReloadNotice />
   }
@@ -26,7 +32,7 @@
   -->
   <div
     id="app-table-layer"
-    class="table-inset-x absolute isolate overflow-hidden"
+    class="table-inset-x own-word-size absolute isolate overflow-hidden"
     [class.table-inset-y]="!isTableSplit()"
     [class.invisible]="firstPerson.showing()"
     [attr.inert]="firstPerson.showing() ? '' : null"
@@ -60,7 +66,7 @@
   @if (firstPerson.showing()) {
     <div
       id="app-first-person-layer"
-      class="table-inset-x absolute isolate overflow-hidden"
+      class="table-inset-x own-word-size absolute isolate overflow-hidden"
       [class.table-inset-y]="!isTableSplit()"
       [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
     >
@@ -74,7 +80,7 @@
   <beat-light />
   @defer (when fightCall.calling(); prefetch when fightCall.near()) {
     @if (fightCall.calling()) {
-      <fight-call />
+      <fight-call class="own-word-size" />
     }
   } @error {
     <ng-container appReloadNotice />
@@ -88,7 +94,7 @@
   }
   @defer (when adventure.isExploring() || adventure.isFighting()) {
     @if (adventure.isExploring() || adventure.isFighting()) {
-      <roll-show />
+      <roll-show class="own-word-size" />
     }
   } @error {
     <ng-container appReloadNotice />
@@ -102,7 +108,8 @@
   }
   @defer (when adventure.isExploring() || adventure.isFighting()) {
     @if (adventure.isExploring() || adventure.isFighting()) {
-      <turn-hand-band />
+      <!-- Out of sight while the fight is called, which it would stand over; there still, so nothing chosen in it is lost. -->
+      <turn-hand-band [class.invisible]="fightCall.calling()" />
     }
   } @error {
     <ng-container appReloadNotice />
@@ -122,7 +129,14 @@
     <ng-container appReloadNotice />
   }
   @defer (when portraitStage.staged()) {
-    <chat-portrait-stage />
+    <chat-portrait-stage class="own-word-size" />
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when progressClocks.isShown()) {
+    @if (progressClocks.isShown()) {
+      <progress-clock-widget />
+    }
   } @error {
     <ng-container appReloadNotice />
   }
@@ -157,6 +171,11 @@
     }
     @defer (when widgets.compass()) {
       <compass></compass>
+    } @error {
+      <ng-container appReloadNotice />
+    }
+    @defer (when widgets.seatView()) {
+      <seat-view-widget></seat-view-widget>
     } @error {
       <ng-container appReloadNotice />
     }
@@ -242,6 +261,11 @@
     <ng-container appReloadNotice />
   }
   <gpu-notice />
+  @defer (when awayDigest.digest()) {
+    <away-digest-card />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when replay.isStaging()) {
     <replay-staging-banner />
   } @error {
@@ -264,14 +288,33 @@
   }
   @defer (when visualNovel.active()) {
     @if (visualNovel.active()) {
-      <visual-novel-overlay />
+      <visual-novel-overlay class="own-word-size" />
     }
   } @error {
     <ng-container appReloadNotice />
   }
   <div class="pointer-events-none fixed inset-0 z-161"><scene-fade-overlay /></div>
   @defer (when tickerWanted()) {
-    <chat-ticker />
+    <chat-ticker class="own-word-size" />
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when stages.isRunning()) {
+    @if (stages.isRunning()) {
+      <stage-band />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when safety.mayGive()) {
+    @if (safety.mayGive()) {
+      <safety-button />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when safety.card(); prefetch when safety.isOn()) {
+    <safety-card />
   } @error {
     <ng-container appReloadNotice />
   }
@@ -291,13 +334,27 @@
 }
 @defer (when battleCutIn.active()) {
   @if (battleCutIn.active()) {
-    <battle-cut-in-overlay />
+    <battle-cut-in-overlay class="own-word-size" />
   }
 } @error {
   <ng-container appReloadNotice />
 }
 @defer (when invited) {
   <invite-join />
+} @error {
+  <ng-container appReloadNotice />
+}
+@defer (when scenarioAsk.standing()) {
+  @if (scenarioAsk.standing()) {
+    <scenario-door />
+  }
+} @error {
+  <ng-container appReloadNotice />
+}
+@defer (when yokiAsk.standing()) {
+  @if (yokiAsk.standing()) {
+    <yoki-door />
+  }
 } @error {
   <ng-container appReloadNotice />
 }

@@ -3,9 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ExpelService } from '@axe/application/lobby/expel.service';
 import { PeerLinkRow, PeerLinkService, SyncProgress } from '@axe/application/lobby/peer-link.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ClipboardService } from '@axe/application/ui/clipboard.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { FirstStepsService } from '@axe/application/ui/first-steps.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -13,6 +16,7 @@ import {
   SAMPLE_PIECES_STORAGE_KEY,
   SamplePiecesPreferenceService,
 } from '@axe/application/ui/sample-pieces-preference.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { VOICE_STORAGE_KEY, VoicePreferenceService } from '@axe/application/voice/voice-preference.service';
 import { loadConfig$ } from '@axe/core/event/domain-events';
@@ -29,8 +33,10 @@ import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { IdleSeatService } from '@axe/features/lobby/idle-seat.service';
+import { LeaveRoomService } from '@axe/features/lobby/leave-room';
 import { PeerMenuComponent } from '@axe/features/lobby/peer-menu/peer-menu.component';
 import { RoomDeletionService } from '@axe/features/lobby/room-deletion.service';
+import { RoomMakingService } from '@axe/features/lobby/room-making.service';
 import { ServerWatchService } from '@axe/features/lobby/server-watch.service';
 import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/report-dialog.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -58,6 +64,15 @@ describe('PeerMenuComponent', () => {
     PeerCursor.forget();
   });
 
+  /** Unfolds one of the parts of the panel folded away, by the button at its head. */
+  function unfold(part: 'trouble' | 'settings' | 'invite-settings' | 'edit-self'): void {
+    const head = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      `[data-testid="peer-menu-${part}"]`
+    )!;
+    if (head.getAttribute('aria-expanded') !== 'true') head.click();
+    fixture.detectChanges();
+  }
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
@@ -81,6 +96,7 @@ describe('PeerMenuComponent', () => {
   it('lets this browser stop setting out the sample pieces from the next load', () => {
     PeerCursor.createMyCursor();
     fixture.detectChanges();
+    unfold('settings');
     const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
       '[data-testid="sample-pieces"]'
     )!;
@@ -96,6 +112,7 @@ describe('PeerMenuComponent', () => {
   it('turns the voice transcriber on in this browser at once', () => {
     PeerCursor.createMyCursor();
     fixture.detectChanges();
+    unfold('settings');
     const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
       '[data-testid="voice-transcriber"]'
     )!;
@@ -153,7 +170,7 @@ describe('PeerMenuComponent', () => {
       expect(root.querySelector('[data-testid="welcome-head"]')).toBeTruthy();
       expect(root.querySelector('[data-testid="welcome-first-steps"]')).toBeTruthy();
       expect(root.querySelector('[data-testid="welcome-start"]')).toBeTruthy();
-      expect(root.querySelector('[data-testid="connection-mode"]')).toBeTruthy();
+      expect(root.querySelector('[data-testid="connection-mode-offline"]')).toBeTruthy();
       expect(folded(root)).toBe(true);
 
       root.querySelector<HTMLButtonElement>('[data-testid="welcome-details"]')!.click();
@@ -221,7 +238,7 @@ describe('PeerMenuComponent', () => {
       expect(root.querySelector('[data-testid="welcome-head"]')).toBeNull();
       expect(root.querySelector('[data-testid="welcome-details"]')).toBeNull();
       expect(root.querySelector('[data-testid="welcome-actions"]')).toBeNull();
-      expect(folded(root)).toBe(false);
+      expect(root.querySelector('[data-testid="peer-menu-doors"]')).toBeTruthy();
     });
   });
 
@@ -400,6 +417,7 @@ describe('PeerMenuComponent', () => {
     it('offers any seat in the room to report it to the operator, and opens the report for the room', () => {
       PeerCursor.myCursor.role = PeerRole.Guest;
       vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({
+        peerId: 'my-seat',
         isRoom: true,
         roomId: 'Ab3',
         roomName: '卓',
@@ -409,6 +427,7 @@ describe('PeerMenuComponent', () => {
       vi.spyOn(AssetHttpStore.instance, 'isEnabled', 'get').mockReturnValue(true);
       const opened = vi.spyOn(TestBed.inject(ModalService), 'open').mockResolvedValue(null);
       fixture.detectChanges();
+      unfold('trouble');
 
       const report = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         '[data-testid="peer-menu-report-room"]'
@@ -491,6 +510,55 @@ describe('PeerMenuComponent', () => {
       expect(lobby()).not.toBeNull();
     });
 
+    it('puts the ways into a room before everything else while the reader is in none, and after everybody once in one', async () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const comesFirst = (one: string, other: string) =>
+        !!(
+          root
+            .querySelector(`[data-testid="${one}"]`)!
+            .compareDocumentPosition(root.querySelector(`[data-testid="${other}"]`)!) & Node.DOCUMENT_POSITION_FOLLOWING
+        );
+      const context = Network.instance.peerContext;
+      const isRoom = vi.spyOn(context, 'isRoom', 'get').mockReturnValue(false);
+      fixture.detectChanges();
+      expect(comesFirst('peer-menu-create-room', 'peer-menu-profile')).toBe(true);
+      expect(comesFirst('peer-menu-show-lobby', 'peer-menu-settings')).toBe(true);
+
+      isRoom.mockReturnValue(true);
+      component.myTime.update((time) => time + 1000);
+      await fixture.whenStable();
+      unfold('settings');
+      expect(root.querySelector('[data-testid="peer-menu-create-room"]')).toBeNull();
+      expect(comesFirst('peer-menu-peers', 'peer-menu-show-lobby')).toBe(true);
+    });
+
+    it('makes a room from the panel, once the reader has logged in where they have to', () => {
+      const making = TestBed.inject(RoomMakingService);
+      const create = vi.spyOn(making, 'create').mockResolvedValue(true);
+      loadConfig$.emit({ config: { transport: 'server' } });
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[data-testid="peer-menu-create-room"]'
+      )!;
+      expect(button.textContent).toContain('ログインして部屋を作る');
+
+      button.click();
+
+      expect(create).toHaveBeenCalledOnce();
+    });
+
+    it('tells the time only beside the times the others answered at, and never one that is not now', async () => {
+      const clock = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="peer-menu-clock"]');
+      fixture.detectChanges();
+      unfold('settings');
+      expect(clock()).toBeNull();
+      expect(Date.now() - component.myTime()).toBeLessThan(60_000);
+
+      component.dispDetailFlag.set(true);
+      await fixture.whenStable();
+      expect(clock()?.textContent).toMatch(/今の時刻：\d\d:\d\d:\d\d/);
+    });
+
     it('lets the lobby be opened before the connection is, as the lobby says it is not reached yet', () => {
       vi.spyOn(Network.instance, 'isOpen', 'get').mockReturnValue(false);
       fixture.detectChanges();
@@ -564,6 +632,7 @@ describe('PeerMenuComponent', () => {
 
     it('asks the server for an invitation in the role chosen, and puts it in the link', async () => {
       vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({
+        peerId: 'my-seat',
         isRoom: true,
         roomId: 'Ab3',
         roomName: '月夜の卓',
@@ -581,6 +650,7 @@ describe('PeerMenuComponent', () => {
       fixture.detectChanges();
 
       await vi.waitFor(() => expect(requestInvite).toHaveBeenCalledWith(PeerRole.Player));
+      unfold('invite-settings');
       (fixture.nativeElement as HTMLElement)
         .querySelector<HTMLButtonElement>(`[data-testid="peer-menu-invite-role-${PeerRole.GameMaster}"]`)!
         .click();
@@ -589,10 +659,18 @@ describe('PeerMenuComponent', () => {
       await vi.waitFor(() => expect(requestInvite).toHaveBeenCalledWith(PeerRole.GameMaster));
       await vi.waitFor(() => expect(component['inviteLink']()).toContain('i=signed-gm'));
       expect(component['inviteLink']()).not.toContain('role=');
+      expect(component['inviteWords']()).toBe('招待リンクをコピー（GM）');
+      fixture.detectChanges();
+
+      // A link copied without looking the next time invites nobody in to run the room.
+      fixture.destroy();
+      fixture = TestBed.createComponent(PeerMenuComponent);
+      expect(fixture.componentInstance['inviteWords']()).toBe('招待リンクをコピー');
     });
 
     it('says so when the server gives no invitation', async () => {
       vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({
+        peerId: 'my-seat',
         isRoom: true,
         roomId: 'Ab3',
         roomName: '月夜の卓',
@@ -614,6 +692,7 @@ describe('PeerMenuComponent', () => {
 
     it('puts its invitation away when the reader is no longer the game master, and asks again once they are', async () => {
       vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({
+        peerId: 'my-seat',
         isRoom: true,
         roomId: 'Ab3',
         roomName: '月夜の卓',
@@ -674,6 +753,7 @@ describe('PeerMenuComponent', () => {
         vi.spyOn(Network.instance, 'roomKey', 'get').mockReturnValue(roomKey);
       };
       vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({
+        peerId: 'my-seat',
         isRoom: true,
         roomId: 'Ab3',
         roomName: '月夜の卓',
@@ -708,6 +788,14 @@ describe('PeerMenuComponent', () => {
     });
 
     it('draws the role picker again from the role as it stands when the server keeps it', () => {
+      vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({
+        peerId: 'my-seat',
+        isRoom: true,
+        roomId: 'Ab3',
+        roomName: '卓',
+        password: '',
+        hasPassword: false,
+      } as never);
       vi.spyOn(Network.instance, 'peerContexts', 'get').mockReturnValue([
         { peerId: 'other-peer', isOpen: true },
       ] as never);
@@ -739,6 +827,7 @@ describe('PeerMenuComponent', () => {
 
       beforeEach(() => {
         vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({
+          peerId: 'my-seat',
           isRoom: true,
           roomId: 'Ab3',
           roomName: '月夜の卓',
@@ -788,13 +877,14 @@ describe('PeerMenuComponent', () => {
         localDispatch('PEER_RECONNECT', { peerId: 'my-seat', state: 'recovered' });
         fixture.detectChanges();
 
-        expect(word()).toBe(TestBed.inject(TRANSLATE_FN)('feature.lobby.peerMenu.serverBehind'));
+        expect(word()).toContain(TestBed.inject(TRANSLATE_FN)('feature.lobby.peerMenu.serverBehind'));
       });
 
       it('lets a GM delete the room it is in, by its key', async () => {
         const remove = vi.spyOn(TestBed.inject(RoomDeletionService), 'delete').mockResolvedValue('deleted');
         fixture = TestBed.createComponent(PeerMenuComponent);
         fixture.detectChanges();
+        unfold('settings');
 
         deleteButton()!.click();
         await vi.waitFor(() => expect(remove).toHaveBeenCalled());
@@ -810,6 +900,7 @@ describe('PeerMenuComponent', () => {
         fixture = TestBed.createComponent(PeerMenuComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
+        unfold('settings');
 
         await component.deleteRoom();
         fixture.detectChanges();
@@ -821,6 +912,7 @@ describe('PeerMenuComponent', () => {
         PeerCursor.myCursor.role = PeerRole.Player;
         fixture = TestBed.createComponent(PeerMenuComponent);
         fixture.detectChanges();
+        unfold('settings');
 
         expect(deleteButton()).toBeNull();
       });
@@ -948,10 +1040,13 @@ describe('PeerMenuComponent', () => {
     const word = (peerId: string) => rowOf(peerId).querySelector<HTMLElement>('[data-testid="peer-menu-link-word"]');
     const hint = (peerId: string) => rowOf(peerId).querySelector<HTMLElement>('[data-testid="peer-menu-link-hint"]');
     const sync = () => root().querySelector<HTMLElement>('[data-testid="peer-menu-sync"]');
-    const classes = (element: Element) => [...element.classList].sort();
     const open = () => {
       fixture = TestBed.createComponent(PeerMenuComponent);
       component = fixture.componentInstance;
+      fixture.detectChanges();
+    };
+    const showDetails = () => {
+      component.dispDetailFlag.set(true);
       fixture.detectChanges();
     };
 
@@ -1006,6 +1101,39 @@ describe('PeerMenuComponent', () => {
       vi.restoreAllMocks();
     });
 
+    it('stands in a band in no more parts than there are: the room, everybody in it, and what is folded away', () => {
+      links.set([{ peerId: 'peer-aoi', state: 'direct' }] as never);
+      open();
+      const parts = [...root().children];
+      const partOf = (id: string) => parts.findIndex((part) => part.querySelector(`[data-testid="${id}"]`));
+
+      expect(parts).toHaveLength(3);
+      expect(
+        [
+          'peer-menu-room',
+          'peer-menu-count',
+          'peer-menu-own-row',
+          'peer-menu-row',
+          'peer-menu-trouble',
+          'peer-menu-settings',
+        ].map(partOf)
+      ).toEqual([0, 1, 1, 1, 2, 2]);
+    });
+
+    it('shows the picture of somebody whose picture comes after them', () => {
+      links.set([{ peerId: 'peer-aoi', state: 'direct' }] as never);
+      const picture = vi.spyOn(aoi, 'image', 'get').mockReturnValue(null as never);
+      open();
+      const face = () => rowOf('peer-aoi').querySelector('img')?.getAttribute('src') ?? null;
+      expect(face()).toBeNull();
+
+      picture.mockReturnValue({ url: 'blob:aoi' } as never);
+      TestBed.inject(ObjectChangeService).fileVersion.update((version) => version + 1);
+      fixture.detectChanges();
+
+      expect(face()).toBe('blob:aoi');
+    });
+
     it('draws a row for every link, with the name its cursor carries or the start of its id before one arrives', () => {
       links.set([
         { peerId: 'peer-aoi', state: 'direct' },
@@ -1041,24 +1169,81 @@ describe('PeerMenuComponent', () => {
       late.destroy();
     });
 
-    it('marks a direct link with its icon alone, named for a screen reader, and says nothing under it', () => {
-      links.set([{ peerId: 'peer-aoi', state: 'direct' }]);
+    it('says nothing of a link that stands as it should until the details are asked for', () => {
+      links.set([
+        { peerId: 'peer-aoi', state: 'direct' },
+        { peerId: 'peer-far', state: 'turn' },
+      ]);
       open();
+      expect([mark('peer-aoi'), mark('peer-far')]).toEqual([null, null]);
+      expect(rowOf('peer-aoi').dataset['link']).toBe('direct');
+
+      showDetails();
 
       expect(mark('peer-aoi').textContent?.trim()).toBe('link');
       expect(mark('peer-aoi').getAttribute('aria-label')).toBe('直接');
       expect(word('peer-aoi')).toBeNull();
-      expect(hint('peer-aoi')).toBeNull();
-      expect(rowOf('peer-aoi').dataset['link']).toBe('direct');
+      expect(mark('peer-far').textContent?.trim()).toBe('alt_route');
+      expect(word('peer-far')!.textContent?.trim()).toBe('中継サーバー経由');
+      expect([hint('peer-aoi'), hint('peer-far')]).toEqual([null, null]);
     });
 
-    it('says a direct link goes through a relay server, with an icon of its own, and nothing under it', () => {
-      links.set([{ peerId: 'peer-aoi', state: 'turn' }]);
+    it('unfolds what mends a connection as something goes wrong with it, and leaves folding it to the reader', () => {
+      links.set([{ peerId: 'peer-aoi', state: 'direct' }]);
+      open();
+      const head = () => root().querySelector<HTMLElement>('[data-testid="peer-menu-trouble"]')!;
+      const isOpen = () => head().getAttribute('aria-expanded') === 'true';
+      expect(isOpen()).toBe(false);
+
+      links.set([{ peerId: 'peer-aoi', state: 'relayed' }]);
+      fixture.detectChanges();
+      expect(isOpen()).toBe(true);
+      head().click();
+      fixture.detectChanges();
+      links.set([{ peerId: 'peer-aoi', state: 'failed' }]);
+      fixture.detectChanges();
+      expect(isOpen()).toBe(false);
+    });
+
+    it('heads the list with the reader, whose name, icon and role are changed from their row', () => {
+      PeerCursor.myCursor.name = 'わたし';
+      links.set([{ peerId: 'peer-aoi', state: 'direct' }]);
+      open();
+      const own = root().querySelector<HTMLElement>('[data-testid="peer-menu-own-row"]')!;
+      expect(own.textContent).toContain('わたし（あなた）');
+      expect(own.compareDocumentPosition(rows()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(root().querySelector('[data-testid="peer-menu-count"]')!.textContent).toContain('2');
+      expect(root().querySelector('input[name="peer-name"]')).toBeNull();
+
+      unfold('edit-self');
+
+      expect(root().querySelector('input[name="peer-name"]')).not.toBeNull();
+    });
+
+    it('leaves the room from beside its name, asking whatever leaving would lose', () => {
+      const leave = vi.spyOn(TestBed.inject(LeaveRoomService), 'leave').mockResolvedValue(true);
       open();
 
-      expect(mark('peer-aoi').textContent?.trim()).toBe('alt_route');
-      expect(word('peer-aoi')!.textContent?.trim()).toBe('中継サーバー経由');
-      expect(hint('peer-aoi')).toBeNull();
+      root().querySelector<HTMLElement>('[data-testid="peer-menu-leave"]')!.click();
+
+      expect(leave).toHaveBeenCalledExactlyOnceWith(window, { always: true });
+    });
+
+    it('copies the link at one press, saying what it invites to, and keeps what was chosen for the next time', async () => {
+      const copy = vi.spyOn(TestBed.inject(ClipboardService), 'copy').mockResolvedValue(true);
+      open();
+      const button = () => root().querySelector<HTMLElement>('[data-testid="peer-menu-invite-copy"]')!;
+      expect(root().querySelector('[data-testid="peer-menu-invitation"]')).toBeNull();
+      button().click();
+      await vi.waitFor(() => expect(copy).toHaveBeenCalledWith(component['inviteLink']()));
+
+      unfold('invite-settings');
+      root().querySelector<HTMLElement>(`[data-testid="peer-menu-invite-role-${PeerRole.Guest}"]`)!.click();
+      fixture.detectChanges();
+      fixture.destroy();
+      open();
+
+      expect(button().textContent).toContain('招待リンクをコピー（見学）');
     });
 
     it('says a peer is reached through others only, in the warning colour, and explains under the row', () => {
@@ -1067,7 +1252,7 @@ describe('PeerMenuComponent', () => {
 
       expect(mark('peer-aoi').textContent?.trim()).toBe('people');
       expect(word('peer-aoi')!.textContent?.trim()).toBe('他の人経由のみ');
-      expect(word('peer-aoi')!.className).toContain('text-ui-warning');
+      expect(word('peer-aoi')!.parentElement!.className).toContain('text-ui-warning');
       expect(hint('peer-aoi')!.textContent?.trim()).toBe(
         'この人とは直接つながっていません。部屋のデータは他の人から受け取ります。'
       );
@@ -1079,7 +1264,7 @@ describe('PeerMenuComponent', () => {
 
       expect(mark('peer-aoi').textContent?.trim()).toBe('sync');
       expect(word('peer-aoi')!.textContent?.trim()).toBe('再接続中');
-      expect(word('peer-aoi')!.className).toContain('text-ui-accent');
+      expect(word('peer-aoi')!.parentElement!.className).toContain('text-ui-accent');
       expect(hint('peer-aoi')).toBeNull();
     });
 
@@ -1089,7 +1274,7 @@ describe('PeerMenuComponent', () => {
 
       expect(mark('peer-aoi').textContent?.trim()).toBe('link_off');
       expect(word('peer-aoi')!.textContent?.trim()).toBe('接続できません（再試行中）');
-      expect(word('peer-aoi')!.className).toContain('text-ui-danger');
+      expect(word('peer-aoi')!.parentElement!.className).toContain('text-ui-danger');
       expect(hint('peer-aoi')).not.toBeNull();
     });
 
@@ -1097,6 +1282,7 @@ describe('PeerMenuComponent', () => {
       const states = ['direct', 'turn', 'relayed', 'reconnecting', 'failed'] as const;
       links.set(states.map((state) => ({ peerId: `peer-${state}`, state })));
       open();
+      showDetails();
 
       const icons = states.map((state) => mark(`peer-${state}`).textContent?.trim());
       const words = states.map((state) => word(`peer-${state}`)?.textContent?.trim() ?? '');
@@ -1115,11 +1301,16 @@ describe('PeerMenuComponent', () => {
       expect(word('peer-aoi')).toBeNull();
     });
 
-    it('keeps the role, the last answer and the id on a row in any state', () => {
+    it('adds the last answer and the id to a row in any state with the details asked for', () => {
       links.set([{ peerId: 'peer-aoi', state: 'failed' }]);
       open();
-
       const row = rowOf('peer-aoi');
+      expect(row.querySelector('[data-testid="peer-menu-last-answer"]')).toBeNull();
+      expect(row.querySelector<HTMLElement>('[data-testid="peer-menu-row-name"]')!.title).toContain(
+        'peer-a ・ 21:29:48'
+      );
+      showDetails();
+
       expect(row.querySelector('[data-testid="peer-menu-last-answer"]')!.textContent).toContain('21:29:48');
       expect(row.textContent).toContain('peer-a');
       expect(row.textContent).toContain('PL');
@@ -1135,6 +1326,47 @@ describe('PeerMenuComponent', () => {
       picker.dispatchEvent(new Event('change'));
 
       expect(aoi.role).toBe(PeerRole.Guest);
+    });
+
+    describe('having somebody leave', () => {
+      const more = () => rowOf('peer-aoi').querySelector<HTMLButtonElement>('[data-testid="peer-menu-more-peer-aoi"]');
+
+      beforeEach(() => links.set([{ peerId: 'peer-aoi', state: 'direct' }]));
+
+      it('is offered on the rows of those who may be made to leave alone', () => {
+        const mayExpel = vi.spyOn(TestBed.inject(ExpelService), 'mayExpel').mockReturnValue(false);
+        open();
+        expect(more()).toBeNull();
+
+        fixture.destroy();
+        mayExpel.mockReturnValue(true);
+        open();
+        expect(more()?.getAttribute('aria-label')).toContain('さんの操作');
+      });
+
+      it('asks first, and does it as answered', async () => {
+        const expelling = TestBed.inject(ExpelService);
+        vi.spyOn(expelling, 'mayExpel').mockReturnValue(true);
+        const expel = vi.spyOn(expelling, 'expel').mockImplementation(() => undefined);
+        const menu = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+        const ask = vi.spyOn(TestBed.inject(ModalService), 'openLazy').mockResolvedValue(null);
+        const show = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => undefined);
+        open();
+        const act = async () => {
+          more()!.click();
+          menu.mock.lastCall![1][0].action!();
+          await vi.waitFor(() => expect(ask).toHaveBeenCalled());
+          await Promise.resolve();
+        };
+
+        await act();
+        expect(expel).not.toHaveBeenCalled();
+
+        ask.mockResolvedValue({ bar: false });
+        await act();
+        await vi.waitFor(() => expect(expel).toHaveBeenCalledWith('peer-aoi', false));
+        expect(show).toHaveBeenCalledWith(expect.stringContaining('退室させました'));
+      });
     });
 
     it('watches the links while it is open, and stops once it closes', () => {
@@ -1154,39 +1386,22 @@ describe('PeerMenuComponent', () => {
       });
 
       const list = () => root().querySelector<HTMLElement>('[data-testid="peer-menu-peers"]')!;
-      const lineBreak = () => rowOf('peer-aoi').querySelector('[data-testid="peer-menu-row-break"]');
-      const role = () => rowOf('peer-aoi').querySelector<HTMLElement>('[data-testid="peer-menu-row-role"]')!;
+      const isUnder = () => word('peer-aoi')!.parentElement!.classList.contains('basis-full');
 
-      it('keeps the mark, the word, the name, the role and the time on one line from 320px up', () => {
+      it('says how a link stands beside the name from 320px up, and in a line under it below that, where it wraps', () => {
         resize!(320);
         fixture.detectChanges();
+        expect([list().hasAttribute('data-narrow'), isUnder()]).toEqual([false, false]);
 
-        expect(list().hasAttribute('data-narrow')).toBe(false);
-        expect(lineBreak()).toBeNull();
-        expect(word('peer-aoi')!.className).toContain('order-2');
-        expect(role().className).toContain('order-4');
-      });
-
-      it('moves the word and the role to a second line under 320px, and lets the words wrap', () => {
         resize!(280);
         fixture.detectChanges();
-
-        expect(list().hasAttribute('data-narrow')).toBe(true);
-        expect(lineBreak()).not.toBeNull();
-        expect(word('peer-aoi')!.className).toContain('order-6');
+        expect([list().hasAttribute('data-narrow'), isUnder()]).toEqual([true, true]);
         expect(word('peer-aoi')!.className).not.toContain('truncate');
-        expect(role().className).toContain('order-7');
         expect(hint('peer-aoi')!.className).not.toContain('truncate');
-      });
 
-      it('goes back to one line once the panel is wide again', () => {
-        resize!(280);
-        fixture.detectChanges();
         resize!(400);
         fixture.detectChanges();
-
-        expect(list().hasAttribute('data-narrow')).toBe(false);
-        expect(lineBreak()).toBeNull();
+        expect([list().hasAttribute('data-narrow'), isUnder()]).toEqual([false, false]);
       });
     });
 
@@ -1245,12 +1460,12 @@ describe('PeerMenuComponent', () => {
         vi.spyOn(Network.instance, 'peerIds', 'get').mockReturnValue(['peer-aoi']);
         progress.set({ state: 'settled', count: 0 });
         open();
+        unfold('trouble');
 
         const button = [...root().querySelectorAll('button')].find((b) =>
           b.textContent?.includes('部屋のデータを同期し直す')
         )!;
         expect(sync()!.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(sync()!.nextElementSibling).toBe(button);
       });
     });
 
@@ -1275,22 +1490,15 @@ describe('PeerMenuComponent', () => {
         expect(rowOf('peer-aoi').hasAttribute('data-link')).toBe(false);
       });
 
-      it('keeps the row as it was: the name, the role, the time, then the id under them', () => {
+      it('has the name and the role alone on a row, and the id and the time under them with the details asked for', () => {
         open();
-
         const row = rowOf('peer-aoi');
-        expect(row.className).toBe('border-t border-(--ui-panel-border) px-3 py-1 text-xs text-(--ui-text-muted)');
-        const line = row.firstElementChild!;
-        expect(classes(line)).toEqual(['flex', 'gap-2', 'items-center']);
-        expect([...line.children].map((child) => child.textContent?.trim())).toEqual(['葵', 'PL', '[-:--:--]']);
-        expect([...line.children].map(classes)).toEqual([
-          ['flex-1', 'min-w-0', 'truncate'],
-          expect.arrayContaining(['font-bold', 'px-1.5', 'py-0.5', 'rounded-sm', 'shrink-0', 'text-[0.65rem]']),
-          ['shrink-0', 'text-(--ui-text-dim)'],
-        ]);
-        expect(row.innerHTML).not.toMatch(/[\s"]order-\d/);
-        expect(row.children[1].textContent?.trim()).toBe('peer-a');
-        expect(row.children).toHaveLength(2);
+        const told = () => [...row.children].map((child) => child.textContent?.trim()).filter((words) => words);
+        expect(told()).toEqual(['葵', '葵', 'PL']);
+
+        showDetails();
+
+        expect(told().at(-1)).toMatch(/^peer-a\s*\[-:--:--\]$/);
       });
 
       it('says nothing of the sync and does not watch the links', () => {
@@ -1298,15 +1506,6 @@ describe('PeerMenuComponent', () => {
 
         expect(sync()).toBeNull();
         expect(watch).not.toHaveBeenCalled();
-      });
-
-      it('stays one line however narrow the panel is', () => {
-        open();
-        resize?.(200);
-        fixture.detectChanges();
-
-        expect(classes(rowOf('peer-aoi').firstElementChild!)).toEqual(['flex', 'gap-2', 'items-center']);
-        expect(root().querySelector('[data-testid="peer-menu-row-break"]')).toBeNull();
       });
     });
   });
@@ -1333,14 +1532,10 @@ describe('PeerMenuComponent', () => {
 
     it('is labelled, and reads ??? until the connection is open', () => {
       vi.spyOn(Network, 'isOpen', 'get').mockReturnValue(false);
-      const t = TestBed.inject(TRANSLATE_FN);
       fixture.detectChanges();
 
-      const row = [...(fixture.nativeElement as HTMLElement).querySelectorAll('div')].find(
-        (div) => div.firstElementChild?.textContent?.trim() === t('feature.lobby.peerMenu.id')
-      );
-      expect(row).toBeDefined();
-      expect(row!.textContent).toContain('???');
+      const id = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="peer-menu-own-id"]')!;
+      expect(id.textContent?.trim()).toBe('ID：???');
     });
   });
 });

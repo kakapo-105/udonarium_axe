@@ -45,7 +45,14 @@ export async function prepare(page: Page) {
     localStorage.setItem('ui-motion', 'on');
     localStorage.setItem(
       'ui-widgets',
-      JSON.stringify({ gameClock: false, placeDock: false, miniPlayer: false, roster: false, review: 1 })
+      JSON.stringify({
+        gameClock: false,
+        placeDock: false,
+        miniPlayer: false,
+        roster: false,
+        seatView: false,
+        review: 1,
+      })
     );
     localStorage.setItem('ui-feature-guide-seen', 'seen');
     localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: false }));

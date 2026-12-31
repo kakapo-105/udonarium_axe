@@ -72,10 +72,11 @@ interface EditorOnElement {
  * Clicks into an editor, the chat input's or a palette's, and waits for it to have taken the caret
  * the click put down. The page moves the caret at once and tells the editor of it later: a key the
  * editor answers itself, as select all, that comes before is undone as the editor hears of the
- * click, its selection laid back on the caret, and a Delete after it then deletes nothing.
+ * click, its selection laid back on the caret, and a Delete after it then deletes nothing. One longer
+ * than the room it scrolls in is clicked at a spot told, as its middle may be out of view.
  */
-export async function clickIntoEditor(editor: Locator): Promise<void> {
-  await editor.click();
+export async function clickIntoEditor(editor: Locator, at?: { x: number; y: number }): Promise<void> {
+  await editor.click({ position: at });
   await expect
     .poll(() =>
       editor.evaluate((element) => {
@@ -98,8 +99,8 @@ export async function clickIntoEditor(editor: Locator): Promise<void> {
 }
 
 /** Empties an editor by its own keys, select all and Delete, once it has taken the caret a click into it put down. */
-export async function emptyEditor(page: Page, editor: Locator): Promise<void> {
-  await clickIntoEditor(editor);
+export async function emptyEditor(page: Page, editor: Locator, at?: { x: number; y: number }): Promise<void> {
+  await clickIntoEditor(editor, at);
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('Delete');
   await expectChatText(editor, '');
@@ -259,6 +260,30 @@ export async function rightClickAt(page: Page, at: { x: number; y: number }): Pr
  */
 export async function sendMenuEvent(piece: Locator): Promise<void> {
   await piece.dispatchEvent('contextmenu');
+}
+
+/**
+ * Gets the palette of a piece out from its menu, and gives back where it stands: in the chat window the
+ * room opens with. The piece may stand under that window, where no click reaches it.
+ */
+export async function openPalette(page: Page, piece = page.locator('game-character').first()): Promise<Locator> {
+  await sendMenuEvent(piece);
+  await page.locator('context-menu').getByText('チャットパレットを表示').click();
+  const pane = page.locator('chat-window chat-palette-pane');
+  await expect(pane).toBeVisible({ timeout: 10000 });
+  return pane;
+}
+
+/** Writes the lines of the palette in view afresh, in its editor. */
+export async function writePalette(page: Page, pane: Locator, lines: string): Promise<void> {
+  await pane.getByRole('button', { name: '編集', exact: true }).click();
+  const editor = pane.locator('[data-chat-palette-editor] .ProseMirror');
+  await expect(editor).toBeVisible({ timeout: 10000 });
+  await emptyEditor(page, editor, { x: 20, y: 8 });
+  await editor.fill(lines);
+  await expectChatText(editor, lines);
+  await pane.getByRole('button', { name: '確定', exact: true }).click();
+  await expect(editor).toHaveCount(0);
 }
 
 /**
@@ -576,7 +601,8 @@ export async function connectionPanel(page: Page): Promise<Locator> {
  */
 export async function takeSeat(page: Page, role: 'GM' | 'PL' | '見学'): Promise<void> {
   const panel = await connectionPanel(page);
-  await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
+  // Dispatched, as on a low screen the chat stands over the foot of the panel.
+  await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).dispatchEvent('click');
   await putConnectionPanelAway(page);
 }
 
@@ -880,7 +906,7 @@ export async function panelAtRest(within: Locator) {
  * has the window opened before it is pressed.
  */
 const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
-  table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', '卓上ディスプレイ', 'ノベルモード'],
+  table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', 'ノベルモード'],
   gameResources: [
     'インベントリ',
     '卓上のキャラクター',
@@ -891,8 +917,13 @@ const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
     '全員の手札',
     'ミニゲーム',
     'ダンジョン探索',
+    'ハンドアウト',
+    '進行表',
+    '次回の日程',
+    '安全の合図',
   ],
   media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
+  saveLoad: ['リプレイ', '自分の棚', 'キャンペーン帳', 'シナリオの部品（書き出す・足す）', 'シナリオを探す'],
 };
 
 /**

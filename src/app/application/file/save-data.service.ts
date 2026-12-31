@@ -7,6 +7,7 @@ import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { stampLabel } from '@axe/application/chat/stamp-words';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { FAULT_REPORT_OPENER } from '@axe/application/ui/overlay-components';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
@@ -23,6 +24,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import * as MimeType from '@axe/core/storage/mime-type';
 import { isModelMotion, MODEL_TYPE, type ModelFile, modelNameOf } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { SCENARIO_PACK_ENTRY } from '@axe/core/storage/scenario-pack-archive';
 import { createZipBlob, ZipCodeUnavailableError } from '@axe/core/storage/zip-archive';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -33,7 +35,12 @@ import { xml2element } from '@axe/core/util/xml-util';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import type { ChatLogImages, exportChatLog } from '@axe/domain/chat/chat-log-export';
-import type { ChatLogImageSrcResolver, ChatLogTab, ChatLogTextDecoder } from '@axe/domain/chat/chat-log-exporter';
+import type {
+  ChatLogImageSrcResolver,
+  ChatLogTab,
+  ChatLogTextDecoder,
+  ChatLogTranslationResolver,
+} from '@axe/domain/chat/chat-log-exporter';
 import type { ChatLogLabels, ChatLogScope } from '@axe/domain/chat/chat-log-rich';
 import { ChatLogStyle, isPlainChatLogStyle } from '@axe/domain/chat/chat-log-style';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -78,6 +85,15 @@ const CHAT_LOG_IMAGE_DECODE_LIMIT = 4;
 /** The root the parts of a piece are saved under, which no version reads as a piece of its own. */
 const PIECE_PARTS_TAG = 'piece-parts';
 
+/** How the data of a room and its chat are changed on their way into a file. */
+export interface RoomRewrite {
+  room(xml: string): string;
+  chat(xml: string): string;
+  settings(xml: string): string;
+}
+
+const AS_IT_IS: RoomRewrite = { room: (xml) => xml, chat: (xml) => xml, settings: (xml) => xml };
+
 @Injectable({
   providedIn: 'root',
 })
@@ -100,6 +116,7 @@ export class SaveDataService {
   }
   private readonly translate = inject(TRANSLATE_FN);
   private readonly snackbar = inject(SnackbarService);
+  private readonly reportFault = inject(FAULT_REPORT_OPENER);
   private readonly chatReactions = inject(ChatReactionService);
   private readonly stampPacks = inject(StampPackService);
   private readonly chatPreferences = inject(ChatPreferencesService);
@@ -144,6 +161,35 @@ export class SaveDataService {
     return this.queue.add(() =>
       options.background ? createZipBlob(files()) : this.fileArchiver.createZipBlobAsync(files())
     );
+  }
+
+  /**
+   * The files of a scenario to be handed round: the room as it is saved, its data, chat and settings rewritten as told before
+   * the pictures they name are looked for, so that a picture only a line taken out named is left out too. Who added
+   * what and which tags are kept to whom stay behind, and so do the lists of the music unless some goes along. Queued
+   * with the saves.
+   */
+  scenarioFilesAsync(rewrite: RoomRewrite, audios: readonly AudioFile[]): Promise<File[]> {
+    return this.queue.add(() => {
+      const left = new Set([
+        'assetowner.xml',
+        'imagelock.xml',
+        'audiotag.xml',
+        ...(audios.length ? [] : ['playlist.xml']),
+      ]);
+      const files = this.buildRoomFiles(false, false, rewrite).filter((file) => !left.has(file.name));
+      if (audios.length > 0) {
+        files.push(...audioArchiveFiles([...audios], files));
+        const tags = this.convertToXml(AudioTagList.create([...audios]));
+        files.push(new File([tags], 'audiotag.xml', { type: 'text/plain' }));
+      }
+      return Promise.resolve(files);
+    });
+  }
+
+  /** The files the room is saved as, as `createRoomArchiveAsync` packs them. Queued with the saves. */
+  roomFilesAsync(): Promise<File[]> {
+    return this.queue.add(() => Promise.resolve(this.buildRoomFiles(false)));
   }
 
   /**
@@ -219,10 +265,13 @@ export class SaveDataService {
     return isTableWithheld() || (getAuthorityPeerId() !== null && !PeerCursor.isMyselfGameMaster);
   }
 
-  private buildRoomXmlParts(pretty: boolean): { roomXml: string; chatXml: string; files: File[] } {
-    const roomXml = this.convertToXml(this.roomToSave(), pretty);
-    const chatXml = this.convertToXml(this.chatTabList, pretty);
-    const configXml = this.convertToXml(this.appConfig, pretty);
+  private buildRoomXmlParts(
+    pretty: boolean,
+    rewrite: RoomRewrite = AS_IT_IS
+  ): { roomXml: string; chatXml: string; files: File[] } {
+    const roomXml = rewrite.room(this.convertToXml(this.roomToSave(), pretty));
+    const chatXml = rewrite.chat(this.convertToXml(this.chatTabList, pretty));
+    const configXml = rewrite.settings(this.convertToXml(this.appConfig, pretty));
     const summarySetting = this.convertToXml(this.dataSummarySetting, pretty);
     const ailmentCatalog = this.convertToXml(this.statusAilmentCatalog, pretty);
     const files: File[] = [
@@ -240,10 +289,10 @@ export class SaveDataService {
    * white boards this seat may know of have drawn on them, the pictures' tags and links, the models'
    * tags, the list of sounds and the jukebox's playlists. With
    * `everything`, every picture, sound and model this browser holds the bytes of goes in as well,
-   * named by the room or not.
+   * named by the room or not. With `rewrite`, the room's data, chat and settings go in as that writes them.
    */
-  private buildRoomFiles(pretty = true, everything = false): File[] {
-    const { roomXml, chatXml, files } = this.buildRoomXmlParts(pretty);
+  private buildRoomFiles(pretty = true, everything = false, rewrite?: RoomRewrite): File[] {
+    const { roomXml, chatXml, files } = this.buildRoomXmlParts(pretty, rewrite);
 
     const named: ImageFile[] = this.withCarried(
       [...this.searchImageFiles(roomXml), ...this.searchImageFiles(chatXml)],
@@ -327,6 +376,14 @@ export class SaveDataService {
     fileName: string = 'xml_data',
     updateCallback?: UpdateCallback
   ): Promise<void> {
+    return this.saveAsync(this.objectFiles(gameObject), this.appendTimestamp(fileName), updateCallback);
+  }
+
+  /**
+   * The files one object is saved as: its data, the parts that stand with a character beside it, the
+   * pictures and the 3D models they refer to, and the tags and links of those.
+   */
+  objectFiles(gameObject: GameObject): File[] {
     const files: File[] = [];
     const xml: string = this.convertToXml(gameObject);
 
@@ -334,7 +391,8 @@ export class SaveDataService {
     const parts = gameObject instanceof GameCharacter ? gameObject.partsAlong() : [];
     const partsXml = parts.length > 0 ? this.partsToXml(parts) : '';
     if (partsXml) files.push(new File([partsXml], ALONG_DATA_FILE, { type: 'text/plain' }));
-    const images: ImageFile[] = this.withCarried(this.searchImageFiles(xml + partsXml), [gameObject, ...parts]);
+    const named = [xml, partsXml].flatMap((written) => (written ? this.searchImageFiles(written) : []));
+    const images: ImageFile[] = this.withCarried(named, [gameObject, ...parts]);
     for (const image of images) {
       const file = this.createImageArchiveFile(image);
       if (file) files.push(file);
@@ -345,8 +403,54 @@ export class SaveDataService {
     const imageLinkXml = this.convertToXml(ImageLinkList.create(images));
     files.push(new File([imageLinkXml], 'imagelink.xml', { type: 'text/plain' }));
     this.carryModels(this.searchModelFiles(xml + partsXml), files, true, { adding: true });
+    return files;
+  }
 
-    return this.saveAsync(files, this.appendTimestamp(fileName), updateCallback);
+  /**
+   * The pictures and 3D models some written data names, held here, with those the things in it have drawn
+   * on them: what a save of that data carries.
+   */
+  assetsNamedIn(
+    xml: string,
+    carriers: readonly unknown[]
+  ): { readonly images: readonly ImageFile[]; readonly models: readonly ModelFile[] } {
+    const wrapped = /^\s*<\?xml/.test(xml) ? xml : `<parts>${xml}</parts>`;
+    return {
+      images: this.withCarried(this.searchImageFiles(wrapped), carriers),
+      models: this.searchModelFiles(xml).filter((model) => !isBundledModel(model.identifier)),
+    };
+  }
+
+  /**
+   * Saves parts of a scenario, as `writeScenarioPack` wrote them, as a zip download with the pictures and
+   * the 3D models they name and the sounds given. Nothing of the room's own goes with them, its settings or
+   * who added what, as they are added to a room that has its own. Queued with the other saves.
+   */
+  saveScenarioPackAsync(
+    xml: string,
+    carriers: readonly unknown[],
+    audios: readonly AudioFile[],
+    fileName: string,
+    updateCallback?: UpdateCallback
+  ): Promise<void> {
+    return this.queue.add(() => {
+      const files: File[] = [new File([xml], SCENARIO_PACK_ENTRY, { type: 'text/plain' })];
+      const images = this.withCarried(this.searchImageFiles(xml), carriers);
+      for (const image of images) {
+        const file = this.createImageArchiveFile(image);
+        if (file) files.push(file);
+      }
+      files.push(new File([this.convertToXml(ImageTagList.create(images))], 'imagetag.xml', { type: 'text/plain' }));
+      files.push(new File([this.convertToXml(ImageLinkList.create(images))], 'imagelink.xml', { type: 'text/plain' }));
+      this.carryModels(this.searchModelFiles(xml), files, true, { adding: true });
+      if (audios.length > 0) {
+        files.push(...audioArchiveFiles([...audios], files));
+        files.push(
+          new File([this.convertToXml(AudioTagList.create([...audios]))], 'audiotag.xml', { type: 'text/plain' })
+        );
+      }
+      return this.saveAsync(files, this.appendTimestamp(fileName), updateCallback);
+    });
   }
 
   /**
@@ -366,9 +470,13 @@ export class SaveDataService {
       });
     } catch (reason) {
       Logger.error('[SaveDataService] 保存に失敗しました', zipName, reason);
-      const notice =
-        reason instanceof ZipCodeUnavailableError ? 'common.dialog.saveFailedReload' : 'common.dialog.saveFailed';
-      this.snackbar.show(this.translate(notice));
+      if (reason instanceof ZipCodeUnavailableError) {
+        this.snackbar.show(this.translate('common.dialog.saveFailedReload'));
+        return;
+      }
+      this.snackbar.show(this.translate('common.dialog.saveFailed'), {
+        action: { label: this.translate('feature.bugReport.title'), run: this.reportFault },
+      });
     }
   }
 
@@ -419,6 +527,10 @@ export class SaveDataService {
     return this.modelStorage.models.filter((model) => named.has(model.identifier));
   }
 
+  /**
+   * The pictures some written data names, held here. It is read as one document: two of them put together
+   * are none to a browser, which would find no picture in either.
+   */
   private searchImageFiles(xml: string): ImageFile[] {
     const xmlElement: Element | null = xml2element(xml);
 
@@ -488,7 +600,7 @@ export class SaveDataService {
     scope: ChatLogScope,
     tabs: readonly ChatLogTab[],
     label: string,
-    options: { omitDeleted?: boolean } = {}
+    options: { omitDeleted?: boolean; translationOf?: ChatLogTranslationResolver } = {}
   ): Promise<void> {
     // Fetched only now: the log's pages and their themes are no part of starting the app.
     const [{ exportChatLog: render }, { ChatLogExporter }] = await Promise.all([
@@ -498,7 +610,7 @@ export class SaveDataService {
     const logTabs = options.omitDeleted ? ChatLogExporter.withoutDeleted(tabs) : tabs;
     const plain = isPlainChatLogStyle(style);
     const images = plain ? SaveDataService.NO_CHAT_LOG_IMAGES : await this.prepareChatLogImages(logTabs);
-    const text = this.renderChatLog(render, style, scope, logTabs, images);
+    const text = this.renderChatLog(render, style, scope, logTabs, images, options.translationOf);
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     downloadBlob(blob, this.appendTimestamp(`${this.chatLogRoomName()}_log_${label}`) + (plain ? '.txt' : '.html'));
   }
@@ -515,7 +627,8 @@ export class SaveDataService {
     style: ChatLogStyle,
     scope: ChatLogScope,
     tabs: readonly ChatLogTab[],
-    images: ChatLogImages
+    images: ChatLogImages,
+    translationOf?: ChatLogTranslationResolver
   ): string {
     const named = tabs.map((tab) => ({
       name: this.tabNames.nameOf(tab),
@@ -531,6 +644,7 @@ export class SaveDataService {
       lang: this.document.documentElement.lang || undefined,
       exportedAt: Date.now(),
       ruby: this.chatPreferences.rubyDisplay(),
+      translationOf,
       reactionsOf: (messageIdentifier) =>
         this.chatReactions.talliesOf(messageIdentifier).map((tally) => ({
           label: stampLabel(tally.stampId, this.translate, (imageIdentifier) =>

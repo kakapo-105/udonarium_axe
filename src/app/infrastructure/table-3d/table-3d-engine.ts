@@ -39,8 +39,10 @@ import { FloorCanvasLayer } from '@axe/infrastructure/table-3d/floor-canvas-laye
 import { FloorPictureLayer } from '@axe/infrastructure/table-3d/floor-picture-layer';
 import { FogAirLayer } from '@axe/infrastructure/table-3d/fog-air-layer';
 import { FramesInHand } from '@axe/infrastructure/table-3d/frames-in-hand';
+import { furthestFirst } from '@axe/infrastructure/table-3d/furthest-first';
 import { ModelLayer } from '@axe/infrastructure/table-3d/model-layer';
 import { MovingPictures, type PictureWearer } from '@axe/infrastructure/table-3d/moving-pictures';
+import { QuietWork } from '@axe/infrastructure/table-3d/quiet-work';
 import { readiesAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import { SkyLayer } from '@axe/infrastructure/table-3d/sky-layer';
 import { SolidLayer } from '@axe/infrastructure/table-3d/solid-layer';
@@ -165,7 +167,6 @@ const eyeOfView = new Matrix4();
 const toCamera = new Matrix4();
 /** Where the camera stands in the scene, read afresh each time it is set. */
 const cameraAt = new Vector3();
-const cameraLooks = new Vector3();
 
 /** Makes the engine that draws the table on a canvas, through WebGPU where it can and WebGL2 elsewhere. */
 export async function createTable3dEngine(
@@ -183,6 +184,8 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly perspective = new PerspectiveCamera(50, 1, NEAR_PX, FAR_PX);
   private readonly orthographic = new OrthographicCamera(-1, 1, 1, -1, NEAR_PX, FAR_PX);
   private camera: Camera = this.perspective;
+  /** The way the camera looks, by which what is see-through is drawn from the furthest to the nearest. */
+  private readonly looks = new Vector3(0, 0, -1);
   private board: Mesh | null = null;
   private boardShape = '';
   private boardGround: GroundMesh | null = null;
@@ -265,8 +268,14 @@ class ThreeTableEngine implements Table3dEngine {
     this.noise
   );
   private readonly effects = new EffectLayer();
+  private readonly effectBatches = this.effects.leaveOutAtRest();
+  /** The finishing the card was last readied to draw effects through, or was asked to be. */
+  private effectsReadiedFor = '';
+  /** What is readied ahead of its being wanted, once the table has first been drawn and {@link readyTheRest} is asked. */
+  private readonly behind = new QuietWork();
+  private restWanted = false;
   private readonly models = new ModelLayer(
-    (material, moonlit, byLamps) => this.veil.cover(material, byLamps ? 'lamps' : 'lit', moonlit, true),
+    (material, moonlit, taking) => this.veil.cover(material, taking, moonlit, true),
     () => {
       this.lights.piecesMoved();
       this.needsFrame();
@@ -327,6 +336,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.post = new TablePost(renderer, this.veil.glowNode as unknown as Node<'vec3'>);
     this.inHand = new FramesInHand(renderer.backend as ConstructorParameters<typeof FramesInHand>[0]);
     for (const camera of [this.perspective, this.orthographic]) camera.matrixAutoUpdate = false;
+    renderer.setTransparentSort(furthestFirst(this.looks));
     this.scene.add(this.faces.root);
     this.scene.add(this.sprites.group);
     this.scene.add(this.coins.group);
@@ -546,7 +556,7 @@ class ThreeTableEngine implements Table3dEngine {
     const at = cameraAt.setFromMatrixPosition(this.camera.matrixWorld);
     const least = { near: view.nearPx ?? NEAR_PX, far: FAR_PX };
     const eye = { x: at.x, y: at.z, z: at.y };
-    const looking = this.camera.getWorldDirection(cameraLooks);
+    const looking = this.camera.getWorldDirection(this.looks);
     const depth = view.orthographic
       ? squareDepthOver(eye, { x: looking.x, y: looking.z, z: looking.y }, this.boardBox, TALLEST_PX, least)
       : cameraDepthOver(eye, this.boardBox, TALLEST_PX, least, view.nearPx === undefined ? MOST_NEAR_PX : least.near);
@@ -557,7 +567,8 @@ class ThreeTableEngine implements Table3dEngine {
       drawing.updateProjectionMatrix();
     }
     this.skyDome.follow(at, this.camera, view.nearPx !== undefined);
-    this.sprites.face(view.axes);
+    this.models.face(this.camera.matrixWorld);
+    this.sprites.face(view.axes, { at: view.orthographic ? null : at, looks: this.looks });
     this.fadePx = view.fadePx ?? 0;
     this.water.lookFromAmongPieces(view.nearPx !== undefined);
     this.effects.seeFromWithin(view.nearPx !== undefined);
@@ -625,7 +636,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.skirt.lay(this.boardEdge, this.models.hasSunk);
     const weathering = this.weather.advance(timeMs, this.camera, this.renderer.domElement.height);
     const laid = this.areas.advance(timeMs, this.camera, this.renderer.domElement.height);
-    const pictureDue = this.movingPictures.advance(timeMs);
+    const due = earlierOf(this.movingPictures.advance(timeMs), this.models.burn(timeMs));
     const posed = this.sprites.advance(timeMs);
     if (posed !== false) this.changed = true;
     if (this.lights.flashTo(this.weather.flash)) this.changed = true;
@@ -641,8 +652,8 @@ class ThreeTableEngine implements Table3dEngine {
       laid === 'slowly' ||
       modelled === 'slowly' ||
       posed === 'slowly';
-    if (pictureDue === null) return slowly ? 'slowly' : false;
-    return slowly ? Math.min(pictureDue, timeMs + SLOW_MOTION_FRAME_MS) : pictureDue;
+    if (due === null) return slowly ? 'slowly' : false;
+    return slowly ? Math.min(due, timeMs + SLOW_MOTION_FRAME_MS) : due;
   }
 
   setSky(clear: SkyDome | null): void {
@@ -670,10 +681,17 @@ class ThreeTableEngine implements Table3dEngine {
 
   warmDice(materials: readonly DiceMaterial[]): void {
     for (const material of materials) {
-      void this.dice.warm(material, (staging) =>
-        this.post.compileApart(this.scene, this.camera, this.finishing(), staging)
+      this.behind.add(() =>
+        this.dice.warm(material, (staging) =>
+          this.post.compileApart(this.scene, this.camera, this.finishing(), staging)
+        )
       );
     }
+  }
+
+  readyTheRest(): void {
+    this.restWanted = true;
+    if (this.draws > 0) this.behind.begin();
   }
 
   onSpouts(heard: (spouts: readonly WaterSpout[]) => void): void {
@@ -740,7 +758,29 @@ class ThreeTableEngine implements Table3dEngine {
     this.drawCalls = this.renderer.info.render.drawCalls;
     this.draws++;
     this.seeMovingPictures();
+    this.readyEffectsBehind();
     return true;
+  }
+
+  /**
+   * Has the card readied, once the table has been drawn, for what effects are drawn with, so that the
+   * first one to play is not held up by it, nor the first table by effects nobody has played: a batch
+   * at a time, at quiet moments, and again where the finishing the scene is drawn through is another.
+   */
+  private readyEffectsBehind(): void {
+    if (this.restWanted) this.behind.begin();
+    const finishing = this.finishing();
+    const through = `${finishing.bloom}|${finishing.ambientOcclusion}`;
+    if (!readiesAhead() || through === this.effectsReadiedFor) return;
+    this.effectsReadiedFor = through;
+    for (const batch of this.effectBatches) {
+      this.behind.add(async () => {
+        if (this.lost || through !== this.effectsReadiedFor) return;
+        const { kinds } = this.kinds.unreadied(batch);
+        await this.post.compileApart(this.scene, this.camera, this.finishing(), batch);
+        this.kinds.markReadied(kinds);
+      });
+    }
   }
 
   /**
@@ -844,6 +884,7 @@ class ThreeTableEngine implements Table3dEngine {
   }
 
   dispose(): void {
+    this.behind.dispose();
     this.lights.dispose();
     this.post.dispose();
     this.sprites.dispose();
@@ -939,7 +980,7 @@ class ThreeTableEngine implements Table3dEngine {
     const key = sharedPictureKey(url, tiled);
     let picture = this.loaded.get(key);
     if (!picture) {
-      const shared: Texture = this.picture(url, undefined, {
+      const shared: Texture = this.picture(url, (read) => this.faces.pictureCame(url, read), {
         judged: true,
         shadows: () => this.faces.throwsShadowWith(shared),
       });
@@ -1060,4 +1101,10 @@ function boardColour(
     .div(max(covered, float(0.0001)));
   const over = colourNode(mix(shown, laid, covered));
   return vec4(colourNode(sRGBTransferEOTF(over)), max(alpha, covered).mul(kept(max(sampled.a, covered))));
+}
+
+/** The earlier of two moments something is due at, either of which may be none. */
+function earlierOf(a: number | null, b: number | null): number | null {
+  if (a === null || b === null) return a ?? b;
+  return Math.min(a, b);
 }

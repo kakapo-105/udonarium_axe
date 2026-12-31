@@ -12,6 +12,7 @@
     </div>
     <div class="flex flex-col gap-1.5" [class.opacity-50]="isSharedReadOnly()">
       <ng-select
+        [ariaLabel]="'feature.dice.tableSetting.gameSystemLabel' | transloco"
         class="ud-select w-full"
         (change)="loadDiceBot($event.id)"
         [(ngModel)]="defaultDiceBot.value"
@@ -23,7 +24,7 @@
         bindValue="id"
         [searchFn]="searchDiceBot"
       ></ng-select>
-      <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-muted m-0 text-[11px]/relaxed">
         {{ 'feature.roomSettings.diceBotHint' | transloco }}
       </p>
     </div>
@@ -42,7 +43,7 @@
           }
         </select>
       </label>
-      <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-muted m-0 text-[11px]/relaxed">
         {{ 'feature.roomSettings.diceStageHint' | transloco }}
       </p>
     </div>
@@ -74,7 +75,7 @@
           }
         </select>
       </label>
-      <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-muted m-0 text-[11px]/relaxed">
         {{ 'feature.roomSettings.minigameLookHint' | transloco }}
       </p>
     </div>
@@ -90,7 +91,7 @@
         />
         {{ 'feature.roomSettings.minigameItemStakes' | transloco }}
       </label>
-      <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-muted m-0 text-[11px]/relaxed">
         {{ 'feature.roomSettings.minigameItemStakesHint' | transloco }}
       </p>
     </div>
@@ -119,7 +120,7 @@
       />
       {{ 'feature.roomSettings.speechBubbles' | transloco }}
     </label>
-    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+    <p class="text-ui-muted m-0 text-[11px]/relaxed">
       {{ 'feature.roomSettings.speechBubblesHint' | transloco }}
     </p>
     <label
@@ -134,7 +135,7 @@
       />
       {{ 'feature.roomSettings.balloonShapes' | transloco }}
     </label>
-    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+    <p class="text-ui-muted m-0 text-[11px]/relaxed">
       {{ 'feature.roomSettings.balloonShapesHint' | transloco }}
     </p>
   </div>
@@ -164,7 +165,7 @@
         }
       </select>
     </label>
-    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+    <p class="text-ui-muted m-0 text-[11px]/relaxed">
       {{ 'feature.roomSettings.handRevealHint' | transloco }}
     </p>
   </div>
@@ -222,7 +223,7 @@
           {{ 'feature.roomSettings.controllerResourcesHideAll' | transloco }}
         </button>
       </div>
-      <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-muted m-0 text-[11px]/relaxed">
         {{
           (pick === null
             ? 'feature.roomSettings.controllerResourcesHintAll'
@@ -231,7 +232,7 @@
         }}
       </p>
     } @else {
-      <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-muted m-0 text-[11px]/relaxed">
         {{ 'feature.roomSettings.controllerResourcesEmpty' | transloco }}
       </p>
     }

@@ -18,6 +18,8 @@ describe('parseWidgetVisibility', () => {
       gmToolbar: true,
       placeDock: true,
       turnBar: true,
+      progressClocks: true,
+      seatView: true,
     });
   });
 
@@ -39,6 +41,8 @@ describe('parseWidgetVisibility', () => {
       gmToolbar: true,
       placeDock: true,
       turnBar: true,
+      progressClocks: true,
+      seatView: true,
     });
   });
 
@@ -56,6 +60,8 @@ describe('parseWidgetVisibility', () => {
       gmToolbar: true,
       placeDock: true,
       turnBar: true,
+      progressClocks: true,
+      seatView: true,
     });
     expect(parseWidgetVisibility('null')).toEqual({
       clock: false,
@@ -70,6 +76,8 @@ describe('parseWidgetVisibility', () => {
       gmToolbar: true,
       placeDock: true,
       turnBar: true,
+      progressClocks: true,
+      seatView: true,
     });
   });
 
@@ -110,6 +118,8 @@ describe('parseWidgetVisibility', () => {
       gmToolbar: true,
       placeDock: true,
       turnBar: true,
+      progressClocks: true,
+      seatView: true,
     });
   });
 });

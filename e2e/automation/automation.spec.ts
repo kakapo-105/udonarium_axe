@@ -9,7 +9,7 @@ import { BrowserContext, expect, Page, test } from '@playwright/test';
 
 import type { BrowserAutomationApi } from '../../src/app/application/automation/automation-contract';
 import { BRIDGE, buildBridgeIfStale } from '../ai-bridge';
-import { closePanels, openFabMenu, openPanel, openSeatDisplay, whenAppReady } from '../helpers';
+import { closePanels, openFabMenu, openPanel, whenAppReady } from '../helpers';
 
 async function invoke(page: Page, command: string, args = {}, requestId: string = crypto.randomUUID()) {
   return page.evaluate(
@@ -52,9 +52,10 @@ test.describe('the shared room mode', () => {
     const { gm, player } = await prepareRoomSeats(context);
     await openFabMenu(player);
     await expect(player.getByTestId('fab-entry-roomSettings')).toBeVisible();
-    await openSeatDisplay(player);
-    const view = player.getByTestId('seat-view');
-    await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+    await openPanel(player, '画面の見かた');
+    await openFabMenu(player);
+    const view = player.getByTestId('seat-view-state');
+    await expect(view).toContainText('おすすめ（3D）で見ています');
 
     await openPanel(gm, '部屋設定');
     await gm.getByTestId('room-settings-tab-ui').click();
@@ -62,11 +63,11 @@ test.describe('the shared room mode', () => {
     const mode = gm.getByTestId('ccfolia-mode');
     await mode.check();
     await expect(player.getByTestId('fab-entry-roomSettings')).toHaveCount(0);
-    await expect(view).toHaveAttribute('data-label', '視点: 自動（2D）');
+    await expect(view).toContainText('おすすめ（2D）で見ています');
 
     await mode.uncheck();
     await expect(player.getByTestId('fab-entry-roomSettings')).toBeVisible();
-    await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+    await expect(view).toContainText('おすすめ（3D）で見ています');
   });
 
   test('MCP room mode and table recommendations reach the player camera', async ({ context }, info) => {
@@ -101,23 +102,24 @@ test.describe('the shared room mode', () => {
       };
       const { table } = await tool('view_get');
 
-      await openSeatDisplay(player);
-      const view = player.getByTestId('seat-view');
+      await openPanel(player, '画面の見かた');
+      await openFabMenu(player);
+      const view = player.getByTestId('seat-view-state');
       const camera = () => player.evaluate(() => window.__axeTable.camera());
-      await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+      await expect(view).toContainText('おすすめ（3D）で見ています');
 
       expect(await tool('room_mode_set', { ccfoliaMode: true })).toEqual({ enabled: true, active: true });
       await expect(player.getByTestId('fab-entry-roomSettings')).toHaveCount(0);
-      await expect(view).toHaveAttribute('data-label', '視点: 自動（2D）');
+      await expect(view).toContainText('おすすめ（2D）で見ています');
       await expect.poll(camera).toMatchObject({ rotateX: 0, rotateY: 0, rotateZ: 0 });
 
       await tool('table_view', { identifier: table.identifier, flat: false });
-      await expect(view).toHaveAttribute('data-label', '視点: 自動（3D）');
+      await expect(view).toContainText('おすすめ（3D）で見ています');
       await expect.poll(async () => (await camera())?.rotateX ?? 0).toBeGreaterThan(0);
       await expect(player.getByTestId('fab-entry-roomSettings')).toHaveCount(0);
 
       await tool('table_view', { identifier: table.identifier, flat: true });
-      await expect(view).toHaveAttribute('data-label', '視点: 自動（2D）');
+      await expect(view).toContainText('おすすめ（2D）で見ています');
       await expect.poll(camera).toMatchObject({ rotateX: 0, rotateY: 0, rotateZ: 0 });
 
       expect(await tool('room_mode_set', { ccfoliaMode: false })).toEqual({ enabled: false, active: false });

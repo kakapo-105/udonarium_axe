@@ -6,6 +6,7 @@ import { type FollowedAction, TableHistoryService } from '@axe/application/table
 import { InterruptOutcome, MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import {
   kindToChangeTo,
+  leaveCalledOff,
   mayWalkPlan,
   MoveKindBand,
   moveKindBandOf,
@@ -31,6 +32,7 @@ import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
 import { walkedHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { fineGridOf, isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
 import { moveModeTermsOf } from '@axe/domain/tabletop/move/move-mode';
+import { moveNeighbourToward } from '@axe/domain/tabletop/move/move-neighbours';
 import { cellsFrom, stepsFor } from '@axe/domain/tabletop/move/move-steps';
 import {
   cellsCoveredAt,
@@ -168,6 +170,8 @@ export class MovePlanService {
   /** The height last worked out for stepping into a square from the square before it. */
   private stepFrom: { readonly before: number; readonly px: number } | null = null;
   private walking = false;
+  /** Whether the reader has taken back the walk going on, which then goes no further than the step being taken. */
+  private calledOff = false;
   /** How the move stood before each corner was set, so the last one can be taken back up. */
   private legs: MovePlan[] = [];
 
@@ -252,6 +256,11 @@ export class MovePlanService {
   /** Whether this reader may still walk the piece the move is for (`mayWalkPlan`). */
   private mayWalk(plan: MovePlan): boolean {
     return mayWalkPlan(this.objectStore, plan, this.ride, this.rolePermission);
+  }
+
+  /** Whether a walk begun is still to go on: not once it has been called off. */
+  private goesOn(plan: MovePlan): boolean {
+    return !this.calledOff && this.mayWalk(plan);
   }
 
   /**
@@ -630,6 +639,50 @@ export class MovePlanService {
     });
   }
 
+  /**
+   * Draws the settled way on by a cell, over the side of the cell it ends on that `facing` counts
+   * (`moveNeighbourToward`), or takes it back by one where that is the cell it came from. Answers whether it
+   * did: not onto ground out of reach of what the move has left, nor past a wall there, nor onto a cell the
+   * piece could not end the move on.
+   */
+  stretch(facing: number): boolean {
+    const plan = this.held();
+    const terms = this.terms;
+    if (!plan || !terms || this.walking) return false;
+    const to = moveNeighbourToward(plan.grid, plan.from, facing);
+    if (to < 0) return false;
+    if (plan.settled.length > 1 && to === plan.settled[plan.settled.length - 2]) {
+      this.drawBack();
+      return true;
+    }
+    if (!plan.reach.get(to)) return false;
+    const leg = [plan.from, to];
+    const options = { ...terms.options, cornersCut: plan.cornersCut };
+    const walked = walkedPath(plan.grid, leg, this.stopsFor(plan), options);
+    if (!walked.walkable || walked.cost > this.legRoom(plan.budget - plan.spent, plan.jumping)) return false;
+    const { x, y } = cellCenterOf(plan.grid, to);
+    const { landing, nowhere } = this.landingAt(plan, to, plan.from, x, y);
+    if (nowhere) return false;
+    this.nowhere = null;
+    this.settleUnmarked({ ...plan, ahead: leg, landing });
+    return true;
+  }
+
+  /** Takes the settled way back by its last cell, whether that was drawn on by itself or in a longer leg. */
+  private drawBack(): void {
+    const leg = this.legs[this.legs.length - 1]?.ahead.slice(0, -1) ?? [];
+    this.unsettle();
+    const plan = this.held();
+    if (plan && leg.length > 1) this.settleUnmarked({ ...plan, ahead: leg, landing: null });
+  }
+
+  /** Settles a way drawn without marking where it ends as a corner somebody chose. */
+  private settleUnmarked(plan: MovePlan): void {
+    this.held.set(plan);
+    this.settle();
+    this.held.update((settled) => settled && { ...settled, waypoints: plan.waypoints });
+  }
+
   /** Takes back the corner set last, and only that one. */
   unsettle(): void {
     if (this.walking) return;
@@ -673,7 +726,8 @@ export class MovePlanService {
     const chosen = this.stillStanding(plan, table, character, way);
     if (inPlace && !chosen) return false;
 
-    const followed = this.history.follow(character);
+    this.calledOff = false;
+    const followed = this.history.follow(character, () => (this.calledOff = true));
     try {
       return await this.walk(plan, character, table, way, chosen, followed, beforeStep);
     } finally {
@@ -711,13 +765,13 @@ export class MovePlanService {
     try {
       const points = centresOf(plan.grid, way);
       if (!inPlace) this.ride.recordMove(character, points);
-      const outcome = await this.interrupts.negotiate(character, points, plan.kind);
+      const outcome = await this.interrupts.negotiate(character, points, plan.kind, () => this.calledOff);
       const end = outcome ? indexAtLength(points, outcome.along) : way.length - 1;
       if (outcome) stopped = { outcome, point: points[end] };
       const landing = outcome ? null : chosen;
       const steps = way.slice(1, end + 1);
       let standingZ = character.posZ;
-      if (inPlace && landing && this.mayWalk(plan)) {
+      if (inPlace && landing && this.goesOn(plan)) {
         standingZ = await this.pieceStep.stepOnto(character, table, plan.grid, -1, landing, true, standingZ);
       }
       const leaping = this.leaps(plan, character);
@@ -727,7 +781,7 @@ export class MovePlanService {
         : undefined;
       let expectedVersion = character.version;
       for (const [index, cell] of steps.entries()) {
-        if (!this.mayWalk(plan)) break;
+        if (!this.goesOn(plan)) break;
         if (beforeStep) {
           beforeStep();
           if (character.version !== expectedVersion || this.objectStore.get(character.identifier) !== character) {
@@ -750,8 +804,9 @@ export class MovePlanService {
       // A walk cut short by the caller would otherwise leave the move open and holding the table's clicks.
       if (!completed && this.held()) this.close();
     }
-    if (!this.mayWalk(plan)) {
+    if (!this.goesOn(plan)) {
       this.close();
+      if (this.calledOff) leaveCalledOff(character, followed, this.links, this.ride);
       return false;
     }
     SoundEffect.play(PresetSound.piecePut);

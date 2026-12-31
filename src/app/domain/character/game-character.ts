@@ -1,3 +1,4 @@
+import { portraitChosen$ } from '@axe/core/event/domain-events';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { Attributes } from '@axe/core/sync/attributes';
@@ -15,6 +16,7 @@ import { generateUuid } from '@axe/core/util/uuid';
 import { BuffManager } from '@axe/domain/character/buff-manager';
 import { CharacterTemplateFactory } from '@axe/domain/character/character-template-factory';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
+import { portraitFolderInUse, portraitPlacesIn } from '@axe/domain/character/portrait-folders';
 import { shownImageIdentifier } from '@axe/domain/character/shown-image';
 import { StatusAccessor } from '@axe/domain/character/status-accessor';
 import { BuffPalette, ChatPalette, SubPalette } from '@axe/domain/chat/chat-palette';
@@ -326,6 +328,11 @@ export class GameCharacter extends OwnedTabletopObject {
   /** The bubble each colour is shown on, per theme. An empty entry is worked out instead. */
   @SyncVar() chatBubbleLight: string[] = [...DEFAULT_CHAT_BUBBLE_CODES];
   @SyncVar() chatBubbleDark: string[] = [...DEFAULT_CHAT_BUBBLE_CODES];
+  /**
+   * Which of the three the piece speaks in, from 0, kept on it as the portrait it is shown by is: wherever its lines
+   * are written, and whoever else is spoken as from there. Read it through `chatColorSlotOf`.
+   */
+  @SyncVar() chatColorSlot: number = 0;
   @SyncVar() overViewDataTags: string[] = [];
   /**
    * How each of the character's portraits sits in a cut-in's portrait slot, as
@@ -474,30 +481,37 @@ export class GameCharacter extends OwnedTabletopObject {
     this._targeted = flag && !this.isUntargetable;
   }
 
-  private _selectedPortraitIndex: number = 0;
   /**
-   * Which of the piece's pictures is chosen to speak with in chat, kept in this browser alone.
+   * The portrait chosen to speak with, by the folder in use as it was chosen: the picture itself, and
+   * where it stood in the list, for the one after it to be spoken with once it is taken off.
+   */
+  private readonly chosenPortraits = new Map<string, { readonly picture: string; readonly place: number }>();
+
+  /**
+   * Which of the piece's pictures is chosen to speak with in chat, kept in this browser alone, one for
+   * each folder of its portraits: taking a folder into use has the piece speak with what was last chosen
+   * in it, and with its first picture before anything was.
    *
-   * An index past either end of the picture list is pulled back to the nearest picture, both when
-   * it is set and when it is read.
+   * What is chosen is the picture and not its number, so it stays chosen as the pictures are put in
+   * another order, by this seat or by any other. An index past either end of the picture list is
+   * pulled back to the nearest picture. Choosing one is told of on `portraitChosen$`, as no synced
+   * field changes with it, for every screen that shows it to follow wherever it was chosen.
    */
   get selectedPortraitIndex(): number {
-    const childCount = this.imageDataElement?.children.length ?? 0;
-    if (this._selectedPortraitIndex > childCount - 1) {
-      this._selectedPortraitIndex = childCount - 1;
-    }
-    if (this._selectedPortraitIndex < 0) {
-      this._selectedPortraitIndex = 0;
-    }
-
-    return this._selectedPortraitIndex;
+    const pictures = this.imageDataElement?.children ?? [];
+    const folder = portraitFolderInUse(this.imageDataElement);
+    const chosen = this.chosenPortraits.get(folder);
+    if (!chosen) return portraitPlacesIn(this.imageDataElement, folder)[0] ?? 0;
+    const stands = pictures.findIndex(({ identifier }) => identifier === chosen.picture);
+    return stands >= 0 ? stands : clamp(chosen.place, 0, Math.max(0, pictures.length - 1));
   }
 
   set selectedPortraitIndex(num: number) {
-    const childCount = this.imageDataElement?.children.length ?? 0;
-    if (num > childCount - 1) num = childCount - 1;
-    if (num < 0) num = 0;
-    this._selectedPortraitIndex = num;
+    const pictures = this.imageDataElement?.children ?? [];
+    const place = clamp(num, 0, Math.max(0, pictures.length - 1));
+    const picture = pictures[place]?.identifier ?? '';
+    this.chosenPortraits.set(portraitFolderInUse(this.imageDataElement), { picture, place });
+    portraitChosen$.emit({ identifier: this.identifier });
   }
 
   /**
@@ -777,16 +791,18 @@ export class GameCharacter extends OwnedTabletopObject {
 
   /**
    * Makes and initializes a new character filled with the default sample sheet. It is not placed on
-   * any table.
+   * any table. Each element of the sheet is told of once, as it stands when the whole is done.
    */
   static create(name: string, size: number, imageIdentifier: string): GameCharacter {
-    const gameCharacter: GameCharacter = new GameCharacter();
-    gameCharacter.createDataElements();
-    gameCharacter.initialize();
+    return GameObject.batch(() => {
+      const gameCharacter: GameCharacter = new GameCharacter();
+      gameCharacter.createDataElements();
+      gameCharacter.initialize();
 
-    CharacterTemplateFactory.createDefault(gameCharacter, name, size, imageIdentifier);
+      CharacterTemplateFactory.createDefault(gameCharacter, name, size, imageIdentifier);
 
-    return gameCharacter;
+      return gameCharacter;
+    });
   }
 
   /**

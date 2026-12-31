@@ -54,6 +54,34 @@ test.describe('the character a chat line is sent as', () => {
     await waitAppReady(page);
   });
 
+  test('shows the menu of its settings whole with the palettes beside the log, where the gear stands at the foot', async ({
+    page,
+  }) => {
+    await page.getByTestId('chat-palette-toggle').click();
+    const gear = page.locator('chat-window summary[title="チャット設定"]');
+    const panel = page.getByTestId('ui-panel').filter({ has: page.locator('chat-window') });
+    await expect
+      .poll(async () => {
+        const [button, box] = [await gear.boundingBox(), await panel.boundingBox()];
+        return box!.y + box!.height - button!.y;
+      })
+      .toBeLessThan(80);
+    // Each is pressed for real, which only what is seen whole takes.
+    for (const [name, opened] of [
+      ['タブ設定', 'chat-tab-setting'],
+      ['チャット設定', 'chat-message-setting'],
+    ] as const) {
+      await gear.click();
+      await page.getByTestId('chat-settings-menu').getByRole('button', { name }).click();
+      await expect(page.locator(opened)).toBeVisible();
+      await page
+        .getByTestId('ui-panel')
+        .filter({ has: page.locator(opened) })
+        .getByTestId('panel-close')
+        .click();
+    }
+  });
+
   test('puts the selects in the row over the box, the buttons that edit the line along the top of its frame and the send button at the foot beside the box', async ({
     page,
   }) => {
@@ -62,8 +90,9 @@ test.describe('the character a chat line is sent as', () => {
     const frame = input.getByTestId('chat-input-frame');
     const edits = frame.getByTestId('chat-input-edits');
     await expect(edits).toHaveAttribute('role', 'toolbar');
-    await expect(selects.locator('ng-select')).toHaveCount(3);
-    await expect(selects.getByRole('button', { name: '?' })).toBeVisible();
+    const choices = selects.locator('ng-select, [data-testid="chat-input-target"]');
+    await expect(choices).toHaveCount(3);
+    await expect(selects.getByTestId('chat-input-dice-bot-help')).toBeVisible();
     await expect(edits.getByTestId('chat-toolbar-bold')).toBeVisible();
     await expect(edits.getByTestId('chat-input-stamp')).toBeVisible();
     for (const key of ['dice', 'reference', 'resource', 'buff', 'portrait', 'effect', 'quote']) {
@@ -88,7 +117,7 @@ test.describe('the character a chat line is sent as', () => {
     expect(box.y + box.height - (send.y + send.height)).toBeLessThan(6);
 
     const [from, to, gameType] = await Promise.all(
-      (await selects.locator('ng-select').all()).map(async (select) => (await select.boundingBox())!)
+      (await choices.all()).map(async (choice) => (await choice.boundingBox())!)
     );
     for (const pick of [from, to, gameType]) {
       expect(pick.width).toBeGreaterThanOrEqual(55);
@@ -130,16 +159,17 @@ test.describe('the character a chat line is sent as', () => {
     expect(knob.x + knob.width).toBeLessThan(bold.x);
   });
 
-  test('writes the line in the box in the colour and on the bubble it will be shown in, as its button underlines', async ({
+  test('writes the line in the box in the colour and on the bubble it will be shown in, as its button underlines, and draws the empty box as any other field', async ({
     page,
   }) => {
+    const box = page.locator('chat-window [data-chat-input-box]');
+    const look = (element: Element) => [getComputedStyle(element).color, getComputedStyle(element).backgroundColor];
+    const plain = await box.evaluate(look);
     await page.locator('chat-window [data-testid="chat-input-color"]').click();
     const second = page.locator('chat-window').getByRole('button', { name: '持ち色2' }).locator('span');
-    const look = (element: Element) => [getComputedStyle(element).color, getComputedStyle(element).backgroundColor];
     const [color, bubble] = await second.evaluate(look);
+    expect(plain).not.toEqual([color, bubble]);
     await page.locator('chat-window').getByRole('button', { name: '持ち色2' }).click();
-    const box = page.locator('chat-window [data-chat-input-box]');
-    await expect.poll(() => box.evaluate(look)).toEqual([color, bubble]);
     await expect
       .poll(() =>
         page
@@ -150,7 +180,10 @@ test.describe('the character a chat line is sent as', () => {
     const input = chatInput(page);
     await input.click();
     await page.keyboard.type('色');
+    await expect.poll(() => box.evaluate(look)).toEqual([color, bubble]);
     await expect.poll(() => input.evaluate((element) => getComputedStyle(element).color)).toBe(color);
+    await page.keyboard.press('Backspace');
+    await expect.poll(() => box.evaluate(look)).toEqual(plain);
   });
 
   test('takes one Tab stop in the row of buttons, the arrows moving along it', async ({ page }) => {
@@ -168,12 +201,12 @@ test.describe('the character a chat line is sent as', () => {
   test('opens the list of recipients upward from the chat at the foot of the screen, on the screen', async ({
     page,
   }) => {
-    const select = page.locator('chat-window ng-select[name="send-to"]');
-    await select.click();
-    const list = page.locator('ng-dropdown-panel');
+    const button = page.locator('chat-window').getByTestId('chat-input-target');
+    await button.click();
+    const list = page.locator('chat-window').getByTestId('chat-input-targets');
     await expect(list).toBeVisible();
     const opened = (await list.boundingBox())!;
-    const anchor = (await select.boundingBox())!;
+    const anchor = (await button.boundingBox())!;
     expect(opened.y + opened.height).toBeLessThanOrEqual(anchor.y + 1);
     expect(opened.y).toBeGreaterThanOrEqual(0);
   });

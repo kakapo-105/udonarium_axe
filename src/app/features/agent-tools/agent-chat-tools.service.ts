@@ -12,12 +12,12 @@ import { diceRolled$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { liftBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
-import { chatBubbleOf } from '@axe/domain/chat/chat-color';
+import { chatInkBubbleOf, chatInkOf } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { composeChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { speaksInPieceColors } from '@axe/domain/chat/chat-speaker-colors';
 import type { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
 import { lintFindingText } from '@axe/domain/chat-syntax/chat-lint-message';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
@@ -89,7 +89,7 @@ export class AgentChatTools {
       this.say(textArg(args, 'text'), textArg(args, 'as'), textArg(args, 'tab'), textArg(args, 'to'), signal, true),
     roll_dice: async (args, { signal }) => {
       const command = textArg(args, 'command').trim();
-      const system = await DiceBot.gameSystemForLineAsync(this.read.diceSystem(), command);
+      const system = await DiceBot.loadGameSystemAsync(this.read.diceSystem());
       const dicebot = this.objectStore.get<DiceBot>('DiceBot');
       const alreadySecret = dicebot instanceof DiceBot && dicebot.checkSecretDiceCommand(system, command);
       const line = args['secret'] === true && !alreadySecret ? `S${command}` : command;
@@ -109,8 +109,8 @@ export class AgentChatTools {
    * Says a line as the seat or one of its pieces, and waits a while for the dice bot's answer where it
    * rolls. A line the AI says as its own speech (`speaks`), rather than one a tool says for it, is where
    * it is shown typing next (`AgentActivity.voice`). The line sits in the bubble written in it,
-   * `[吹き出し:桃]`, which is lifted out before the rest is read, or else in the bubble of the speaker's
-   * first colour, as the chat box says a line with the first swatch.
+   * `[吹き出し:桃]`, which is lifted out before the rest is read, or else in the colour the speaker speaks in and
+   * its bubble, as the chat box says a line.
    */
   async say(
     written: string,
@@ -132,7 +132,7 @@ export class AgentChatTools {
     const tab = this.spokenIn(tabName);
     const sendFrom = this.speakerOf(as);
     const sendTo = to ? this.recipientOf(to) : '';
-    const gameSystem = await DiceBot.gameSystemForLineAsync(this.read.diceSystem(), text);
+    const gameSystem = await DiceBot.loadGameSystemAsync(this.read.diceSystem());
     const rolls = this.rollsIn(text, gameSystem);
     const outgoing = composeChatOutgoing({
       text,
@@ -140,8 +140,8 @@ export class AgentChatTools {
       sendFrom,
       sendTo,
       portraitIndex: 0,
-      color: ink ?? '',
-      bubbles: bubble ? { light: bubble, dark: bubble } : chatBubbleOf(this.colorsOf(sendFrom), 0),
+      color: ink ?? chatInkOf(this.colorsOf(sendFrom)),
+      bubbles: bubble ? { light: bubble, dark: bubble } : chatInkBubbleOf(this.colorsOf(sendFrom)),
       replyTo: '',
       quoteOf: '',
       toTicker: false,
@@ -183,7 +183,6 @@ export class AgentChatTools {
       text: computed(() => text),
       sendFrom: computed(() => sendFrom),
       gameType: computed(() => gameType),
-      path: palette ? 'palette' : 'chatWindow',
       mode: palette ? 'palette' : 'chat',
       tabIdentifier: computed(() => tab.identifier),
     });
@@ -220,7 +219,7 @@ export class AgentChatTools {
   /** The chat tab a line goes to, which this seat must be let speak in, as the chat box lets it. */
   private spokenIn(tabName: string): ChatTab {
     const tab = this.read.tab(tabName);
-    if (!canRoleSpeakTab(tab, PeerCursor.myRole)) {
+    if (!canSpeakInTab(tab, PeerCursor.mySeat)) {
       throw new AgentToolError('not_allowed', `This seat may not speak in the chat tab ${tab.name}.`);
     }
     return tab;
@@ -278,7 +277,8 @@ export class AgentChatTools {
   /**
    * Whether a line holds a roll the dice system reads: one its pattern takes, and that it evaluates to
    * a result, as the dice bot does before it answers. The pattern of the plain dice bot takes almost
-   * any text, so the pattern alone would wait on lines that roll nothing.
+   * any text, so the pattern alone would wait on lines that roll nothing. The system is to be the one
+   * loaded: what stands in for one not fetched yet evaluates nothing, and would have no line roll.
    */
   private rollsIn(text: string, system: GameSystemClass): boolean {
     const rollText = readRollLine(rollableText(text)).rollText;

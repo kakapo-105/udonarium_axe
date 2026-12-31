@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { SeatViewService } from '@axe/application/tabletop/seat-view.service';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { MotionService } from '@axe/application/ui/motion.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import type { Matrix3D } from '@axe/core/transform/matrix-3d';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -111,7 +111,7 @@ describe('ThirdPersonService', () => {
   it('suspends the follow camera in flat CCFOLIA view and resumes it in 3D', () => {
     const { service, piece } = following();
     const config = Config.instance;
-    const seatView = TestBed.inject(ViewModePreferenceService);
+    const seatView = TestBed.inject(SeatViewService);
     expect(service.view()).not.toBeNull();
 
     try {
@@ -129,7 +129,7 @@ describe('ThirdPersonService', () => {
       expect(service.isFollowing(piece.identifier)).toBe(true);
     } finally {
       config.ccfoliaMode = false;
-      seatView.choose('auto');
+      seatView.follow();
     }
   });
 

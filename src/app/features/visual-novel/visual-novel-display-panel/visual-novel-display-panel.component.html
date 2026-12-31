@@ -1,4 +1,15 @@
 <div class="p-2.5">
+  <div class="text-ui-muted mb-1.5 text-[11px] font-semibold">
+    {{ 'feature.visualNovel.settings.portraitSize' | transloco }}
+  </div>
+  <portrait-size-list
+    class="mb-2"
+    data-testid="vn-portrait-sizes"
+    [rows]="sizes()"
+    [of]="'feature.visualNovel.settings.portraitSize' | transloco"
+    (sized)="setSize($event.name, $event.scale)"
+  />
+  <div class="border-ui-border-separator mb-2 border-t border-solid"></div>
   <div class="text-ui-muted mb-1 text-[11px] font-semibold">
     {{ 'feature.visualNovel.settings.layout' | transloco }}
   </div>

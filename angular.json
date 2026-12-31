@@ -23,6 +23,7 @@
             "assets": [
               "src/favicon.svg",
               "src/manifest.webmanifest",
+              "src/sw.js",
               {
                 "glob": "**/*",
                 "input": "src/assets",
@@ -30,7 +31,7 @@
                 "ignore": ["config.json.example"]
               },
               {
-                "glob": "{shippori-mincho,zen-maru-gothic,yomogi,mochiy-pop-one,dotgothic16}/{400.css,LICENSE,files/*-400-normal.woff2}",
+                "glob": "{shippori-mincho,zen-maru-gothic,yomogi,mochiy-pop-one,dotgothic16}/{400.css,LICENSE,files/*-400-normal*.woff2}",
                 "input": "node_modules/@fontsource",
                 "output": "assets/fonts/chat"
               },
@@ -43,6 +44,21 @@
                 "glob": "basis_transcoder.{js,wasm}",
                 "input": "node_modules/three/examples/jsm/libs/basis",
                 "output": "assets/decoders/basis"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/pdfjs-dist/cmaps",
+                "output": "assets/pdf/cmaps"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/pdfjs-dist/standard_fonts",
+                "output": "assets/pdf/fonts"
+              },
+              {
+                "glob": "{{jbig2,openjpeg,qcms_bg}.wasm,LICENSE_{,PDFJS_}{JBIG2,OPENJPEG,QCMS}}",
+                "input": "node_modules/pdfjs-dist/wasm",
+                "output": "assets/pdf/wasm"
               }
             ],
             "styles": ["src/styles.css"],
@@ -64,6 +80,7 @@
               "assets": [
                 "src/favicon.svg",
                 "src/manifest.webmanifest",
+                "src/sw.js",
                 {
                   "glob": "**/*",
                   "input": "src/assets",
@@ -71,7 +88,7 @@
                   "ignore": ["config.json", "config.json.example"]
                 },
                 {
-                  "glob": "{shippori-mincho,zen-maru-gothic,yomogi,mochiy-pop-one,dotgothic16}/{400.css,LICENSE,files/*-400-normal.woff2}",
+                  "glob": "{shippori-mincho,zen-maru-gothic,yomogi,mochiy-pop-one,dotgothic16}/{400.css,LICENSE,files/*-400-normal*.woff2}",
                   "input": "node_modules/@fontsource",
                   "output": "assets/fonts/chat"
                 },
@@ -84,6 +101,21 @@
                   "glob": "basis_transcoder.{js,wasm}",
                   "input": "node_modules/three/examples/jsm/libs/basis",
                   "output": "assets/decoders/basis"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "node_modules/pdfjs-dist/cmaps",
+                  "output": "assets/pdf/cmaps"
+                },
+                {
+                  "glob": "**/*",
+                  "input": "node_modules/pdfjs-dist/standard_fonts",
+                  "output": "assets/pdf/fonts"
+                },
+                {
+                  "glob": "{{jbig2,openjpeg,qcms_bg}.wasm,LICENSE_{,PDFJS_}{JBIG2,OPENJPEG,QCMS}}",
+                  "input": "node_modules/pdfjs-dist/wasm",
+                  "output": "assets/pdf/wasm"
                 }
               ],
               "optimization": true,
@@ -153,7 +185,8 @@
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"],
+            "maxWarnings": 0
           }
         }
       }
